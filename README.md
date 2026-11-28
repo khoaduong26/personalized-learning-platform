@@ -35,11 +35,13 @@ Từ thư mục `backend`, nếu chưa có `.env`, tạo file đó từ `.env.ex
 
 Các biến cấu hình chính gồm `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DDL_AUTO`, `FRONTEND_URL`, `JWT_SECRET` và các biến email/Cloudinary/Google OAuth khi cần bật các tích hợp đó. Khi chưa có cấu hình Cloudinary, chức năng tải ảnh đại diện trả thông báo dịch vụ chưa khả dụng; backend vẫn có thể khởi động.
 
+Backend kết nối Redis tại `REDIS_HOST`/`REDIS_PORT` (mặc định `localhost:6379`). Dữ liệu chủ đề và bài học được cache 10 phút, tự đổi phiên bản cache khi nội dung chương trình thay đổi; nếu Redis ngừng hoạt động, các lần đọc sẽ tiếp tục trực tiếp từ MySQL. Sinh bài tập AI bị giới hạn mặc định 5 yêu cầu mỗi phút cho mỗi tài khoản qua Redis; cấu hình bằng `REDIS_AI_GENERATION_LIMIT` và `REDIS_AI_GENERATION_WINDOW`. Nếu Redis không sẵn sàng, chức năng sinh bài tập AI trả lỗi dịch vụ tạm thời để không bỏ qua giới hạn. Có thể đặt `REDIS_PASSWORD` nếu server yêu cầu mật khẩu.
+
 ### Sinh bài tập
 
 `POST /api/exercises/steps/{stepId}/generate` tạo câu hỏi trắc nghiệm Toán lớp 2 bằng Gemini hoặc DeepSeek. Cấu hình `APP_EXERCISE_GENERATOR_PROVIDER=gemini|deepseek` cùng khóa và model tương ứng trong môi trường backend (`GEMINI_API_KEY`/`GEMINI_MODEL` hoặc `DEEPSEEK_API_KEY`/`DEEPSEEK_MODEL`). Mặc định vẫn là Gemini. Khi Gemini hết hạn mức/quá tải/lỗi kết nối, backend có thể tự chuyển sang DeepSeek nếu `APP_AI_FALLBACK_PROVIDER=deepseek` (mặc định) và `DEEPSEEK_API_KEY` đã cấu hình. Không đưa khóa thật vào Git hoặc frontend. Mọi bài tập do AI sinh đều ở trạng thái `PENDING` để giáo viên rà soát và duyệt; kết quả model phải qua validation backend.
 
-Nếu AI không khả dụng, giáo viên có thể tự soạn câu trắc nghiệm, điền khuyết hoặc trả lời ngắn ngay trên từng bước của lộ trình. Bài thủ công được liên kết đúng với bài học của bước, chờ duyệt rồi mới xuất hiện với học sinh.
+Nếu AI không khả dụng, giáo viên có thể tự soạn câu trắc nghiệm, điền khuyết hoặc trả lời ngắn ngay trên từng bước của lộ trình. Bài thủ công được liên kết đúng với bài học của bước, duyệt tự động khi lưu và xuất hiện ngay trong lộ trình của học sinh. Bài AI vẫn chờ giáo viên duyệt.
 
 Trang **Duyệt bài tập** nhóm hàng chờ theo học sinh; giáo viên chọn hồ sơ cần xử lý rồi duyệt riêng các bài của em đó. API hàng chờ trả kèm mã và tên học sinh từ lộ trình liên kết; giáo viên chỉ nhận bài của học sinh trong lớp mình phụ trách.
 
@@ -61,15 +63,23 @@ Admin quản lý câu hỏi thuộc chương trình chung; giáo viên quản l�
 
 Admin mở `/admin` để xem số lượng tài khoản theo vai trò, lớp học, học sinh đã xếp lớp, bài tập chờ duyệt và tài khoản chờ xác minh. Dashboard dùng các API quản lý hiện có; quyền truy cập được kiểm tra theo phiên đăng nhập và vai trò `ADMIN`.
 
+Giáo viên xóa lớp trong trang **Lớp học** bằng thao tác **Xóa lớp**; API `DELETE /api/classrooms/{id}` chỉ cho phép admin hoặc giáo viên phụ trách. Xóa lớp gỡ thành viên khỏi lớp. Các bản kiểm tra được tạo riêng cho lớp đó bị ẩn khỏi danh sách giao bài; đề gốc vẫn nằm trong kho, còn bài làm/kết quả và lộ trình cũ được giữ.
+
+Giáo viên xem danh sách và thông tin học sinh trong lớp nhưng không được sửa hồ sơ tài khoản học sinh. API `PATCH /api/students/{id}` chỉ dành cho admin; học sinh vẫn tự cập nhật hồ sơ của mình qua `/api/users/me`.
+
+Mỗi bài kiểm tra có một đề gốc trong kho. `POST /api/assessments/bank` lưu đề gốc và tạo bản nháp riêng cho từng lớp đã chọn; `POST /api/assessments/{id}/copies` tạo thêm bản giao từ đề gốc. Trường `maxAttempts` giới hạn số lượt bắt đầu làm bài cho từng học sinh; để `null` thì không giới hạn. Bản giao cho lớp kế thừa giới hạn từ đề gốc. Nếu học sinh đã có lượt đang làm, mở lại bài sẽ tiếp tục lượt đó. Chỉ bản riêng được công bố cho học sinh. Giáo viên xem nội dung đề tại `/assessments/{id}` (API `GET /api/assessments/{id}`). Xóa lớp sẽ ẩn bản giao tương ứng khỏi kho hiển thị, không xóa đề gốc hoặc lịch sử làm bài. Giáo viên có thể xóa đề gốc chưa gắn lớp khỏi kho bằng `DELETE /api/assessments/{id}`; các bản đã giao được tách thành đề độc lập và kết quả làm bài được giữ.
+
 ### Xóa chương trình học
 
-Xóa một chương trình sẽ xóa các chủ đề và bài học con trong cùng giao dịch; xóa một chủ đề sẽ xóa các bài học con. Nếu bài học đã được dùng trong câu hỏi, lộ trình hoặc dữ liệu tiến độ học sinh, backend từ chối toàn bộ thao tác để bảo toàn lịch sử học tập.
+Xóa một chương trình sẽ xóa các chủ đề và bài học con trong cùng giao dịch; xóa một chủ đề sẽ xóa các bài học con. Câu hỏi ngân hàng chưa được đưa vào bài kiểm tra và chưa có lượt làm sẽ được xóa cùng bài học. Backend từ chối nếu bài học còn được tham chiếu bởi đề/lượt làm, lộ trình hoặc dữ liệu tiến độ để bảo toàn lịch sử học tập. Vì vậy không còn lớp hay đề đang hiển thị vẫn chưa đủ để xóa nếu database còn lộ trình hoặc tiến độ cũ; cần xem thông báo xung đột cụ thể trước khi xử lý dữ liệu lịch sử.
 
 Khi giáo viên lưu một chương trình chung thành bản riêng, backend sao chép cả chủ đề, bài học và câu hỏi thuộc từng bài học, gồm lựa chọn/đáp án và lời giải. Các câu hỏi trong bản riêng là bản độc lập gắn với bài học mới.
 
 ### Nội dung ôn tập và hình minh họa bài học
 
 Admin có thể bổ sung nội dung chi tiết cho bài học chung; giáo viên bổ sung trong chương trình riêng của mình. Nội dung có thể chia thành nhiều mục nhỏ, đặt tiêu đề, chỉnh nội dung và sắp xếp thứ tự; bài học cũ được giữ nguyên và chuyển thành mục để tiếp tục sửa. Nội dung hiển thị ở trang **Học lại chương trình** của học sinh và liên kết **Ôn lại bài học** trong lộ trình. Bài học hỗ trợ tối đa 8 ảnh JPEG/PNG, mỗi ảnh tối đa 2 MB; có thể chỉnh ảnh nằm trước/sau phần kiến thức, căn trái/giữa/phải và chọn kích thước. Ảnh được lưu trên Cloudinary bằng cấu hình `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`; Hibernate tạo bảng `lesson_images` khi backend khởi động lại.
+
+Giáo viên chọn các chương trình riêng ngay khi tạo lớp và có thể đổi trong **Sửa lớp** hoặc trang **Chương trình học**. Chương trình chung phải được lưu thành bản riêng trước; backend chỉ cho phép gán chương trình thuộc giáo viên đó cho lớp do họ phụ trách. Học sinh xem chương trình theo từng lớp; chỉ các chương trình riêng được giao cho lớp mình tham gia mới xuất hiện. Kiểm tra quyền cũng được áp dụng khi gọi API chủ đề và bài học. Tư cách thành viên gồm lớp chính và các lớp bổ sung. Bảng `classroom_subject_assignments` được Hibernate tạo/cập nhật khi backend khởi động.
 
 Từ danh sách bài học, giáo viên/admin mở **Xem** để đọc trước nội dung trên trang riêng rồi chọn **Chỉnh sửa bài học** để sửa ngay tại đó. Trang chi tiết có mục lục bên trái, liệt kê các chủ đề và bài học thuộc cùng chương trình; chọn bài học để chuyển tới nội dung tương ứng. Quyền sửa vẫn theo phạm vi chương trình: admin sửa chương trình chung, giáo viên sửa chương trình riêng của mình.
 

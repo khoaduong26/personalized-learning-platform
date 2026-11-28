@@ -33,7 +33,7 @@ export default function AssessmentsPage() {
   const [selectedClasses, setSelectedClasses] = useState([])
   const [questionForm, setQuestionForm] = useState(emptyQuestionForm)
   const [editingQuestionId, setEditingQuestionId] = useState('')
-  const [assessmentForm, setAssessmentForm] = useState({ title: '', type: 'DIAGNOSTIC', durationMinutes: 30 })
+  const [assessmentForm, setAssessmentForm] = useState({ title: '', type: 'DIAGNOSTIC', durationMinutes: 30, maxAttempts: '1' })
   const [activeAttempt, setActiveAttempt] = useState(null)
   const [answerDrafts, setAnswerDrafts] = useState({})
   const [result, setResult] = useState(null)
@@ -102,10 +102,10 @@ export default function AssessmentsPage() {
   }
   const changeResultStudent = id => { setResultStudentId(id); setTeacherHistory([]); setTeacherHistoryLoading(false) }
   const changeSubject = id => {
-    setSubjectId(id); setTopics([]); setTopicId(''); setLessons([]); setLessonId(''); setBank([]); setSelectedQuestions([])
+    setSubjectId(id); setTopics([]); setTopicId(''); setLessons([]); setLessonId(''); setBank([])
   }
-  const changeTopic = id => { setTopicId(id); setLessons([]); setLessonId(''); setBank([]); setSelectedQuestions([]) }
-  const changeLesson = id => { setLessonId(id); setBank([]); setSelectedQuestions([]) }
+  const changeTopic = id => { setTopicId(id); setLessons([]); setLessonId(''); setBank([]) }
+  const changeLesson = id => { setLessonId(id); setBank([]) }
   const changeQuestionKind = kind => setQuestionForm(current => ({
     ...current,
     kind,
@@ -246,6 +246,7 @@ export default function AssessmentsPage() {
     event.preventDefault()
     safeAction(async () => {
       const created = await createAssessmentInBank({ ...assessmentForm, durationMinutes: Number(assessmentForm.durationMinutes),
+        maxAttempts: assessmentForm.maxAttempts === '' ? null : Number(assessmentForm.maxAttempts),
         questionIds: selectedQuestions, classroomIds: selectedClasses })
       setAssessments(current => [created.master, ...created.assignments, ...current])
       setAssessmentForm(current => ({ ...current, title: '' }))
@@ -257,10 +258,11 @@ export default function AssessmentsPage() {
   }
   const toggleId = (setter, id) => setter(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])
   const openAttempt = test => safeAction(async () => {
-    const attempt = test.status === 'IN_PROGRESS' ? test : await startAttempt(test.id)
+    const isExistingAttempt = test.status === 'IN_PROGRESS'
+    const attempt = isExistingAttempt ? test : await startAttempt(test.id)
     const [assessment, saved] = await Promise.all([
-      test.status === 'IN_PROGRESS' ? getAssessment(test.assessmentId) : Promise.resolve(test),
-      test.status === 'IN_PROGRESS' ? getAttemptDraft(test.id) : Promise.resolve([]),
+      isExistingAttempt ? getAssessment(test.assessmentId) : Promise.resolve(test),
+      getAttemptDraft(attempt.id),
     ])
     const drafts = Object.fromEntries(saved.map(item => [item.questionId, {
       selectedOptionIds: item.selectedOptionIds, blankAnswers: item.blankAnswers, content: item.content,
@@ -343,9 +345,9 @@ export default function AssessmentsPage() {
             <div className="assessment-bank-actions"><button type="button" className="assessment-secondary" disabled={busy} onClick={() => editQuestion(question.id)}>Sửa</button><button type="button" className="assessment-secondary" disabled={busy} onClick={() => removeQuestion(question)}>Xóa</button></div>
           </article>
         })}</div> : <Empty text="Bài học này chưa có câu hỏi trong ngân hàng." />}
-        {isTeacher && <form className="assessment-form assessment-create-form" onSubmit={saveAssessment}><PanelTitle eyebrow="BƯỚC 2 · BÀI KIỂM TRA" title="Lưu đề vào kho" detail="Đề gốc được giữ trong kho; mỗi lớp đã chọn nhận một bản nháp riêng." />
+        {isTeacher && <form className="assessment-form assessment-create-form" onSubmit={saveAssessment}><PanelTitle eyebrow="BƯỚC 2 · BÀI KIỂM TRA" title="Lưu đề vào kho" detail="Có thể chọn câu hỏi từ nhiều bài học; câu đã chọn được giữ lại khi đổi bài học. Đề gốc được giữ trong kho, mỗi lớp đã chọn nhận một bản nháp riêng." />
           <label>Tên bài kiểm tra<input required maxLength="180" value={assessmentForm.title} onChange={e => setAssessmentForm({ ...assessmentForm, title: e.target.value })} placeholder="Ví dụ: Ôn tập phép cộng trong phạm vi 20" /></label>
-          <div className="assessment-form-row"><Select label="Loại bài" value={assessmentForm.type} items={Object.entries(types).map(([id, name]) => ({ id, name }))} onChange={type => setAssessmentForm({ ...assessmentForm, type })} /><label>Thời gian (phút)<input type="number" min="1" max="240" value={assessmentForm.durationMinutes} onChange={e => setAssessmentForm({ ...assessmentForm, durationMinutes: e.target.value })} /></label></div>
+          <div className="assessment-form-row"><Select label="Loại bài" value={assessmentForm.type} items={Object.entries(types).map(([id, name]) => ({ id, name }))} onChange={type => setAssessmentForm({ ...assessmentForm, type })} /><label>Thời gian (phút)<input type="number" min="1" max="240" value={assessmentForm.durationMinutes} onChange={e => setAssessmentForm({ ...assessmentForm, durationMinutes: e.target.value })} /></label><label>Số lượt làm tối đa<input type="number" min="1" value={assessmentForm.maxAttempts} onChange={e => setAssessmentForm({ ...assessmentForm, maxAttempts: e.target.value })} placeholder="Để trống nếu không giới hạn" /><small>Để trống nếu cho phép làm không giới hạn.</small></label></div>
           <div><p className="assessment-field-label">Tạo bản giao cho lớp</p><small className="assessment-muted">Đề gốc luôn được lưu trong kho. Mỗi lớp được chọn sẽ nhận một bản sao riêng để công bố.</small><div className="assessment-class-list">{classrooms.map(item => <label className="assessment-check" key={item.id}><input type="checkbox" checked={selectedClasses.includes(item.id)} onChange={() => toggleId(setSelectedClasses, item.id)} /> {item.name} · {item.schoolYear}</label>)}</div>{!classrooms.length && <small className="assessment-muted">Chưa có lớp; bạn vẫn có thể lưu đề vào kho.</small>}</div>
           <div className="assessment-form-footer"><span>{selectedCount} câu · {selectedClasses.length} lớp</span><button className="assessment-primary" disabled={busy || !selectedCount}>Lưu vào kho</button></div>
         </form>}
@@ -397,7 +399,7 @@ export default function AssessmentsPage() {
     </div>}
 
     {!activeAttempt && !result && isStudent && <div className="assessment-student-grid">
-      <section className="assessment-panel"><PanelTitle title="Bài thầy cô giao" />{assessments.length ? <div className="assessment-test-list">{assessments.map(test => <article className="assessment-test-item" key={test.id}><div><strong>{test.title}</strong><small>{test.questions.length} câu{test.durationMinutes ? ` · ${test.durationMinutes} phút` : ''}</small></div><button className="assessment-primary" disabled={busy} onClick={() => openAttempt(test)}>Bắt đầu làm bài</button></article>)}</div> : <Empty text="Khi thầy cô giao bài kiểm tra, em sẽ thấy bài ở đây." />}</section>
+      <section className="assessment-panel"><PanelTitle title="Bài thầy cô giao" />{assessments.length ? <div className="assessment-test-list">{assessments.map(test => <article className="assessment-test-item" key={test.id}><div><strong>{test.title}</strong><small>{test.questions.length} câu{test.durationMinutes ? ` · ${test.durationMinutes} phút` : ''}{test.maxAttempts ? ` · Tối đa ${test.maxAttempts} lượt` : ''}</small></div><button className="assessment-primary" disabled={busy} onClick={() => openAttempt(test)}>Bắt đầu làm bài</button></article>)}</div> : <Empty text="Khi thầy cô giao bài kiểm tra, em sẽ thấy bài ở đây." />}</section>
       <section className="assessment-panel"><PanelTitle title="Các lần làm bài" />{history.length ? <div className="assessment-test-list">{history.map(item => <article className="assessment-test-item" key={item.id}><div><strong>{item.assessmentTitle}</strong><small>{new Date(item.submittedAt || item.startedAt).toLocaleDateString('vi-VN')} · {item.status === 'SUBMITTED' ? `${item.totalScore}/${item.maxScore} điểm` : 'Đang làm'}</small></div>{item.status === 'SUBMITTED' ? <button className="assessment-secondary" disabled={busy} onClick={() => openResult(item.id)}>Xem kết quả</button> : <button className="assessment-primary" disabled={busy} onClick={() => openAttempt(item)}>Làm tiếp</button>}</article>)}</div> : <Empty text="Các bài em đã bắt đầu hoặc đã nộp sẽ hiện ở đây." />}</section>
     </div>}
     {user?.role !== 'ADMIN' && <footer className="assessment-footer">Câu trả lời được chấm theo đáp án và quy tắc của từng dạng câu hỏi.</footer>}

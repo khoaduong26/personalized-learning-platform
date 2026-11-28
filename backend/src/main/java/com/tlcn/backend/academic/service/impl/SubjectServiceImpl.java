@@ -2,17 +2,23 @@ package com.tlcn.backend.academic.service.impl;
 
 import com.tlcn.backend.academic.dto.SubjectRequest;
 import com.tlcn.backend.academic.dto.SubjectResponse;
+import com.tlcn.backend.academic.dto.SubjectClassroomView;
+import com.tlcn.backend.academic.dto.StudentClassroomCurriculumView;
+import com.tlcn.backend.academic.entity.ClassroomSubjectAssignment;
 import com.tlcn.backend.academic.entity.Subject;
 import com.tlcn.backend.academic.entity.Topic;
 import com.tlcn.backend.academic.entity.Lesson;
 import com.tlcn.backend.academic.repository.LessonRepository;
 import com.tlcn.backend.academic.repository.SubjectRepository;
 import com.tlcn.backend.academic.repository.TopicRepository;
+import com.tlcn.backend.academic.repository.ClassroomSubjectAssignmentRepository;
+import com.tlcn.backend.academic.service.CurriculumAccessService;
 import com.tlcn.backend.academic.service.AcademicConflictException;
 import com.tlcn.backend.academic.service.AcademicBadRequestException;
 import com.tlcn.backend.academic.service.AcademicNotFoundException;
 import com.tlcn.backend.academic.service.SubjectService;
 import com.tlcn.backend.academic.service.TopicService;
+import com.tlcn.backend.config.AcademicRedisCache;
 import com.tlcn.backend.assessment.entity.Blank;
 import com.tlcn.backend.assessment.entity.FillBlankQuestion;
 import com.tlcn.backend.assessment.entity.MultipleChoiceQuestion;
@@ -24,7 +30,13 @@ import com.tlcn.backend.user.dto.UserSummary;
 import com.tlcn.backend.user.entity.Role;
 import com.tlcn.backend.user.entity.User;
 import com.tlcn.backend.user.repository.UserRepository;
+import com.tlcn.backend.user.entity.Student;
+import com.tlcn.backend.user.repository.StudentRepository;
+import com.tlcn.backend.classroom.entity.Classroom;
+import com.tlcn.backend.classroom.repository.ClassroomRepository;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.hibernate.Hibernate;
@@ -37,26 +49,39 @@ public class SubjectServiceImpl implements SubjectService {
     private final UserRepository users;
     private final TopicService topicService;
     private final QuestionRepository questions;
+    private final CurriculumAccessService curriculumAccess;
+    private final ClassroomRepository classrooms;
+    private final ClassroomSubjectAssignmentRepository assignments;
+    private final StudentRepository students;
+    private final AcademicRedisCache cache;
 
     public SubjectServiceImpl(SubjectRepository repository, TopicRepository topics,
-            LessonRepository lessons, UserRepository users, TopicService topicService, QuestionRepository questions) {
+            LessonRepository lessons, UserRepository users, TopicService topicService, QuestionRepository questions,
+            CurriculumAccessService curriculumAccess, ClassroomRepository classrooms,
+            ClassroomSubjectAssignmentRepository assignments, StudentRepository students,
+            AcademicRedisCache cache) {
         this.repository = repository;
         this.topics = topics;
         this.lessons = lessons;
         this.users = users;
         this.topicService = topicService;
         this.questions = questions;
+        this.curriculumAccess = curriculumAccess;
+        this.classrooms = classrooms;
+        this.assignments = assignments;
+        this.students = students;
+        this.cache = cache;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<SubjectResponse> findAll(UserSummary actor) {
         requireSignedIn(actor);
-        List<Subject> visible = actor.role() == Role.ADMIN
+        List<Subject> visible = actor.role() == Role.STUDENT
+                ? curriculumAccess.subjectsForStudent(actor.id())
+                : actor.role() == Role.ADMIN
                 ? repository.findAllByOrderByNameAsc()
-                : actor.role() == Role.STUDENT
-                    ? repository.findByOwnerIsNullOrderByNameAsc()
-                    : repository.findVisibleForOwner(actor.id());
+                : repository.findVisibleForOwner(actor.id());
         return visible.stream().map(this::response).toList();
     }
 
@@ -64,7 +89,8 @@ public class SubjectServiceImpl implements SubjectService {
     @Transactional(readOnly = true)
     public SubjectResponse get(Long id, UserSummary actor) {
         requireSignedIn(actor);
-        return response(requireVisibleSubject(id, actor));
+        Subject subject = requireVisibleSubject(id, actor);
+        return cache.get("subject:" + id, SubjectResponse.class, () -> response(subject));
     }
 
     @Override
@@ -74,7 +100,9 @@ public class SubjectServiceImpl implements SubjectService {
         String name = normalizeName(request.name());
         User owner = actor.role() == Role.ADMIN ? null : requireUser(actor.id());
         ensureNameAvailable(name, owner == null ? null : owner.getId(), null);
-        return response(repository.save(new Subject(name, owner)));
+        Subject saved = repository.save(new Subject(name, owner));
+        cache.invalidateAll();
+        return response(saved);
     }
 
     @Override
@@ -84,16 +112,20 @@ public class SubjectServiceImpl implements SubjectService {
         String name = normalizeName(request.name());
         ensureNameAvailable(name, subject.getOwner() == null ? null : subject.getOwner().getId(), subject.getId());
         subject.setName(name);
-        return response(repository.save(subject));
+        Subject saved = repository.save(subject);
+        cache.invalidateAll();
+        return response(saved);
     }
 
     @Override
     @Transactional
     public void delete(Long id, UserSummary actor) {
         Subject subject = requireEditableSubject(id, actor);
+        assignments.deleteBySubject_Id(id);
         topics.findBySubjectIdOrderByNameAsc(id)
                 .forEach(topic -> topicService.delete(topic.getId(), actor));
         repository.delete(subject);
+        cache.invalidateAll();
     }
 
     @Override
@@ -125,7 +157,64 @@ public class SubjectServiceImpl implements SubjectService {
                 }
             }
         }
+        cache.invalidateAll();
         return response(copy);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SubjectClassroomView> classroomAssignments(Long id, UserSummary actor) {
+        requireTeacher(actor);
+        Subject subject = requirePrivateSubjectForAssignment(id, actor);
+        List<Classroom> ownedClassrooms = classrooms.findByTeacherIdOrderByNameAsc(actor.id());
+        Set<Long> classroomIds = ownedClassrooms.stream().map(Classroom::getId).collect(Collectors.toSet());
+        Set<Long> assignedIds = (classroomIds.isEmpty() ? List.<ClassroomSubjectAssignment>of()
+                : assignments.findBySubject_IdAndClassroom_IdIn(id, classroomIds)).stream()
+                .map(item -> item.getClassroom().getId()).collect(Collectors.toSet());
+        return ownedClassrooms.stream().map(classroom -> new SubjectClassroomView(classroom.getId(),
+                classroom.getName(), classroom.getSchoolYear(), assignedIds.contains(classroom.getId()))).toList();
+    }
+
+    @Override
+    @Transactional
+    public List<SubjectClassroomView> assignClassrooms(Long id, List<Long> requestedClassroomIds,
+            UserSummary actor) {
+        requireTeacher(actor);
+        Subject subject = requirePrivateSubjectForAssignment(id, actor);
+        Set<Long> requestedIds = requestedClassroomIds == null ? Set.of() : Set.copyOf(requestedClassroomIds);
+        List<Classroom> ownedClassrooms = classrooms.findByTeacherIdOrderByNameAsc(actor.id());
+        Set<Long> ownedIds = ownedClassrooms.stream().map(Classroom::getId).collect(Collectors.toSet());
+        if (!ownedIds.containsAll(requestedIds)) {
+            throw new AcademicNotFoundException("Không tìm thấy một hoặc nhiều lớp được chọn.");
+        }
+
+        assignments.deleteBySubject_IdAndClassroom_Teacher_Id(id, actor.id());
+        assignments.saveAll(ownedClassrooms.stream().filter(classroom -> requestedIds.contains(classroom.getId()))
+                .map(classroom -> new ClassroomSubjectAssignment(classroom, subject)).toList());
+        return classroomAssignments(id, actor);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StudentClassroomCurriculumView> assignedProgramsByStudentClassroom(UserSummary actor) {
+        if (actor == null || actor.role() != Role.STUDENT) {
+            throw new AcademicNotFoundException("Không tìm thấy chương trình học.");
+        }
+        Student student = students.findById(actor.id())
+                .orElseThrow(() -> new AcademicNotFoundException("Không tìm thấy học sinh."));
+        List<Classroom> memberships = student.getClassrooms().stream()
+                .sorted(java.util.Comparator.comparing(Classroom::getName, String.CASE_INSENSITIVE_ORDER)).toList();
+        Set<Long> classroomIds = memberships.stream().map(Classroom::getId).collect(Collectors.toSet());
+        var assignmentsByClassroom = classroomIds.isEmpty() ? List.<ClassroomSubjectAssignment>of()
+                : assignments.findByClassroom_IdIn(classroomIds);
+        java.util.Map<Long, List<Subject>> programsByClassroom = assignmentsByClassroom.stream()
+                .collect(Collectors.groupingBy(item -> item.getClassroom().getId(),
+                        Collectors.mapping(ClassroomSubjectAssignment::getSubject, Collectors.toList())));
+        return memberships.stream().map(classroom -> new StudentClassroomCurriculumView(classroom.getId(),
+                classroom.getName(), classroom.getSchoolYear(), programsByClassroom
+                        .getOrDefault(classroom.getId(), List.of()).stream().distinct()
+                        .sorted(java.util.Comparator.comparing(Subject::getName, String.CASE_INSENSITIVE_ORDER))
+                        .map(this::response).toList())).toList();
     }
 
     private String copyName(String sourceName) {
@@ -192,9 +281,17 @@ public class SubjectServiceImpl implements SubjectService {
     private Subject requireVisibleSubject(Long id, UserSummary actor) {
         Subject subject = repository.findById(id)
                 .orElseThrow(() -> new AcademicNotFoundException("Không tìm thấy môn học."));
-        if (actor.role() != Role.ADMIN && subject.getOwner() != null
-                && !subject.getOwner().getId().equals(actor.id())) {
+        if (!curriculumAccess.canView(subject, actor)) {
             throw new AcademicNotFoundException("Không tìm thấy môn học.");
+        }
+        return subject;
+    }
+
+    private Subject requirePrivateSubjectForAssignment(Long id, UserSummary actor) {
+        Subject subject = requireVisibleSubject(id, actor);
+        if (subject.getOwner() == null || !subject.getOwner().getId().equals(actor.id())) {
+            throw new AcademicConflictException(
+                    "Chỉ có thể giao chương trình riêng của bạn. Hãy lưu chương trình chung thành bản riêng trước.");
         }
         return subject;
     }

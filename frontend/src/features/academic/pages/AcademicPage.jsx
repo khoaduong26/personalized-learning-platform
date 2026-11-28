@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   copySubject, createLesson, createSubject, createTopic, deleteLesson, deleteSubject, deleteTopic,
-  getAcademicSession, getLessons, getSubjects, getTopics, updateLesson, updateSubject, updateTopic,
+  assignSubjectToClassrooms, getAcademicSession, getLessons, getSubjectClassrooms, getSubjects, getTopics, updateLesson, updateSubject, updateTopic,
   uploadLessonImage,
 } from '../services/academicApi'
 import '../styles/academic.css'
@@ -26,6 +26,10 @@ export default function AcademicPage() {
   const [forms, setForms] = useState({ subject: emptyForm, topic: emptyForm, lesson: emptyLessonForm })
   const [editing, setEditing] = useState(null)
   const [catalogRevision, setCatalogRevision] = useState(0)
+  const [subjectClassrooms, setSubjectClassrooms] = useState([])
+  const [selectedClassroomIds, setSelectedClassroomIds] = useState([])
+  const [classroomAssignmentsLoading, setClassroomAssignmentsLoading] = useState(false)
+  const [classroomAssignmentsSaving, setClassroomAssignmentsSaving] = useState(false)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const isTeacher = user?.role === 'TEACHER'
@@ -74,6 +78,27 @@ export default function AcademicPage() {
     getLessons(topicId).then(items => { if (active) setLessons(items) }).catch(error => { if (active) setNotice(error.message) })
     return () => { active = false }
   }, [topicId, access, catalogRevision])
+
+  useEffect(() => {
+    if (!isTeacher || !subjectId || access !== 'allowed' || !selectedSubject || selectedSubject.shared) {
+      setSubjectClassrooms([])
+      setSelectedClassroomIds([])
+      setClassroomAssignmentsLoading(false)
+      return
+    }
+    let active = true
+    setClassroomAssignmentsLoading(true)
+    getSubjectClassrooms(subjectId).then(items => {
+      if (!active) return
+      setSubjectClassrooms(items)
+      setSelectedClassroomIds(items.filter(item => item.assigned).map(item => item.classroomId))
+    }).catch(loadError => {
+      if (active) setNotice(loadError.message)
+    }).finally(() => {
+      if (active) setClassroomAssignmentsLoading(false)
+    })
+    return () => { active = false }
+  }, [isTeacher, subjectId, access, selectedSubject?.shared])
 
   const mutate = async (action, success) => {
     setBusy(true); setNotice('')
@@ -157,6 +182,21 @@ export default function AcademicPage() {
     }
   }
 
+  const saveClassroomAssignments = async () => {
+    setClassroomAssignmentsSaving(true)
+    setNotice('')
+    try {
+      const updated = await assignSubjectToClassrooms(subjectId, selectedClassroomIds)
+      setSubjectClassrooms(updated)
+      setSelectedClassroomIds(updated.filter(item => item.assigned).map(item => item.classroomId))
+      setNotice(`Đã cập nhật phân công chương trình cho ${updated.filter(item => item.assigned).length} lớp.`)
+    } catch (saveError) {
+      setNotice(saveError.message)
+    } finally {
+      setClassroomAssignmentsSaving(false)
+    }
+  }
+
   const chooseCollection = next => {
     setCollection(next)
     const nextSubjects = subjects.filter(item => next === 'shared' ? item.shared : !item.shared)
@@ -176,7 +216,7 @@ export default function AcademicPage() {
       <button type="button" role="tab" aria-selected={collection === 'shared'} className={collection === 'shared' ? 'is-active' : ''} onClick={() => chooseCollection('shared')}><span>Chương trình chung</span><small>{subjects.filter(item => item.shared).length}</small></button>
       <button type="button" role="tab" aria-selected={collection === 'owned'} className={collection === 'owned' ? 'is-active' : ''} onClick={() => chooseCollection('owned')}><span>Chương trình của tôi</span><small>{subjects.filter(item => !item.shared).length}</small></button>
     </div>}
-    {isTeacher && collection === 'shared' && <div className="academic-collection-hint"><strong>Chỉ xem</strong><span>Lưu một bản riêng để chỉnh sửa mà không ảnh hưởng giáo viên khác.</span></div>}
+    {isTeacher && collection === 'shared' && <div className="academic-collection-hint"><strong>Chỉ xem</strong><span>Lưu một bản riêng để chỉnh sửa và giao cho lớp mà không ảnh hưởng giáo viên khác.</span></div>}
     <div className="academic-breadcrumb"><span>Chương trình học</span><span>›</span><strong>{subjects.find(item => item.id === subjectId)?.name || 'Chọn môn học'}</strong>{topicId && <><span>›</span><strong>{topics.find(item => item.id === topicId)?.name}</strong></>}</div>
     {notice && <div className="academic-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Đóng">×</button></div>}
     <section className="academic-columns" aria-label="Cấu trúc chương trình học">
@@ -190,6 +230,19 @@ export default function AcademicPage() {
           <div className="academic-list">{visibleSubjects.map(item => <AcademicItem key={item.id} item={item} selected={subjectId === item.id} meta={`${item.topicCount} chủ đề`} badge={item.shared ? 'Chung' : item.ownerId === user?.id ? 'Của tôi' : 'Riêng'} onSelect={() => { setSubjectId(item.id); setTopics([]); setTopicId(null); setLessons([]); setEditing(null); setForms({ subject: emptyForm, topic: emptyForm, lesson: emptyLessonForm }) }} onEdit={(!isTeacher || !item.shared) ? () => beginEdit('subject', item) : null} onDelete={(!isTeacher || !item.shared) ? () => remove('subject', item) : null} onCopy={isTeacher && item.shared ? () => copySharedSubject(item) : null} />)}</div>
           {!visibleSubjects.length && <EmptyState text={collection === 'shared' ? 'Chưa có chương trình chung.' : 'Bạn chưa lưu chương trình riêng nào. Chọn một chương trình chung để lưu bản sao.'} />}
         </AcademicGroup>
+        {isTeacher && subjectId && selectedSubject && !selectedSubject.shared && <AcademicGroup variant="assign" title="Giao chương trình cho lớp" count={selectedClassroomIds.length}>
+          <p className="academic-assignment-help">Học sinh trong các lớp được chọn mới thấy chương trình này ở trang học lại.</p>
+          {classroomAssignmentsLoading ? <p className="academic-inline-hint" role="status">Đang tải danh sách lớp…</p>
+            : subjectClassrooms.length ? <div className="academic-classroom-assignment-list">{subjectClassrooms.map(classroom => <label className="academic-classroom-assignment" key={classroom.classroomId}>
+              <input type="checkbox" checked={selectedClassroomIds.includes(classroom.classroomId)} disabled={classroomAssignmentsSaving}
+                onChange={() => setSelectedClassroomIds(current => current.includes(classroom.classroomId)
+                  ? current.filter(id => id !== classroom.classroomId) : [...current, classroom.classroomId])} />
+              <span><strong>{classroom.classroomName}</strong><small>{classroom.schoolYear}</small></span>
+              {classroom.assigned && <small className="academic-assigned-badge">Đã giao</small>}
+            </label>)}</div> : <EmptyState text="Bạn chưa có lớp để giao chương trình." />}
+          {!!subjectClassrooms.length && <button type="button" className="academic-assignment-save" disabled={classroomAssignmentsLoading || classroomAssignmentsSaving}
+            onClick={saveClassroomAssignments}>{classroomAssignmentsSaving ? 'Đang lưu…' : 'Lưu phân công lớp'}</button>}
+        </AcademicGroup>}
       </AcademicColumn>
       <AcademicColumn title="Chủ đề" count={topics.length} hint={subjectId ? 'Cấp 2 · nhóm kiến thức' : 'Chọn môn học trước'}>
         {subjectId && (!isTeacher || !selectedSubject?.shared) ? <AcademicGroup variant="create" title={editing?.kind === 'topic' ? 'Chỉnh sửa chủ đề' : 'Tạo chủ đề mới'}><ItemForm kind="topic" label="Tên chủ đề" form={forms.topic} editing={editing?.kind === 'topic'} busy={busy} onChange={value => setForms(current => ({ ...current, topic: value }))} onSubmit={value => save('topic', value)} onCancel={() => { setEditing(null); setForms(current => ({ ...current, topic: emptyForm })) }} /></AcademicGroup> : <p className="academic-inline-hint">{subjectId ? 'Lưu môn học chung về chương trình của bạn để chỉnh sửa chủ đề.' : 'Hãy chọn một môn học để quản lý chủ đề.'}</p>}
@@ -218,7 +271,7 @@ function AcademicColumn({ title, count, hint, children }) {
 
 function AcademicGroup({ variant, title, count, children }) {
   return <section className={`academic-group academic-group-${variant}`}>
-    <header><div><span>{variant === 'create' ? 'THAO TÁC' : 'NỘI DUNG'}</span><h3>{title}</h3></div>{count != null && <small>{count} mục</small>}</header>
+    <header><div><span>{variant === 'create' ? 'THAO TÁC' : variant === 'assign' ? 'PHÂN CÔNG' : 'NỘI DUNG'}</span><h3>{title}</h3></div>{count != null && <small>{count} mục</small>}</header>
     {children}
   </section>
 }

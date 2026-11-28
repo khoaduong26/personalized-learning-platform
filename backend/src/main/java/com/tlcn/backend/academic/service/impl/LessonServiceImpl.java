@@ -21,7 +21,9 @@ import com.tlcn.backend.academic.service.AcademicBadRequestException;
 import com.tlcn.backend.academic.service.AcademicConflictException;
 import com.tlcn.backend.academic.service.AcademicNotFoundException;
 import com.tlcn.backend.academic.service.LessonService;
+import com.tlcn.backend.academic.service.CurriculumAccessService;
 import com.tlcn.backend.academic.service.LessonImageStorage;
+import com.tlcn.backend.config.AcademicRedisCache;
 import com.tlcn.backend.academic.util.LessonImageFile;
 import com.tlcn.backend.user.dto.UserSummary;
 import com.tlcn.backend.user.entity.Role;
@@ -43,12 +45,15 @@ public class LessonServiceImpl implements LessonService {
     private final KnowledgeGapRepository gaps;
     private final StudentErrorRepository studentErrors;
     private final LessonImageStorage imageStorage;
+    private final CurriculumAccessService curriculumAccess;
+    private final AcademicRedisCache cache;
 
     public LessonServiceImpl(LessonRepository repository, TopicRepository topics,
             QuestionRepository questions, AssessmentRepository assessments, AssessmentAttemptRepository attempts,
             LearningStepRepository learningSteps,
             KnowledgeMasteryRepository mastery, KnowledgeGapRepository gaps,
-            StudentErrorRepository studentErrors, LessonImageStorage imageStorage) {
+            StudentErrorRepository studentErrors, LessonImageStorage imageStorage,
+            CurriculumAccessService curriculumAccess, AcademicRedisCache cache) {
         this.repository = repository;
         this.topics = topics;
         this.questions = questions;
@@ -59,19 +64,23 @@ public class LessonServiceImpl implements LessonService {
         this.gaps = gaps;
         this.studentErrors = studentErrors;
         this.imageStorage = imageStorage;
+        this.curriculumAccess = curriculumAccess;
+        this.cache = cache;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LessonResponse> byTopic(Long id, UserSummary actor) {
         requireTopic(id, actor);
-        return repository.findByTopicIdOrderByNameAsc(id).stream().map(this::response).toList();
+        return cache.getList("lessons:topic:" + id, LessonResponse.class,
+                () -> repository.findByTopicIdOrderByNameAsc(id).stream().map(this::response).toList());
     }
 
     @Override
     @Transactional(readOnly = true)
     public LessonResponse get(Long id, UserSummary actor) {
-        return response(requireLesson(id, actor));
+        Lesson lesson = requireLesson(id, actor);
+        return cache.get("lesson:" + id, LessonResponse.class, () -> response(lesson));
     }
 
     @Override
@@ -91,7 +100,9 @@ public class LessonServiceImpl implements LessonService {
         Lesson lesson = new Lesson(name, trimDescription(request.description()),
                 trimLearningContent(request.learningContent()), topic);
         if (request.images() != null) lesson.setImages(toImages(request.images()));
-        return response(repository.save(lesson));
+        Lesson saved = repository.save(lesson);
+        cache.invalidateAll();
+        return response(saved);
     }
 
     @Override
@@ -107,7 +118,9 @@ public class LessonServiceImpl implements LessonService {
         lesson.setLearningContent(trimLearningContent(request.learningContent()));
         if (request.images() != null) lesson.setImages(toImages(request.images()));
         lesson.setTopic(topic);
-        return response(repository.save(lesson));
+        Lesson saved = repository.save(lesson);
+        cache.invalidateAll();
+        return response(saved);
     }
 
     @Override
@@ -133,6 +146,7 @@ public class LessonServiceImpl implements LessonService {
         // Unused question-bank entries belong to the lesson and can be removed with it.
         questions.deleteAll(lessonQuestions);
         repository.delete(lesson);
+        cache.invalidateAll();
     }
 
     private LessonResponse response(Lesson lesson) {
@@ -176,7 +190,7 @@ public class LessonServiceImpl implements LessonService {
 
     private Topic requireTopic(Long id, UserSummary actor) {
         Topic topic = topics.findById(id).orElseThrow(() -> new AcademicNotFoundException("Không tìm thấy chủ đề."));
-        if (!canView(topic.getSubject(), actor)) throw new AcademicNotFoundException("Không tìm thấy chủ đề.");
+        if (!curriculumAccess.canView(topic.getSubject(), actor)) throw new AcademicNotFoundException("Không tìm thấy chủ đề.");
         return topic;
     }
 
@@ -191,7 +205,7 @@ public class LessonServiceImpl implements LessonService {
     private Lesson requireLesson(Long id, UserSummary actor) {
         Lesson lesson = repository.findById(id)
                 .orElseThrow(() -> new AcademicNotFoundException("Không tìm thấy bài học."));
-        if (!canView(lesson.getTopic().getSubject(), actor)) {
+        if (!curriculumAccess.canView(lesson.getTopic().getSubject(), actor)) {
             throw new AcademicNotFoundException("Không tìm thấy bài học.");
         }
         return lesson;
@@ -201,11 +215,6 @@ public class LessonServiceImpl implements LessonService {
         Lesson lesson = requireLesson(id, actor);
         requireEditableTopic(lesson.getTopic().getId(), actor);
         return lesson;
-    }
-
-    private boolean canView(Subject subject, UserSummary actor) {
-        return actor != null && (actor.role() == Role.ADMIN || subject.getOwner() == null
-                || subject.getOwner().getId().equals(actor.id()));
     }
 
     private void ensureUnique(Long topicId, String name, Long exceptId) {

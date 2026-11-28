@@ -102,6 +102,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         master.setTitle(request.title().strip());
         master.setType(request.type());
         master.setDurationMinutes(request.durationMinutes());
+        master.setMaxAttempts(request.maxAttempts());
         master.setTeacher(teacher);
         master.setQuestions(attached);
         master.setClassrooms(List.of());
@@ -162,6 +163,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         copy.setTitle(master.getTitle());
         copy.setType(master.getType());
         copy.setDurationMinutes(master.getDurationMinutes());
+        copy.setMaxAttempts(master.getMaxAttempts());
         copy.setTeacher(master.getTeacher());
         copy.setQuestions(master.getQuestions());
         copy.setClassrooms(List.of(classroom));

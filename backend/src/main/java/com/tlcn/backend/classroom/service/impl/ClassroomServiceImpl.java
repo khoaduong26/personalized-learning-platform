@@ -4,6 +4,10 @@ import com.tlcn.backend.classroom.service.ClassroomService;
 import com.tlcn.backend.classroom.dto.*;
 import com.tlcn.backend.classroom.entity.Classroom;
 import com.tlcn.backend.classroom.repository.ClassroomRepository;
+import com.tlcn.backend.academic.repository.ClassroomSubjectAssignmentRepository;
+import com.tlcn.backend.academic.entity.ClassroomSubjectAssignment;
+import com.tlcn.backend.academic.entity.Subject;
+import com.tlcn.backend.academic.repository.SubjectRepository;
 import com.tlcn.backend.assessment.repository.AssessmentRepository;
 import com.tlcn.backend.assessment.repository.AssessmentAttemptRepository;
 import com.tlcn.backend.learningpath.repository.LearningPathRepository;
@@ -31,16 +35,21 @@ public class ClassroomServiceImpl implements ClassroomService {
     private final AssessmentRepository assessments;
     private final AssessmentAttemptRepository attempts;
     private final LearningPathRepository learningPaths;
+    private final ClassroomSubjectAssignmentRepository curriculumAssignments;
+    private final SubjectRepository subjects;
 
     public ClassroomServiceImpl(ClassroomRepository classrooms, TeacherRepository teachers,
             StudentRepository students, AssessmentRepository assessments, AssessmentAttemptRepository attempts,
-            LearningPathRepository learningPaths) {
+            LearningPathRepository learningPaths, ClassroomSubjectAssignmentRepository curriculumAssignments,
+            SubjectRepository subjects) {
         this.classrooms = classrooms;
         this.teachers = teachers;
         this.students = students;
         this.assessments = assessments;
         this.attempts = attempts;
         this.learningPaths = learningPaths;
+        this.curriculumAssignments = curriculumAssignments;
+        this.subjects = subjects;
     }
 
     @Transactional(readOnly = true)
@@ -62,6 +71,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         String year = validateSchoolYear(request.schoolYear());
         Teacher owner = ownerForCreate(request.teacherId(), actor);
         Classroom classroom = classrooms.save(new Classroom(name, year, owner));
+        if (request.subjectIds() != null) replaceCurriculumAssignments(classroom, request.subjectIds(), actor);
         return toResponse(classroom);
     }
 
@@ -70,6 +80,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         Classroom classroom = requireAccessible(id, actor);
         classroom.setName(normalize(request.name(), "Tên lớp không được để trống."));
         classroom.setSchoolYear(validateSchoolYear(request.schoolYear()));
+        if (request.subjectIds() != null) replaceCurriculumAssignments(classroom, request.subjectIds(), actor);
         return toResponse(classrooms.save(classroom));
     }
 
@@ -97,6 +108,8 @@ public class ClassroomServiceImpl implements ClassroomService {
         var classPaths = learningPaths.findByClassroomId(id);
         classPaths.forEach(path -> path.setClassroom(null));
         learningPaths.saveAll(classPaths);
+
+        curriculumAssignments.deleteByClassroom_Id(id);
 
         classrooms.delete(classroom);
     }
@@ -166,6 +179,8 @@ public class ClassroomServiceImpl implements ClassroomService {
 
     @Transactional
     public StudentSummary updateStudent(Long studentId, StudentUpdateRequest request, UserSummary actor) {
+        if (actor.role() != Role.ADMIN)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Giáo viên không được sửa hồ sơ học sinh.");
         Student student = students.findById(studentId)
                 .orElseThrow(() -> new ClassroomNotFoundException("Không tìm thấy học sinh."));
         if (student.getClassrooms().isEmpty())
@@ -181,7 +196,28 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     private ClassroomResponse toResponse(Classroom classroom) {
-        return ClassroomResponse.from(classroom, Math.toIntExact(students.countMembersOfClassroom(classroom.getId())));
+        List<Long> subjectIds = curriculumAssignments.findByClassroom_IdIn(List.of(classroom.getId())).stream()
+                .map(assignment -> assignment.getSubject().getId()).toList();
+        return ClassroomResponse.from(classroom, Math.toIntExact(students.countMembersOfClassroom(classroom.getId())),
+                subjectIds);
+    }
+
+    private void replaceCurriculumAssignments(Classroom classroom, List<Long> requestedIds, UserSummary actor) {
+        if (actor.role() != Role.TEACHER) {
+            if (!requestedIds.isEmpty()) {
+                throw new ClassroomConflictException("Chỉ giáo viên phụ trách mới được giao chương trình riêng cho lớp.");
+            }
+            return;
+        }
+        var uniqueIds = new java.util.LinkedHashSet<>(requestedIds);
+        List<Subject> requestedSubjects = subjects.findAllById(uniqueIds);
+        if (requestedSubjects.size() != uniqueIds.size() || requestedSubjects.stream().anyMatch(subject ->
+                subject.getOwner() == null || !subject.getOwner().getId().equals(actor.id()))) {
+            throw new ClassroomConflictException("Chỉ có thể chọn chương trình riêng thuộc tài khoản của bạn.");
+        }
+        curriculumAssignments.deleteByClassroom_Id(classroom.getId());
+        curriculumAssignments.saveAll(requestedSubjects.stream()
+                .map(subject -> new ClassroomSubjectAssignment(classroom, subject)).toList());
     }
 
     private Classroom requireAccessible(Long classroomId, UserSummary actor) {

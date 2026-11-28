@@ -19,6 +19,8 @@ public class Assessment {
     @Column(nullable = false, length = 20)
     private AssessmentType type;
     private Integer durationMinutes;
+    @Column
+    private Integer maxAttempts;
     @Column(nullable = false)
     private boolean published;
     @Column
@@ -69,6 +71,10 @@ public class Assessment {
     public void setDurationMinutes(Integer durationMinutes) {
         this.durationMinutes = durationMinutes;
     }
+
+    public Integer getMaxAttempts() { return maxAttempts; }
+
+    public void setMaxAttempts(Integer value) { maxAttempts = value; }
 
     public boolean isPublished() {
         return published;

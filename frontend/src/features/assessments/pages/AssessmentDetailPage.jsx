@@ -79,7 +79,7 @@ export default function AssessmentDetailPage() {
       <Link to="/assessments" className="assessment-detail-back">← Quay lại kho bài kiểm tra</Link>
       <p className="assessment-kicker">CHI TIẾT BÀI KIỂM TRA</p>
       <h1>{assessment.title}</h1>
-      <p>{types[assessment.type] || assessment.type} · {assessment.questions.length} câu{assessment.durationMinutes ? ` · ${assessment.durationMinutes} phút` : ''}</p>
+      <p>{types[assessment.type] || assessment.type} · {assessment.questions.length} câu{assessment.durationMinutes ? ` · ${assessment.durationMinutes} phút` : ''}{assessment.maxAttempts ? ` · Tối đa ${assessment.maxAttempts} lượt` : ''}</p>
       <div className="assessment-detail-meta">
         <span>{assessment.sourceAssessmentId ? 'Bản sao giao cho lớp' : 'Đề gốc trong kho'}</span>
         <span>{assessment.published ? 'Đã công bố' : 'Bản nháp'}</span>

@@ -8,6 +8,11 @@ public record AssessmentRequest(
                 @NotBlank @Size(max = 180) String title,
                 @NotNull AssessmentType type,
                 @Min(1) @Max(240) Integer durationMinutes,
+                @Min(1) Integer maxAttempts,
                 @NotEmpty List<@NotNull Long> questionIds,
                 @NotNull List<@NotNull Long> classroomIds) {
+        public AssessmentRequest(String title, AssessmentType type, Integer durationMinutes,
+                List<Long> questionIds, List<Long> classroomIds) {
+                this(title, type, durationMinutes, null, questionIds, classroomIds);
+        }
 }

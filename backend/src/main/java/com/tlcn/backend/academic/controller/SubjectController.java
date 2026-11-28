@@ -2,6 +2,9 @@ package com.tlcn.backend.academic.controller;
 
 import com.tlcn.backend.academic.dto.SubjectRequest;
 import com.tlcn.backend.academic.dto.SubjectResponse;
+import com.tlcn.backend.academic.dto.SubjectClassroomView;
+import com.tlcn.backend.academic.dto.SubjectClassroomsRequest;
+import com.tlcn.backend.academic.dto.StudentClassroomCurriculumView;
 import com.tlcn.backend.academic.service.SubjectService;
 import com.tlcn.backend.user.dto.UserSummary;
 import jakarta.validation.Valid;
@@ -52,5 +55,24 @@ public class SubjectController {
     @ResponseStatus(HttpStatus.CREATED)
     public SubjectResponse copy(@PathVariable Long id, @AuthenticationPrincipal UserSummary actor) {
         return service.copy(id, actor);
+    }
+
+    @GetMapping("/{id}/classrooms")
+    public List<SubjectClassroomView> classroomAssignments(@PathVariable Long id,
+            @AuthenticationPrincipal UserSummary actor) {
+        return service.classroomAssignments(id, actor);
+    }
+
+    @PutMapping("/{id}/classrooms")
+    public List<SubjectClassroomView> assignClassrooms(@PathVariable Long id,
+            @Valid @RequestBody SubjectClassroomsRequest request,
+            @AuthenticationPrincipal UserSummary actor) {
+        return service.assignClassrooms(id, request.classroomIds(), actor);
+    }
+
+    @GetMapping("/student/classrooms")
+    public List<StudentClassroomCurriculumView> assignedProgramsByStudentClassroom(
+            @AuthenticationPrincipal UserSummary actor) {
+        return service.assignedProgramsByStudentClassroom(actor);
     }
 }

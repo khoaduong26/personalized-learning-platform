@@ -67,6 +67,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/students/candidates").hasAnyRole("ADMIN", "TEACHER")
                 .requestMatchers("/api/students/*/mastery/**").hasAnyRole("ADMIN", "TEACHER", "STUDENT")
                 .requestMatchers("/api/students/*/learning-paths/**").hasAnyRole("ADMIN", "TEACHER", "STUDENT")
+                .requestMatchers(HttpMethod.PATCH, "/api/students/*").hasRole("ADMIN")
                 .requestMatchers("/api/students/*").hasAnyRole("ADMIN", "TEACHER")
                 // Signed-in users may read curriculum; services restrict shared edits to admins and private edits to their owner.
                 .requestMatchers(HttpMethod.GET, "/api/subjects/**", "/api/topics/**", "/api/lessons/**")

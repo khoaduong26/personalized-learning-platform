@@ -42,6 +42,17 @@
 .academic-group-existing { display: grid; gap: 11px; margin-top: 17px; padding-top: 16px; border-top: 1px solid #eeeae6; }
 .academic-group-existing .academic-list { padding-top: 0; }
 .academic-group-existing .academic-empty { margin: 0; padding: 11px 2px 2px; }
+.academic-group-assign { display: grid; gap: 11px; margin-top: 17px; padding: 14px; border: 1px solid #e8e2ea; border-radius: 11px; background: #fff; }
+.academic-assignment-help { margin: 0; color: #827b87; font-size: 11px; line-height: 1.55; }
+.academic-classroom-assignment-list { display: grid; gap: 7px; }
+.academic-classroom-assignment { display: flex !important; align-items: center; gap: 9px !important; min-width: 0; padding: 9px 10px; border: 1px solid #eeeaf0; border-radius: 8px; background: #fff; cursor: pointer; }
+.academic-classroom-assignment input { flex: 0 0 auto; width: 15px; height: 15px; accent-color: #705788; }
+.academic-classroom-assignment > span { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.academic-classroom-assignment strong { color: #3e3746; font-size: 11px; overflow-wrap: anywhere; }
+.academic-classroom-assignment > span small { color: #918a95; font-size: 10px; }
+.academic-classroom-assignment .academic-assigned-badge { flex: 0 0 auto; padding: 4px 6px; border-radius: 999px; background: #edf3e7; color: #55714a; font-size: 9px; font-weight: 750; }
+.academic-assignment-save { justify-self: start; min-height: 35px; padding: 0 12px; border: 0; border-radius: 8px; background: #705788; color: #fff; font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
+.academic-assignment-save:disabled { opacity: .5; cursor: wait; }
 .academic-form { display: grid; gap: 10px; padding: 14px 0 13px; border-bottom: 1px solid #f0ede8; }
 .academic-form label { display: grid; gap: 6px; color: #615b66; font-size: 11px; font-weight: 700; }
 .academic-form input, .academic-form textarea { width: 100%; box-sizing: border-box; border: 1px solid #e3dfe6; border-radius: 8px; padding: 9px 10px; color: #302b35; background: #fff; font: inherit; font-size: 12px; outline: none; }

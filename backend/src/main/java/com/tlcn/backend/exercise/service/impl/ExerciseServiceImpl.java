@@ -5,6 +5,7 @@ import com.tlcn.backend.academic.repository.LessonRepository;
 import com.tlcn.backend.assessment.dto.QuestionRequest;
 import com.tlcn.backend.assessment.entity.*;
 import com.tlcn.backend.assessment.repository.QuestionRepository;
+import com.tlcn.backend.config.RedisAiRateLimiter;
 import com.tlcn.backend.exercise.entity.StepExercise;
 import com.tlcn.backend.exercise.generation.ExerciseQuestionGenerator;
 import com.tlcn.backend.exercise.repository.StepExerciseRepository;
@@ -40,10 +41,11 @@ public class ExerciseServiceImpl implements ExerciseService {
     private final ExerciseQuestionGenerator generator;
     private final Validator validator;
     private final NotificationService notifications;
+    private final RedisAiRateLimiter aiRateLimiter;
 
     public ExerciseServiceImpl(StepExerciseRepository exercises, QuestionRepository questions,
             LearningStepRepository steps, LessonRepository lessons, ExerciseQuestionGenerator generator,
-            Validator validator, NotificationService notifications) {
+            Validator validator, NotificationService notifications, RedisAiRateLimiter aiRateLimiter) {
         this.exercises = exercises;
         this.questions = questions;
         this.steps = steps;
@@ -51,6 +53,7 @@ public class ExerciseServiceImpl implements ExerciseService {
         this.generator = generator;
         this.validator = validator;
         this.notifications = notifications;
+        this.aiRateLimiter = aiRateLimiter;
     }
 
     @Transactional(readOnly = true)
@@ -105,6 +108,7 @@ public class ExerciseServiceImpl implements ExerciseService {
         requireTeacher(actor);
         LearningStep step = getStep(stepId);
         requireCanManageStep(step, actor);
+        aiRateLimiter.checkExerciseGeneration(actor);
 
         ExerciseQuestionGenerator.GeneratedExercise generated;
         try {

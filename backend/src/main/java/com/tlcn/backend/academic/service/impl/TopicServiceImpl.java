@@ -10,8 +10,10 @@ import com.tlcn.backend.academic.repository.TopicRepository;
 import com.tlcn.backend.academic.service.AcademicBadRequestException;
 import com.tlcn.backend.academic.service.AcademicConflictException;
 import com.tlcn.backend.academic.service.AcademicNotFoundException;
+import com.tlcn.backend.academic.service.CurriculumAccessService;
 import com.tlcn.backend.academic.service.LessonService;
 import com.tlcn.backend.academic.service.TopicService;
+import com.tlcn.backend.config.AcademicRedisCache;
 import com.tlcn.backend.user.dto.UserSummary;
 import com.tlcn.backend.user.entity.Role;
 import java.util.List;
@@ -24,26 +26,32 @@ public class TopicServiceImpl implements TopicService {
     private final SubjectRepository subjects;
     private final LessonRepository lessons;
     private final LessonService lessonService;
+    private final CurriculumAccessService curriculumAccess;
+    private final AcademicRedisCache cache;
 
     public TopicServiceImpl(TopicRepository topics, SubjectRepository subjects, LessonRepository lessons,
-            LessonService lessonService) {
+            LessonService lessonService, CurriculumAccessService curriculumAccess, AcademicRedisCache cache) {
         this.topics = topics;
         this.subjects = subjects;
         this.lessons = lessons;
         this.lessonService = lessonService;
+        this.curriculumAccess = curriculumAccess;
+        this.cache = cache;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<TopicResponse> bySubject(Long subjectId, UserSummary actor) {
         requireSubject(subjectId, actor);
-        return topics.findBySubjectIdOrderByNameAsc(subjectId).stream().map(this::toResponse).toList();
+        return cache.getList("topics:subject:" + subjectId, TopicResponse.class,
+                () -> topics.findBySubjectIdOrderByNameAsc(subjectId).stream().map(this::toResponse).toList());
     }
 
     @Override
     @Transactional(readOnly = true)
     public TopicResponse get(Long topicId, UserSummary actor) {
-        return toResponse(requireTopic(topicId, actor));
+        Topic topic = requireTopic(topicId, actor);
+        return cache.get("topic:" + topicId, TopicResponse.class, () -> toResponse(topic));
     }
 
     @Override
@@ -52,7 +60,9 @@ public class TopicServiceImpl implements TopicService {
         Subject subject = requireEditableSubject(request.subjectId(), actor);
         String name = normalizeName(request.name());
         ensureNameAvailable(subject.getId(), name, null);
-        return toResponse(topics.save(new Topic(name, subject)));
+        Topic saved = topics.save(new Topic(name, subject));
+        cache.invalidateAll();
+        return toResponse(saved);
     }
 
     @Override
@@ -67,7 +77,9 @@ public class TopicServiceImpl implements TopicService {
         ensureNameAvailable(subject.getId(), name, topicId);
         topic.setName(name);
         topic.setSubject(subject);
-        return toResponse(topics.save(topic));
+        Topic saved = topics.save(topic);
+        cache.invalidateAll();
+        return toResponse(saved);
     }
 
     @Override
@@ -78,6 +90,7 @@ public class TopicServiceImpl implements TopicService {
         lessons.findByTopicIdOrderByNameAsc(topicId)
                 .forEach(lesson -> lessonService.delete(lesson.getId(), actor));
         topics.delete(topic);
+        cache.invalidateAll();
     }
 
     private TopicResponse toResponse(Topic topic) {
@@ -89,7 +102,7 @@ public class TopicServiceImpl implements TopicService {
     private Subject requireSubject(Long id, UserSummary actor) {
         Subject subject = subjects.findById(id)
                 .orElseThrow(() -> new AcademicNotFoundException("Không tìm thấy môn học."));
-        if (!canView(subject, actor)) throw new AcademicNotFoundException("Không tìm thấy môn học.");
+        if (!curriculumAccess.canView(subject, actor)) throw new AcademicNotFoundException("Không tìm thấy môn học.");
         return subject;
     }
 
@@ -103,13 +116,8 @@ public class TopicServiceImpl implements TopicService {
 
     private Topic requireTopic(Long id, UserSummary actor) {
         Topic topic = topics.findById(id).orElseThrow(() -> new AcademicNotFoundException("Không tìm thấy chủ đề."));
-        if (!canView(topic.getSubject(), actor)) throw new AcademicNotFoundException("Không tìm thấy chủ đề.");
+        if (!curriculumAccess.canView(topic.getSubject(), actor)) throw new AcademicNotFoundException("Không tìm thấy chủ đề.");
         return topic;
-    }
-
-    private boolean canView(Subject subject, UserSummary actor) {
-        return actor != null && (actor.role() == Role.ADMIN || subject.getOwner() == null
-                || subject.getOwner().getId().equals(actor.id()));
     }
 
     private void ensureNameAvailable(Long subjectId, String name, Long excludedTopicId) {

@@ -60,9 +60,17 @@ public class AttemptServiceImpl implements AttemptService {
         Assessment assessment = assessments.get(assessmentId, actor);
         if (!assessment.isPublished())
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bài kiểm tra chưa được giao.");
+        var student = students.findById(actor.id()).orElseThrow(() -> forbidden());
+        var inProgress = attempts.findFirstByAssessment_IdAndStudent_IdAndStatusOrderByStartedAtDesc(
+                assessmentId, actor.id(), AttemptStatus.IN_PROGRESS);
+        if (inProgress.isPresent()) return inProgress.get();
+        Integer maxAttempts = assessment.getMaxAttempts();
+        if (maxAttempts != null && attempts.countByAssessment_IdAndStudent_Id(assessmentId, actor.id()) >= maxAttempts)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Em đã dùng hết số lượt làm bài kiểm tra này.");
         AssessmentAttempt attempt = new AssessmentAttempt();
         attempt.setAssessment(assessment);
-        attempt.setStudent(students.findById(actor.id()).orElseThrow(() -> forbidden()));
+        attempt.setStudent(student);
         attempt.setStatus(AttemptStatus.IN_PROGRESS);
         return attempts.save(attempt);
     }
