@@ -21,6 +21,8 @@ public interface LearningPathRepository extends JpaRepository<LearningPath, Long
     @EntityGraph(attributePaths = {"steps", "steps.lesson", "classroom"})
     List<LearningPath> findByStudentIdAndClassroomIdOrderByCreatedAtDesc(Long studentId, Long classroomId);
 
+    List<LearningPath> findByClassroomId(Long classroomId);
+
     @Query("select coalesce(max(p.version), 0) from LearningPath p "
             + "where p.student.id = :studentId and p.classroom.id = :classroomId")
     int findMaxVersionByStudentIdAndClassroomId(@Param("studentId") Long studentId,

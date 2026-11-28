@@ -14,10 +14,17 @@ public interface AssessmentRepository extends JpaRepository<Assessment, Long> {
 
     List<Assessment> findByTeacherIdOrderByCreatedAtDesc(Long teacherId);
 
+    @Query("select a from Assessment a where a.teacher.id = :teacherId and (a.deleted = false or a.deleted is null) order by a.createdAt desc")
+    List<Assessment> findVisibleByTeacher(@Param("teacherId") Long teacherId);
+
+    List<Assessment> findBySourceAssessmentId(Long sourceAssessmentId);
+
+    List<Assessment> findDistinctByClassrooms_Id(Long classroomId);
+
     Optional<Assessment> findByIdAndTeacherId(Long id, Long teacherId);
 
     boolean existsByQuestions_Id(Long questionId);
 
-    @Query("select distinct a from Assessment a join a.classrooms c join c.students s where a.published = true and s.id = :studentId order by a.createdAt desc")
+    @Query("select distinct a from Assessment a join a.classrooms c join c.students s where a.published = true and (a.deleted = false or a.deleted is null) and s.id = :studentId order by a.createdAt desc")
     List<Assessment> findPublishedForStudent(@Param("studentId") Long studentId);
 }

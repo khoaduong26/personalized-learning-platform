@@ -4,7 +4,7 @@ import HomeHeader from '../../home/components/HomeHeader'
 import { getLessons, getSubjects, getTopics } from '../../academic/services/academicApi'
 import { getClassroomStudents } from '../../classrooms/services/classroomApi'
 import {
-  createAssessment, createQuestion, deleteQuestion, getAssessment, getAssessmentClassrooms, getAssessmentSession,
+  createAssessmentInBank, createQuestion, deleteAssessmentFromBank, deleteQuestion, getAssessment, getAssessmentClassrooms, getAssessmentSession,
   getAssessments, getAttemptDraft, getAttemptHistory, getAttemptResult, getQuestionBank, getQuestionForEditing,
   publishAssessment, saveAnswer, startAttempt, submitAttempt, updateQuestion,
 } from '../services/assessmentApi'
@@ -245,10 +245,14 @@ export default function AssessmentsPage() {
   const saveAssessment = event => {
     event.preventDefault()
     safeAction(async () => {
-      const created = await createAssessment({ ...assessmentForm, durationMinutes: Number(assessmentForm.durationMinutes),
+      const created = await createAssessmentInBank({ ...assessmentForm, durationMinutes: Number(assessmentForm.durationMinutes),
         questionIds: selectedQuestions, classroomIds: selectedClasses })
-      setAssessments(current => [created, ...current]); setAssessmentForm(current => ({ ...current, title: '' }))
-      setSelectedQuestions([]); setNotice('Đã lưu bài kiểm tra ở trạng thái nháp.')
+      setAssessments(current => [created.master, ...created.assignments, ...current])
+      setAssessmentForm(current => ({ ...current, title: '' }))
+      setSelectedQuestions([]); setSelectedClasses([])
+      setNotice(created.assignments.length
+        ? `Đã lưu đề gốc vào kho và tạo ${created.assignments.length} bản nháp riêng cho lớp.`
+        : 'Đã lưu đề gốc vào kho bài kiểm tra.')
     })
   }
   const toggleId = (setter, id) => setter(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])
@@ -339,20 +343,29 @@ export default function AssessmentsPage() {
             <div className="assessment-bank-actions"><button type="button" className="assessment-secondary" disabled={busy} onClick={() => editQuestion(question.id)}>Sửa</button><button type="button" className="assessment-secondary" disabled={busy} onClick={() => removeQuestion(question)}>Xóa</button></div>
           </article>
         })}</div> : <Empty text="Bài học này chưa có câu hỏi trong ngân hàng." />}
-        {isTeacher && <form className="assessment-form assessment-create-form" onSubmit={saveAssessment}><PanelTitle eyebrow="BƯỚC 2 · BÀI KIỂM TRA" title="Lưu bài kiểm tra nháp" detail="Chọn lớp được giao và câu hỏi cần sử dụng." />
+        {isTeacher && <form className="assessment-form assessment-create-form" onSubmit={saveAssessment}><PanelTitle eyebrow="BƯỚC 2 · BÀI KIỂM TRA" title="Lưu đề vào kho" detail="Đề gốc được giữ trong kho; mỗi lớp đã chọn nhận một bản nháp riêng." />
           <label>Tên bài kiểm tra<input required maxLength="180" value={assessmentForm.title} onChange={e => setAssessmentForm({ ...assessmentForm, title: e.target.value })} placeholder="Ví dụ: Ôn tập phép cộng trong phạm vi 20" /></label>
           <div className="assessment-form-row"><Select label="Loại bài" value={assessmentForm.type} items={Object.entries(types).map(([id, name]) => ({ id, name }))} onChange={type => setAssessmentForm({ ...assessmentForm, type })} /><label>Thời gian (phút)<input type="number" min="1" max="240" value={assessmentForm.durationMinutes} onChange={e => setAssessmentForm({ ...assessmentForm, durationMinutes: e.target.value })} /></label></div>
-          <div><p className="assessment-field-label">Giao cho lớp</p><div className="assessment-class-list">{classrooms.map(item => <label className="assessment-check" key={item.id}><input type="checkbox" checked={selectedClasses.includes(item.id)} onChange={() => toggleId(setSelectedClasses, item.id)} /> {item.name} · {item.schoolYear}</label>)}</div>{!classrooms.length && <small className="assessment-muted">Chưa có lớp học được phân công.</small>}</div>
-          <div className="assessment-form-footer"><span>{selectedCount} câu · {selectedClasses.length} lớp</span><button className="assessment-primary" disabled={busy || !selectedCount || !selectedClasses.length}>Lưu bản nháp</button></div>
+          <div><p className="assessment-field-label">Tạo bản giao cho lớp</p><small className="assessment-muted">Đề gốc luôn được lưu trong kho. Mỗi lớp được chọn sẽ nhận một bản sao riêng để công bố.</small><div className="assessment-class-list">{classrooms.map(item => <label className="assessment-check" key={item.id}><input type="checkbox" checked={selectedClasses.includes(item.id)} onChange={() => toggleId(setSelectedClasses, item.id)} /> {item.name} · {item.schoolYear}</label>)}</div>{!classrooms.length && <small className="assessment-muted">Chưa có lớp; bạn vẫn có thể lưu đề vào kho.</small>}</div>
+          <div className="assessment-form-footer"><span>{selectedCount} câu · {selectedClasses.length} lớp</span><button className="assessment-primary" disabled={busy || !selectedCount}>Lưu vào kho</button></div>
         </form>}
       </section>
-      {isTeacher && <section className="assessment-panel assessment-tests"><PanelTitle eyebrow="ĐỀ CỦA BẠN" title="Bài kiểm tra" detail="Bài nháp chỉ hiển thị với giáo viên cho đến khi công bố." />
+      {isTeacher && <section className="assessment-panel assessment-tests"><PanelTitle eyebrow="ĐỀ CỦA BẠN" title="Kho bài kiểm tra" detail="Đề gốc được lưu trong kho; các bản riêng được nhóm theo lớp và công bố độc lập." />
         {assessments.length ? <div className="assessment-class-assessment-groups">{classAssessmentGroups.map(group => <details className="assessment-class-assessment-group" key={group.id} open={classAssessmentGroups.length === 1}>
           <summary><span><strong>{group.name}</strong>{group.schoolYear && <small>{group.schoolYear}</small>}</span><b>{group.assessments.length} đề <i aria-hidden="true">⌄</i></b></summary>
           <div className="assessment-test-list">{group.assessments.map(test => <article className="assessment-test-item" key={test.id}>
             <div><strong>{test.title}</strong><small>{types[test.type]} · {test.questions.length} câu</small></div>
-            <div className="assessment-test-actions"><span className={`assessment-status ${test.published ? 'is-published' : ''}`}>{test.published ? 'Đã giao' : 'Bản nháp'}</span>
-              {!test.published && <button disabled={busy} className="assessment-secondary" onClick={() => safeAction(async () => { const updated = await publishAssessment(test.id); setAssessments(current => current.map(item => item.id === updated.id ? updated : item)); setNotice('Đã công bố bài kiểm tra cho các lớp đã chọn.') })}>Công bố</button>}
+            <div className="assessment-test-actions"><span className={`assessment-status ${(test.published || (!test.sourceAssessmentId && !test.classroomIds?.length)) ? 'is-published' : ''}`}>{!test.sourceAssessmentId && !test.classroomIds?.length ? 'Trong kho' : test.published ? 'Đã giao' : 'Bản nháp riêng'}</span>
+              <Link className="assessment-detail-link" to={`/assessments/${test.id}`}>Xem chi tiết <span aria-hidden="true">→</span></Link>
+              {!test.published && (test.sourceAssessmentId || test.classroomIds?.length) && <button disabled={busy} className="assessment-secondary" onClick={() => safeAction(async () => { const updated = await publishAssessment(test.id); setAssessments(current => current.map(item => item.id === updated.id ? updated : item)); setNotice('Đã công bố bản kiểm tra riêng cho lớp.') })}>Công bố</button>}
+              {!test.sourceAssessmentId && !test.classroomIds?.length && <button type="button" className="assessment-bank-delete" disabled={busy} onClick={() => {
+                if (!window.confirm(`Xóa đề gốc “${test.title}” khỏi kho? Các bản đã giao cho lớp sẽ được giữ lại độc lập.`)) return
+                safeAction(async () => {
+                  await deleteAssessmentFromBank(test.id)
+                  setAssessments(await getAssessments())
+                  setNotice('Đã xóa đề gốc khỏi kho. Các bản đã giao và lịch sử làm bài vẫn được giữ.')
+                })
+              }}>Xóa khỏi kho</button>}
             </div>
           </article>)}</div>
         </details>)}</div> : <Empty text="Chưa có bài kiểm tra. Hãy tạo bản nháp đầu tiên." />}

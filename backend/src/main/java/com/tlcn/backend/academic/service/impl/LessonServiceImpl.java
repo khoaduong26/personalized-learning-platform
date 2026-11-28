@@ -10,6 +10,9 @@ import com.tlcn.backend.academic.entity.Topic;
 import com.tlcn.backend.academic.repository.LessonRepository;
 import com.tlcn.backend.academic.repository.TopicRepository;
 import com.tlcn.backend.assessment.repository.QuestionRepository;
+import com.tlcn.backend.assessment.repository.AssessmentRepository;
+import com.tlcn.backend.assessment.repository.AssessmentAttemptRepository;
+import com.tlcn.backend.assessment.entity.Question;
 import com.tlcn.backend.learningpath.repository.LearningStepRepository;
 import com.tlcn.backend.mastery.repository.KnowledgeGapRepository;
 import com.tlcn.backend.mastery.repository.KnowledgeMasteryRepository;
@@ -33,6 +36,8 @@ public class LessonServiceImpl implements LessonService {
     private final LessonRepository repository;
     private final TopicRepository topics;
     private final QuestionRepository questions;
+    private final AssessmentRepository assessments;
+    private final AssessmentAttemptRepository attempts;
     private final LearningStepRepository learningSteps;
     private final KnowledgeMasteryRepository mastery;
     private final KnowledgeGapRepository gaps;
@@ -40,12 +45,15 @@ public class LessonServiceImpl implements LessonService {
     private final LessonImageStorage imageStorage;
 
     public LessonServiceImpl(LessonRepository repository, TopicRepository topics,
-            QuestionRepository questions, LearningStepRepository learningSteps,
+            QuestionRepository questions, AssessmentRepository assessments, AssessmentAttemptRepository attempts,
+            LearningStepRepository learningSteps,
             KnowledgeMasteryRepository mastery, KnowledgeGapRepository gaps,
             StudentErrorRepository studentErrors, LessonImageStorage imageStorage) {
         this.repository = repository;
         this.topics = topics;
         this.questions = questions;
+        this.assessments = assessments;
+        this.attempts = attempts;
         this.learningSteps = learningSteps;
         this.mastery = mastery;
         this.gaps = gaps;
@@ -106,19 +114,25 @@ public class LessonServiceImpl implements LessonService {
     @Transactional
     public void delete(Long id, UserSummary actor) {
         Lesson lesson = requireEditableLesson(id, actor);
-        if (isLinkedToLearningData(id)) {
+        if (learningSteps.existsByLessonId(id)) {
             throw new AcademicConflictException(
-                    "Không thể xóa bài học đã được dùng trong câu hỏi, lộ trình hoặc dữ liệu tiến độ học sinh.");
+                    "Không thể xóa bài học vì vẫn còn bước lộ trình tham chiếu, kể cả lộ trình thuộc lớp đã xóa. "
+                            + "Hãy xóa lộ trình liên quan trước để bảo toàn dữ liệu học tập.");
         }
+        if (mastery.existsByLessonId(id) || gaps.existsByLessonId(id) || studentErrors.existsByLessonId(id)) {
+            throw new AcademicConflictException(
+                    "Không thể xóa bài học vì vẫn còn dữ liệu năng lực, khoảng trống kiến thức hoặc lỗi học sinh. "
+                            + "Dữ liệu lịch sử này được giữ lại để bảo toàn kết quả học tập.");
+        }
+        List<Question> lessonQuestions = questions.findByLessonId(id);
+        if (lessonQuestions.stream().anyMatch(question -> assessments.existsByQuestions_Id(question.getId())
+                || attempts.existsByAnswers_Question_Id(question.getId()))) {
+            throw new AcademicConflictException(
+                    "Không thể xóa bài học vì câu hỏi đang nằm trong kho/bản kiểm tra hoặc có lượt làm bài. Xóa các đề liên quan trước.");
+        }
+        // Unused question-bank entries belong to the lesson and can be removed with it.
+        questions.deleteAll(lessonQuestions);
         repository.delete(lesson);
-    }
-
-    private boolean isLinkedToLearningData(Long lessonId) {
-        return questions.existsByLessonId(lessonId)
-                || learningSteps.existsByLessonId(lessonId)
-                || mastery.existsByLessonId(lessonId)
-                || gaps.existsByLessonId(lessonId)
-                || studentErrors.existsByLessonId(lessonId);
     }
 
     private LessonResponse response(Lesson lesson) {

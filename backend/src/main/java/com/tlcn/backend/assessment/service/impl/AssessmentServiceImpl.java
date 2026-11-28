@@ -8,6 +8,7 @@ import com.tlcn.backend.assessment.dto.QuestionEditorView;
 import com.tlcn.backend.assessment.entity.*;
 import com.tlcn.backend.assessment.repository.*;
 import com.tlcn.backend.assessment.service.AssessmentService;
+import com.tlcn.backend.assessment.service.AssessmentBankSaveResult;
 import com.tlcn.backend.classroom.entity.Classroom;
 import com.tlcn.backend.classroom.repository.ClassroomRepository;
 import com.tlcn.backend.user.dto.UserSummary;
@@ -51,9 +52,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (actor.role() == Role.STUDENT)
             values = assessments.findPublishedForStudent(actor.id());
         else if (actor.role() == Role.ADMIN)
-            values = assessments.findAll();
+            values = assessments.findAll().stream().filter(value -> !value.isDeleted()).toList();
         else if (actor.role() == Role.TEACHER)
-            values = assessments.findByTeacherIdOrderByCreatedAtDesc(actor.id());
+            values = assessments.findVisibleByTeacher(actor.id());
         else
             throw forbidden();
         values.forEach(this::initializeAssessmentView);
@@ -63,6 +64,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Transactional(readOnly = true)
     public Assessment get(Long id, UserSummary actor) {
         Assessment value = assessments.findById(id).orElseThrow(() -> notFound("Không tìm thấy bài kiểm tra."));
+        if (value.isDeleted()) throw notFound("Không tìm thấy bài kiểm tra.");
         requireCanView(value, actor);
         initializeAssessmentView(value);
         return value;
@@ -70,6 +72,11 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     @Transactional
     public Assessment save(AssessmentRequest request, UserSummary actor) {
+        return saveToBank(request, actor).master();
+    }
+
+    @Transactional
+    public AssessmentBankSaveResult saveToBank(AssessmentRequest request, UserSummary actor) {
         requireTeacher(actor);
         Teacher teacher = teachers.findById(actor.id()).orElseThrow(() -> forbidden());
         List<Question> attached = questions.findAllById(request.questionIds());
@@ -80,24 +87,87 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (attached.stream().anyMatch(question -> question.isAiGenerated()
                 && question.getApprovalStatus() != ApprovalStatus.APPROVED))
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Chỉ có thể giao bài tập AI đã được giáo viên duyệt.");
+                    "Chỉ có thể lưu câu hỏi AI đã được giáo viên duyệt vào kho đề.");
         if (actor.role() == Role.TEACHER && attached.stream().anyMatch(question -> !canUseLesson(question.getLesson(), actor)))
             throw forbidden();
+
         List<Classroom> assignedClassrooms = classrooms.findAllById(request.classroomIds());
         if (assignedClassrooms.size() != new HashSet<>(request.classroomIds()).size())
             throw notFound("Một số lớp học không tồn tại.");
         if (actor.role() == Role.TEACHER && assignedClassrooms.stream()
                 .anyMatch(classroom -> !classroom.getTeacher().getId().equals(actor.id())))
             throw forbidden();
-        Assessment value = new Assessment();
-        value.setTitle(request.title().strip());
-        value.setType(request.type());
-        value.setDurationMinutes(request.durationMinutes());
-        value.setTeacher(teacher);
-        value.setQuestions(attached);
-        value.setClassrooms(assignedClassrooms);
-        initializeAssessmentView(value);
-        return assessments.save(value);
+
+        Assessment master = new Assessment();
+        master.setTitle(request.title().strip());
+        master.setType(request.type());
+        master.setDurationMinutes(request.durationMinutes());
+        master.setTeacher(teacher);
+        master.setQuestions(attached);
+        master.setClassrooms(List.of());
+        Assessment savedMaster = assessments.save(master);
+
+        List<Assessment> copies = assignedClassrooms.stream()
+                .map(classroom -> createCopyEntity(savedMaster, classroom)).toList();
+
+        initializeAssessmentView(savedMaster);
+        copies.forEach(this::initializeAssessmentView);
+        return new AssessmentBankSaveResult(savedMaster, copies);
+    }
+
+    @Transactional
+    public List<Assessment> createCopies(Long masterId, List<Long> classroomIds, UserSummary actor) {
+        Assessment master = ownedAssessment(masterId, actor);
+        if (master.getSourceAssessment() != null)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ có thể giao bản gốc trong kho.");
+        if (classroomIds == null || classroomIds.isEmpty())
+            throw badRequest("Hãy chọn ít nhất một lớp để tạo bản giao.");
+        List<Classroom> targets = classrooms.findAllById(classroomIds);
+        if (targets.size() != new HashSet<>(classroomIds).size())
+            throw notFound("Một số lớp học không tồn tại.");
+        if (actor.role() == Role.TEACHER && targets.stream()
+                .anyMatch(classroom -> !classroom.getTeacher().getId().equals(actor.id())))
+            throw forbidden();
+
+        Set<Long> alreadyAssigned = assessments.findBySourceAssessmentId(masterId).stream()
+                .filter(copy -> !copy.isDeleted())
+                .flatMap(copy -> copy.getClassrooms().stream())
+                .map(Classroom::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        if (targets.stream().anyMatch(classroom -> alreadyAssigned.contains(classroom.getId())))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Đề này đã có bản giao cho một trong các lớp đã chọn.");
+
+        return targets.stream().map(classroom -> createCopyEntity(master, classroom)).toList();
+    }
+
+    @Transactional
+    public void deleteFromBank(Long assessmentId, UserSummary actor) {
+        Assessment master = ownedAssessment(assessmentId, actor);
+        if (master.getSourceAssessment() != null || !master.getClassrooms().isEmpty())
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Chỉ có thể xóa đề gốc không gắn lớp khỏi kho.");
+
+        List<Assessment> copies = assessments.findBySourceAssessmentId(assessmentId);
+        copies.forEach(copy -> copy.setSourceAssessment(null));
+        assessments.saveAll(copies);
+
+        master.setDeleted(true);
+        if (!attempts.existsByAssessmentId(assessmentId)) master.setQuestions(List.of());
+        assessments.save(master);
+    }
+
+    private Assessment createCopyEntity(Assessment master, Classroom classroom) {
+        Assessment copy = new Assessment();
+        copy.setTitle(master.getTitle());
+        copy.setType(master.getType());
+        copy.setDurationMinutes(master.getDurationMinutes());
+        copy.setTeacher(master.getTeacher());
+        copy.setQuestions(master.getQuestions());
+        copy.setClassrooms(List.of(classroom));
+        copy.setSourceAssessment(master);
+        initializeAssessmentView(copy);
+        return assessments.save(copy);
     }
 
     @Transactional
@@ -352,9 +422,11 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     public Assessment ownedAssessment(Long id, UserSummary actor) {
         requireTeacher(actor);
-        if (actor.role() == Role.ADMIN)
-            return assessments.findById(id).orElseThrow(() -> notFound("Không tìm thấy bài kiểm tra."));
-        return assessments.findByIdAndTeacherId(id, actor.id()).orElseThrow(() -> forbidden());
+        Assessment value = actor.role() == Role.ADMIN
+                ? assessments.findById(id).orElseThrow(() -> notFound("Không tìm thấy bài kiểm tra."))
+                : assessments.findByIdAndTeacherId(id, actor.id()).orElseThrow(() -> forbidden());
+        if (value.isDeleted()) throw notFound("Không tìm thấy bài kiểm tra.");
+        return value;
     }
 
     private void requireCanView(Assessment value, UserSummary actor) {

@@ -21,11 +21,16 @@ public class Assessment {
     private Integer durationMinutes;
     @Column(nullable = false)
     private boolean published;
+    @Column
+    private Boolean deleted = false;
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "teacher_id")
     private Teacher teacher;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "source_assessment_id")
+    private Assessment sourceAssessment;
     @ManyToMany
     @JoinTable(name = "assessment_classrooms", joinColumns = @JoinColumn(name = "assessment_id"), inverseJoinColumns = @JoinColumn(name = "classroom_id"))
     private List<Classroom> classrooms = new ArrayList<>();
@@ -73,6 +78,10 @@ public class Assessment {
         this.published = published;
     }
 
+    public boolean isDeleted() { return Boolean.TRUE.equals(deleted); }
+
+    public void setDeleted(boolean value) { deleted = value; }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -84,6 +93,10 @@ public class Assessment {
     public void setTeacher(Teacher teacher) {
         this.teacher = teacher;
     }
+
+    public Assessment getSourceAssessment() { return sourceAssessment; }
+
+    public void setSourceAssessment(Assessment value) { sourceAssessment = value; }
 
     public void setQuestions(List<Question> questions) {
         this.questions.clear();

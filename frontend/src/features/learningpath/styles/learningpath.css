@@ -98,6 +98,12 @@
 .student-step-heading > div > span,
 .step-in_progress .student-step-heading > div > span { color: #4d6245; font-size: 14px; letter-spacing: 0; }
 .student-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.student-step-exercises { margin-top: 14px; padding: 12px; border: 1px solid #e7e1eb; border-radius: 10px; background: #fbf9fc; }
+.student-step-exercises h4 { margin: 0 0 8px; color: #58466a; font-size: 13px; }
+.student-step-exercises h4 span { color: #887b91; font-weight: 600; }
+.student-step-exercises ol { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.student-step-exercises li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; color: #6d5a80; font-size: 12px; }
+.student-step-exercises li p { margin: 0; color: #393340; line-height: 1.45; overflow-wrap: anywhere; }
 .student-learning-action,
 .student-step-actions button,
 .student-learning-back {
@@ -128,6 +134,13 @@
   .student-learning-hero { padding-top: 32px; }
 }
 .learning-path-step-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
+.learning-path-step-exercises { max-width: 680px; margin-top: 12px; padding: 12px 14px; border: 1px solid #e8e2ed; border-radius: 10px; background: #fbf9fc; }
+.learning-path-step-exercises > strong { color: #58466a; font-size: 12px; }
+.learning-path-step-exercises > strong span { color: #887b91; font-weight: 600; }
+.learning-path-step-exercises ol { display: grid; gap: 8px; margin: 9px 0 0; padding: 0; list-style: none; }
+.learning-path-step-exercises li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 7px; color: #6d5a80; font-size: 12px; }
+.learning-path-step-exercises li p { margin: 0; color: #393340; line-height: 1.45; overflow-wrap: anywhere; }
+.learning-path-step-exercises li small { display: block; margin-top: 3px; color: #887f8e; font-size: 10px; }
 .learning-path-step-actions .learning-path-ai-button { margin-top: 0; }
 .learning-path-manual-button, .learning-path-manual-add, .learning-path-manual-cancel, .learning-path-manual-remove { border: 1px solid #dfe6d9; border-radius: 7px; background: #fff; color: #426536; padding: 7px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
 .learning-path-manual-button:hover, .learning-path-manual-add:hover, .learning-path-manual-cancel:hover { background: #f1f6ed; }

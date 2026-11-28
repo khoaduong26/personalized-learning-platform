@@ -52,6 +52,12 @@ public class ClassroomController {
                 return service.update(id, request, actor);
         }
 
+        @DeleteMapping("/{id}")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        public void delete(@PathVariable Long id, @AuthenticationPrincipal UserSummary actor) {
+                service.delete(id, actor);
+        }
+
         @GetMapping("/{id}/students")
         public List<StudentSummary> students(@PathVariable Long id,
                         @RequestParam(required = false) @Size(max = 120) String search,

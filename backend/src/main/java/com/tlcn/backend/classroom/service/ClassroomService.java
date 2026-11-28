@@ -13,6 +13,8 @@ public interface ClassroomService {
 
     ClassroomResponse update(Long id, ClassroomRequest request, UserSummary actor);
 
+    void delete(Long id, UserSummary actor);
+
     List<StudentSummary> students(Long classroomId, String search, UserSummary actor);
 
     List<TeacherOption> teachers(UserSummary actor);

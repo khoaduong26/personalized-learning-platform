@@ -95,6 +95,40 @@
 .assessment-class-assessment-group[open] > summary i { transform: rotate(180deg); }
 .assessment-class-assessment-group > .assessment-test-list { padding: 10px; }
 .assessment-test-item { align-items: center; justify-content: space-between; }
+.assessment-detail-link { display: inline-flex; align-items: center; min-height: 34px; padding: 0 10px; border: 1px solid #e8e2eb; border-radius: 8px; color: #67577a; background: #fff; font-size: 11px; font-weight: 750; text-decoration: none; white-space: nowrap; }
+.assessment-detail-link:hover { background: #f7f3fa; }
+.assessment-detail-shell { max-width: 1100px; margin: 0 auto; }
+.assessment-detail-heading { padding: 30px 0 22px; }
+.assessment-detail-back { display: inline-block; margin-bottom: 20px; color: #69577a; font-size: 12px; font-weight: 750; text-decoration: none; }
+.assessment-detail-heading h1 { margin: 0; color: #302a3c; font-size: clamp(26px, 4vw, 36px); overflow-wrap: anywhere; }
+.assessment-detail-heading > p:last-of-type { color: #716c78; font-size: 14px; }
+.assessment-detail-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.assessment-detail-meta span { padding: 7px 10px; border-radius: 999px; background: #f1edf5; color: #665574; font-size: 11px; font-weight: 700; }
+.assessment-detail-bank-link { color: #69577a; font-size: 12px; font-weight: 750; text-decoration: none; }
+.assessment-detail-bank-link:hover { text-decoration: underline; }
+.assessment-detail-questions { display: grid; gap: 12px; }
+.assessment-detail-question { padding: 15px; border: 1px solid #eeebf0; border-radius: 10px; }
+.assessment-detail-question-heading { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; }
+.assessment-detail-question-heading > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #f1edf5; color: #665574; font-size: 12px; font-weight: 800; }
+.assessment-detail-question-heading > div { display: grid; gap: 5px; min-width: 0; }
+.assessment-detail-question-heading strong { color: #38323f; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.assessment-detail-question-heading small, .assessment-detail-question-note { color: #89838e; font-size: 11px; }
+.assessment-detail-question > ol { display: grid; gap: 6px; margin: 12px 0 0 40px; padding-left: 18px; color: #514a58; font-size: 12px; }
+.assessment-detail-question-note { margin: 10px 0 0 40px; }
+.assessment-copy-panel { display: grid; gap: 16px; }
+.assessment-copy-panel .assessment-panel-title { margin-bottom: 0; padding-bottom: 16px; }
+.assessment-copy-panel .assessment-class-list { max-height: 220px; gap: 9px; margin: 0; padding: 0; border: 0; }
+.assessment-copy-panel .assessment-check { box-sizing: border-box; min-height: 48px; padding: 10px 12px; border: 1px solid #eeebf0; border-radius: 9px; background: #fff; line-height: 1.45; }
+.assessment-copy-panel > .assessment-primary { justify-self: start; min-width: 210px; margin-top: 0; }
+.assessment-copy-list { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid #efedf0; }
+.assessment-copy-list > strong { color: #44384f; font-size: 13px; }
+.assessment-copy-list article { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #eeebf0; border-radius: 9px; color: #716a76; font-size: 11px; }
+.assessment-copy-list a { color: #69577a; font-weight: 750; text-decoration: none; }
+.assessment-copy-list a:hover { text-decoration: underline; }
+.assessment-bank-delete { min-height: 34px; padding: 0 10px; border: 1px solid #ead5d2; border-radius: 8px; color: #98554d; background: #fff8f7; font-size: 11px; font-weight: 750; cursor: pointer; }
+.assessment-bank-delete:hover:not(:disabled) { background: #fff0ee; }
+.assessment-bank-delete:disabled { opacity: .5; cursor: wait; }
+.assessment-detail-delete { margin-top: 14px; }
 .assessment-test-actions { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
 .assessment-status { color: #856b51; background: #f5eee2; padding: 5px 8px; border-radius: 999px; font-size: 10px; font-weight: 750; }
 .assessment-status.is-published { color: #52764f; background: #e9f1e5; }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { deleteLearningPath, generateLearningPath, getLearningPaths } from '../services/learningPathApi'
-import { createManualStepExercise, generateStepExercise } from '../../exercises/services/exerciseApi'
+import { createManualStepExercise, generateStepExercise, getStepExercises } from '../../exercises/services/exerciseApi'
 import ManualExerciseForm from './ManualExerciseForm'
 import { groupStepsByTopic } from '../utils/groupStepsByTopic'
 import '../styles/learningpath.css'
@@ -21,6 +21,7 @@ export default function LearningPathPanel({ students, classroomId, classroomName
   const [savingManualStepId, setSavingManualStepId] = useState(null)
   const [manualExerciseNotice, setManualExerciseNotice] = useState('')
   const [manualExerciseError, setManualExerciseError] = useState('')
+  const [exercisesByStep, setExercisesByStep] = useState({})
   const [deletingPathId, setDeletingPathId] = useState(null)
 
   const selectedStudentId = students.some(student => String(student.id) === studentId)
@@ -31,7 +32,18 @@ export default function LearningPathPanel({ students, classroomId, classroomName
     if (!selectedStudentId) return
     let active = true
     getLearningPaths(selectedStudentId, classroomId)
-      .then(result => { if (active) { setPaths(result); setMessage(''); setState('ready'); setLoadedStudentId(selectedStudentId); setLoadedClassroomId(classroomId) } })
+      .then(async result => {
+        const currentPath = result.find(path => path.status === 'ACTIVE')
+        const exerciseEntries = await Promise.all((currentPath?.steps || []).map(async step => [step.id, await getStepExercises(step.id).catch(() => [])]))
+        if (active) {
+          setPaths(result)
+          setExercisesByStep(Object.fromEntries(exerciseEntries))
+          setMessage('')
+          setState('ready')
+          setLoadedStudentId(selectedStudentId)
+          setLoadedClassroomId(classroomId)
+        }
+      })
       .catch(error => { if (active) { setMessage(error.message); setState('error'); setLoadedStudentId(selectedStudentId); setLoadedClassroomId(classroomId) } })
     return () => { active = false }
   }, [selectedStudentId, classroomId])
@@ -59,6 +71,8 @@ export default function LearningPathPanel({ students, classroomId, classroomName
     try {
       const result = await generateStepExercise(step.id)
       setGeneratedExercise({ stepId: step.id, ...result })
+      const questions = await getStepExercises(step.id)
+      setExercisesByStep(current => ({ ...current, [step.id]: questions }))
     } catch (error) {
       setGenerationError(error.message)
       setFailedStepId(step.id)
@@ -74,7 +88,9 @@ export default function LearningPathPanel({ students, classroomId, classroomName
     setManualExerciseNotice('')
     try {
       await createManualStepExercise(step.id, body)
-      setManualExerciseNotice(`Đã lưu bài tập cho “${step.lessonName}” vào hàng chờ duyệt.`)
+      const questions = await getStepExercises(step.id)
+      setExercisesByStep(current => ({ ...current, [step.id]: questions }))
+      setManualExerciseNotice(`Đã lưu bài tập cho “${step.lessonName}”; học sinh có thể mở làm ngay.`)
       setGenerationError('')
       setFailedStepId(null)
       setManualStepId(null)
@@ -127,7 +143,7 @@ export default function LearningPathPanel({ students, classroomId, classroomName
           {message && <p className={state === 'error' ? 'learning-path-error' : 'learning-path-message'} role={state === 'error' ? 'alert' : 'status'}>{message}</p>}
           <div className="learning-path-toolbar"><p>{activePath ? `Phiên bản ${activePath.version} · ${activePath.progress?.percentage ?? 0}% hoàn thành` : 'Chưa có lộ trình đang học.'}</p><button type="button" disabled={state === 'saving'} onClick={createPath}>{state === 'saving' ? 'Đang tạo lộ trình…' : 'Tạo lộ trình từ khoảng trống'}</button></div>
           {state === 'saving' && <p className="learning-path-message" role="status">Backend đang sắp xếp theo mức độ ưu tiên; AI chỉ đề xuất thứ tự khi khả dụng.</p>}
-          {activePath ? <PathSummary path={activePath} onDelete={removePath} deletingPathId={deletingPathId} onGenerate={createExercise} generatingStepId={generatingStepId}
+          {activePath ? <PathSummary path={activePath} exercisesByStep={exercisesByStep} onDelete={removePath} deletingPathId={deletingPathId} onGenerate={createExercise} generatingStepId={generatingStepId}
             failedStepId={failedStepId} manualStepId={manualStepId} onToggleManual={stepId => { setManualExerciseError(''); setManualStepId(current => current === stepId ? null : stepId) }}
             onCreateManual={saveManualExercise} savingManualStepId={savingManualStepId} manualExerciseError={manualExerciseError} />
             : <p className="learning-path-empty">Tạo lộ trình để sắp xếp các kiến thức cần ôn theo thứ tự ưu tiên.</p>}
@@ -138,13 +154,13 @@ export default function LearningPathPanel({ students, classroomId, classroomName
             <p>{generatedExercise.question.content}</p>
             <Link to="/exercises/review">Mở hàng chờ duyệt</Link>
           </div>}
-          {manualExerciseNotice && <p className="learning-path-message" role="status">{manualExerciseNotice} <Link to="/exercises/review">Mở hàng chờ duyệt</Link></p>}
+          {manualExerciseNotice && <p className="learning-path-message" role="status">{manualExerciseNotice}</p>}
           {visiblePaths.filter(path => path.status !== 'ACTIVE').length > 0 && <details className="learning-path-history"><summary>Lộ trình trước đây</summary>{visiblePaths.filter(path => path.status !== 'ACTIVE').map(path => <PathSummary key={path.id} path={path} onDelete={removePath} deletingPathId={deletingPathId} />)}</details>}
         </>}
   </section>
 }
 
-function PathSummary({ path, onDelete, deletingPathId, onGenerate, generatingStepId, failedStepId, manualStepId, onToggleManual, onCreateManual, savingManualStepId, manualExerciseError }) {
+function PathSummary({ path, exercisesByStep = {}, onDelete, deletingPathId, onGenerate, generatingStepId, failedStepId, manualStepId, onToggleManual, onCreateManual, savingManualStepId, manualExerciseError }) {
   const progress = path.progress || { completed: 0, total: path.steps.length, percentage: 0 }
   const topicGroups = groupStepsByTopic(path.steps)
   return <article className="learning-path-card">
@@ -170,9 +186,21 @@ function PathSummary({ path, onDelete, deletingPathId, onGenerate, generatingSte
             </div>
             {onCreateManual && manualStepId === step.id && <ManualExerciseForm step={step} saving={savingManualStepId === step.id}
               error={manualExerciseError} onCancel={() => onToggleManual(step.id)} onSubmit={body => onCreateManual(step, body)} />}
+            <StepExerciseList exercises={exercisesByStep[step.id] || []} />
           </div>
         </li>)}</ol>
       </details>)}
     </div>
   </article>
+}
+
+function StepExerciseList({ exercises }) {
+  if (!exercises.length) return null
+  return <section className="learning-path-step-exercises" aria-label="Bài tập của bài học">
+    <strong>Bài tập đã tạo <span>({exercises.length})</span></strong>
+    <ol>{exercises.map((exercise, index) => <li key={exercise.id}>
+      <span>{index + 1}.</span>
+      <div><p>{exercise.content}</p><small>{exercise.aiGenerated ? 'AI · ' : 'Thủ công · '}{exercise.approvalStatus === 'APPROVED' ? 'Đã duyệt' : exercise.approvalStatus === 'REJECTED' ? 'Đã từ chối' : 'Chờ duyệt'} · {exercise.score} điểm</small></div>
+    </li>)}</ol>
+  </section>
 }

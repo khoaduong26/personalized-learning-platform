@@ -15,6 +15,12 @@ public interface AssessmentService {
 
     Assessment save(AssessmentRequest value, UserSummary actor);
 
+    AssessmentBankSaveResult saveToBank(AssessmentRequest value, UserSummary actor);
+
+    List<Assessment> createCopies(Long masterId, List<Long> classroomIds, UserSummary actor);
+
+    void deleteFromBank(Long assessmentId, UserSummary actor);
+
     Assessment publish(Long id, UserSummary actor);
 
     List<Question> questionsForLesson(Long lessonId, UserSummary actor);

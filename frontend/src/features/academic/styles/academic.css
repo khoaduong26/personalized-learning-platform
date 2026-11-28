@@ -26,10 +26,22 @@
 .academic-notice button { border: 0; background: transparent; color: inherit; font-size: 21px; cursor: pointer; }
 .academic-columns { display: grid; grid-template-columns: .82fr 1fr 1.25fr; gap: 16px; align-items: start; }
 .academic-column { min-height: 425px; background: #fff; border: 1px solid #e8e4de; border-radius: 14px; padding: 19px; box-shadow: 0 5px 18px #44394d08; }
+.academic-column { display: grid; align-content: start; gap: 0; }
 .academic-column > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #f0ede8; padding-bottom: 14px; }
 .academic-column h2 { margin: 0; font-size: 18px; letter-spacing: -.3px; }
 .academic-column header p { margin: 5px 0 0; color: #8c8790; font-size: 11px; }
 .academic-count { min-width: 26px; height: 26px; padding: 0 7px; display: grid; place-items: center; border-radius: 8px; color: #67537c; background: #f1edf5; font-size: 11px; font-weight: 800; }
+.academic-group { min-width: 0; }
+.academic-group > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.academic-group > header > div { display: grid; gap: 4px; min-width: 0; }
+.academic-group > header span { color: #8b789b; font-size: 9px; font-weight: 850; letter-spacing: 1.25px; }
+.academic-group > header h3 { margin: 0; color: #3f3748; font-size: 14px; line-height: 1.4; }
+.academic-group > header small { flex: 0 0 auto; padding: 5px 8px; border-radius: 7px; background: #f1edf5; color: #6f5b81; font-size: 10px; font-weight: 750; }
+.academic-group-create { display: grid; gap: 12px; margin-top: 15px; padding: 14px; border: 1px solid #e9e2ee; border-radius: 11px; background: #fbf9fc; }
+.academic-group-create .academic-form { padding: 0; border: 0; }
+.academic-group-existing { display: grid; gap: 11px; margin-top: 17px; padding-top: 16px; border-top: 1px solid #eeeae6; }
+.academic-group-existing .academic-list { padding-top: 0; }
+.academic-group-existing .academic-empty { margin: 0; padding: 11px 2px 2px; }
 .academic-form { display: grid; gap: 10px; padding: 14px 0 13px; border-bottom: 1px solid #f0ede8; }
 .academic-form label { display: grid; gap: 6px; color: #615b66; font-size: 11px; font-weight: 700; }
 .academic-form input, .academic-form textarea { width: 100%; box-sizing: border-box; border: 1px solid #e3dfe6; border-radius: 8px; padding: 9px 10px; color: #302b35; background: #fff; font: inherit; font-size: 12px; outline: none; }

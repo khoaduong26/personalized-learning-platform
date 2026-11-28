@@ -52,7 +52,7 @@ export default function ManualExerciseForm({ step, saving, error, onCancel, onSu
 
   return <form className="learning-path-manual-form" onSubmit={submit}>
     <div className="learning-path-manual-heading">
-      <div><strong>Soạn bài tập cho {step.lessonName}</strong><span>Bài tập sẽ chờ giáo viên duyệt trước khi học sinh nhìn thấy.</span></div>
+      <div><strong>Soạn bài tập cho {step.lessonName}</strong><span>Bài tập thủ công sẽ xuất hiện ngay trong lộ trình của học sinh sau khi lưu.</span></div>
       <button type="button" className="learning-path-manual-cancel" onClick={onCancel} disabled={saving}>Đóng</button>
     </div>
     <label>Nội dung câu hỏi<textarea required maxLength="4000" rows="3" value={form.content} onChange={event => change('content', event.target.value)} placeholder="Ví dụ: 8 + 7 bằng bao nhiêu?" /></label>
@@ -86,6 +86,6 @@ export default function ManualExerciseForm({ step, saving, error, onCancel, onSu
     {form.kind !== 'MULTIPLE_CHOICE' && <label className="learning-path-manual-check"><input type="checkbox" checked={form.caseSensitive} onChange={event => change('caseSensitive', event.target.checked)} /> Phân biệt chữ hoa và chữ thường</label>}
     <label>Lời giải / gợi ý<textarea rows="2" value={form.explanation} onChange={event => change('explanation', event.target.value)} /></label>
     {error && <p className="learning-path-error" role="alert">{error}</p>}
-    <div className="learning-path-manual-actions"><button type="button" className="learning-path-manual-cancel" onClick={onCancel} disabled={saving}>Hủy</button><button type="submit" className="learning-path-manual-submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu và gửi duyệt'}</button></div>
+    <div className="learning-path-manual-actions"><button type="button" className="learning-path-manual-cancel" onClick={onCancel} disabled={saving}>Hủy</button><button type="submit" className="learning-path-manual-submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu bài tập'}</button></div>
   </form>
 }

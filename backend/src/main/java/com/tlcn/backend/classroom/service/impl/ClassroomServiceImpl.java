@@ -4,6 +4,9 @@ import com.tlcn.backend.classroom.service.ClassroomService;
 import com.tlcn.backend.classroom.dto.*;
 import com.tlcn.backend.classroom.entity.Classroom;
 import com.tlcn.backend.classroom.repository.ClassroomRepository;
+import com.tlcn.backend.assessment.repository.AssessmentRepository;
+import com.tlcn.backend.assessment.repository.AssessmentAttemptRepository;
+import com.tlcn.backend.learningpath.repository.LearningPathRepository;
 import com.tlcn.backend.user.dto.UserSummary;
 import com.tlcn.backend.user.entity.Role;
 import com.tlcn.backend.user.entity.Student;
@@ -25,12 +28,19 @@ public class ClassroomServiceImpl implements ClassroomService {
     private final ClassroomRepository classrooms;
     private final TeacherRepository teachers;
     private final StudentRepository students;
+    private final AssessmentRepository assessments;
+    private final AssessmentAttemptRepository attempts;
+    private final LearningPathRepository learningPaths;
 
     public ClassroomServiceImpl(ClassroomRepository classrooms, TeacherRepository teachers,
-            StudentRepository students) {
+            StudentRepository students, AssessmentRepository assessments, AssessmentAttemptRepository attempts,
+            LearningPathRepository learningPaths) {
         this.classrooms = classrooms;
         this.teachers = teachers;
         this.students = students;
+        this.assessments = assessments;
+        this.attempts = attempts;
+        this.learningPaths = learningPaths;
     }
 
     @Transactional(readOnly = true)
@@ -61,6 +71,34 @@ public class ClassroomServiceImpl implements ClassroomService {
         classroom.setName(normalize(request.name(), "Tên lớp không được để trống."));
         classroom.setSchoolYear(validateSchoolYear(request.schoolYear()));
         return toResponse(classrooms.save(classroom));
+    }
+
+    @Transactional
+    public void delete(Long id, UserSummary actor) {
+        Classroom classroom = requireAccessible(id, actor);
+
+        // Keep student accounts and learning history while removing this class membership.
+        List<Student> members = students.findMembersOfClassroom(id);
+        members.forEach(student -> student.removeClassroom(id));
+        students.saveAll(members);
+
+        // Remove class copies from the visible list while retaining their attempt history and bank source.
+        var assignedAssessments = assessments.findDistinctByClassrooms_Id(id);
+        assignedAssessments.forEach(assessment -> {
+            assessment.getClassrooms().removeIf(assigned -> id.equals(assigned.getId()));
+            if (assessment.getSourceAssessment() != null && assessment.getClassrooms().isEmpty()) {
+                assessment.setDeleted(true);
+                if (!attempts.existsByAssessmentId(assessment.getId())) assessment.setQuestions(List.of());
+            }
+        });
+        assessments.saveAll(assignedAssessments);
+
+        // Preserve learning paths and exercises/results; only detach the deleted class.
+        var classPaths = learningPaths.findByClassroomId(id);
+        classPaths.forEach(path -> path.setClassroom(null));
+        learningPaths.saveAll(classPaths);
+
+        classrooms.delete(classroom);
     }
 
     @Transactional(readOnly = true)

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  createClassroom, enrollStudent, findStudentCandidate, getClassroomSession, getClassroomStudents,
+  createClassroom, deleteClassroom, enrollStudent, findStudentCandidate, getClassroomSession, getClassroomStudents,
   getClassroomTeachers, getClassrooms, removeStudent, updateClassroom, updateStudent,
 } from '../services/classroomApi'
 import '../styles/classrooms.css'
@@ -117,6 +117,20 @@ export default function ClassroomsPage() {
     setEditingClass(true)
   }
 
+  const dropClass = item => {
+    const confirmed = window.confirm(
+      `Xóa lớp “${item.name}” (${item.schoolYear})? Học sinh sẽ được gỡ khỏi lớp nhưng tài khoản vẫn còn. Bản kiểm tra riêng của lớp sẽ bị xóa khỏi danh sách; đề gốc trong kho và lịch sử kết quả, bài làm, lộ trình vẫn được giữ.`
+    )
+    if (!confirmed) return
+    mutate(async () => {
+      await deleteClassroom(item.id)
+      setEditingClass(false)
+      setClassForm({ name: '', schoolYear: currentSchoolYear(), teacherId: '' })
+      setCandidates([])
+      setCandidateEmail('')
+    }, `Đã xóa lớp “${item.name}”. Đề gốc và lịch sử học tập được giữ trong hệ thống.`)
+  }
+
   const searchCandidate = async event => {
     event.preventDefault(); setNotice(''); setCandidates([])
     try { setCandidates(await findStudentCandidate(candidateEmail.trim())) }
@@ -193,7 +207,7 @@ export default function ClassroomsPage() {
 
       <section className="classrooms-panel classrooms-roster-panel">
         {selected ? <>
-          <div className="classrooms-panel-heading roster-heading"><div><span className="classrooms-kicker">CHI TIẾT LỚP HỌC</span><h2>{selected.name}</h2><p>{selected.schoolYear} · Giáo viên phụ trách: {selected.teacherName}</p></div><button type="button" className="classrooms-edit-class" onClick={() => editClass(selected)}>✎ <span>Sửa lớp</span></button></div>
+          <div className="classrooms-panel-heading roster-heading"><div><span className="classrooms-kicker">CHI TIẾT LỚP HỌC</span><h2>{selected.name}</h2><p>{selected.schoolYear} · Giáo viên phụ trách: {selected.teacherName}</p></div><div className="classrooms-class-actions"><button type="button" className="classrooms-edit-class" disabled={busy} onClick={() => editClass(selected)}>✎ <span>Sửa lớp</span></button><button type="button" className="classrooms-delete-class" disabled={busy} onClick={() => dropClass(selected)}>Xóa lớp</button></div></div>
           <div className="classrooms-tabs" role="tablist" aria-label={`Thông tin lớp ${selected.name}`}>
             <button id="class-tab-roster" type="button" role="tab" aria-selected={classroomTab === 'roster'} aria-controls="class-panel-roster" className={classroomTab === 'roster' ? 'is-active' : ''} onClick={() => setClassroomTab('roster')}>LỚP ĐANG QUẢN LÝ · {selected.schoolYear}</button>
             <button id="class-tab-progress" type="button" role="tab" aria-selected={classroomTab === 'progress'} aria-controls="class-panel-progress" className={classroomTab === 'progress' ? 'is-active' : ''} onClick={() => setClassroomTab('progress')}>THEO DÕI TIẾN ĐỘ</button>

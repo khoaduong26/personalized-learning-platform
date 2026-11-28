@@ -5,6 +5,7 @@ import AcademicPage from '../../features/academic/pages/AcademicPage'
 import AcademicLessonPage from '../../features/academic/pages/AcademicLessonPage'
 import AccountsPage from '../../features/accounts/pages/AccountsPage'
 import AssessmentsPage from '../../features/assessments/pages/AssessmentsPage'
+import AssessmentDetailPage from '../../features/assessments/pages/AssessmentDetailPage'
 import ClassroomsPage from '../../features/classrooms/pages/ClassroomsPage'
 import PublicLayout from '../layouts/PublicLayout'
 import NotFoundPage from '../pages/NotFoundPage'
@@ -46,6 +47,7 @@ export default function AppRoutes() {
       <Route path="academic/lessons/:lessonId" element={<AcademicLessonPage />} />
       <Route path="admin/accounts" element={<AccountsPage />} />
       <Route path="assessments" element={<AssessmentsPage />} />
+      <Route path="assessments/:assessmentId" element={<AssessmentDetailPage />} />
       <Route path="my-learning-path" element={<StudentLearningPathPage />} />
       <Route path="learning-paths" element={<TeacherLearningPathsPage />} />
       <Route path="curriculum" element={<StudentCurriculumPage />} />

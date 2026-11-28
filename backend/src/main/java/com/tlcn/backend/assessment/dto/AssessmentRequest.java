@@ -9,5 +9,5 @@ public record AssessmentRequest(
                 @NotNull AssessmentType type,
                 @Min(1) @Max(240) Integer durationMinutes,
                 @NotEmpty List<@NotNull Long> questionIds,
-                @NotEmpty List<@NotNull Long> classroomIds) {
+                @NotNull List<@NotNull Long> classroomIds) {
 }

@@ -91,7 +91,7 @@ public class ExerciseServiceImpl implements ExerciseService {
 
         Question question = buildQuestion(request);
         question.setAiGenerated(false);
-        question.setApprovalStatus(ApprovalStatus.PENDING);
+        question.setApprovalStatus(ApprovalStatus.APPROVED);
         question = questions.save(question);
         StepExercise exercise = new StepExercise();
         exercise.setStep(step);

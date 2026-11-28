@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import HomeHeader from '../../home/components/HomeHeader'
 import { getLearningPaths, getMySession, getStudentClassrooms } from '../services/learningPathApi'
+import { getStepExercises } from '../../exercises/services/exerciseApi'
 import { groupStepsByTopic } from '../utils/groupStepsByTopic'
 import '../styles/learningpath.css'
 
@@ -9,6 +10,7 @@ export default function StudentLearningPathPage() {
   const [student, setStudent] = useState(null)
   const [paths, setPaths] = useState([])
   const [classrooms, setClassrooms] = useState([])
+  const [exercisesByStep, setExercisesByStep] = useState({})
   const [selectedClassroomId, setSelectedClassroomId] = useState('')
   const [state, setState] = useState('loading')
 
@@ -29,6 +31,10 @@ export default function StudentLearningPathPage() {
           const current = result.find(path => path.status === 'ACTIVE')
           setSelectedClassroomId(String(current?.classroomId ?? memberships[0]?.id ?? ''))
           setState('ready')
+          const accessibleSteps = (result.find(path => path.status === 'ACTIVE')?.steps || [])
+            .filter(step => step.status === 'IN_PROGRESS')
+          Promise.all(accessibleSteps.map(async step => [step.id, await getStepExercises(step.id).catch(() => [])]))
+            .then(entries => { if (active) setExercisesByStep(Object.fromEntries(entries)) })
         }
       }
       catch { if (active) setState('error') }
@@ -88,6 +94,10 @@ export default function StudentLearningPathPage() {
                 <div className="student-step-actions">
                   <Link className="student-learning-action" to={`/exercises/steps/${step.id}`}>Mở bài luyện tập <span aria-hidden="true">→</span></Link>
                 </div>
+                {(exercisesByStep[step.id] || []).length > 0 && <section className="student-step-exercises" aria-label="Bài tập đã tạo cho bài học này">
+                  <h4>Bài tập đã tạo <span>({exercisesByStep[step.id].length})</span></h4>
+                  <ol>{exercisesByStep[step.id].map((exercise, index) => <li key={exercise.id}><span>{index + 1}.</span><p>{exercise.content}</p></li>)}</ol>
+                </section>}
               </>}
             </article>
           </li>

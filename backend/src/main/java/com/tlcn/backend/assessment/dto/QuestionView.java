@@ -5,7 +5,8 @@ import java.util.List;
 import org.hibernate.Hibernate;
 
 public record QuestionView(Long id, String content, String difficulty, Double score, Long lessonId, String kind,
-                boolean allowMultiple, List<ChoiceView> options, int blankCount) {
+                boolean allowMultiple, List<ChoiceView> options, int blankCount, String approvalStatus,
+                boolean aiGenerated) {
         public record ChoiceView(Long id, String name, Integer displayOrder) {
         }
 
@@ -20,6 +21,7 @@ public record QuestionView(Long id, String content, String difficulty, Double sc
                 int blankCount = q instanceof FillBlankQuestion fill ? fill.getBlanks().size() : 0;
                 return new QuestionView(q.getId(), q.getContent(), q.getDifficulty().name(), q.getScore(),
                                 q.getLesson().getId(), kind,
-                                q instanceof MultipleChoiceQuestion mc && mc.isAllowMultiple(), options, blankCount);
+                                q instanceof MultipleChoiceQuestion mc && mc.isAllowMultiple(), options, blankCount,
+                                q.getApprovalStatus().name(), q.isAiGenerated());
         }
 }

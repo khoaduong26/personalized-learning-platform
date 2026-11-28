@@ -132,7 +132,7 @@ export default function AcademicPage() {
         ? ` Toàn bộ ${item.lessonCount} bài học bên trong cũng sẽ bị xóa.`
         : ''
     const dependencyNotice = kind === 'lesson' || kind === 'topic' || kind === 'subject'
-      ? ' Nếu nội dung đã được dùng trong câu hỏi, lộ trình hoặc dữ liệu tiến độ học sinh, hệ thống sẽ từ chối để giữ lịch sử học tập.'
+      ? ' Câu hỏi ngân hàng chưa được đưa vào đề sẽ xóa cùng bài học. Nếu còn đề/lượt làm, lộ trình hoặc dữ liệu tiến độ học sinh tham chiếu nội dung, hệ thống sẽ từ chối để giữ lịch sử học tập.'
       : ''
     if (!window.confirm(`Xóa “${item.name}”?${contents}${dependencyNotice}`)) return
     const action = kind === 'subject' ? deleteSubject(item.id) : kind === 'topic' ? deleteTopic(item.id) : deleteLesson(item.id)
@@ -182,20 +182,30 @@ export default function AcademicPage() {
     <section className="academic-columns" aria-label="Cấu trúc chương trình học">
       <AcademicColumn title={collection === 'shared' ? 'Chương trình chung' : 'Chương trình của tôi'} count={visibleSubjects.length} hint={collection === 'shared' ? 'Danh mục dùng chung · chỉ xem' : 'Các bản thuộc tài khoản của bạn'}>
         {((isTeacher && collection === 'owned') || (!isTeacher && collection === 'shared'))
-          ? <ItemForm kind="subject" label={isTeacher ? 'Tên chương trình riêng' : 'Tên môn học chung'} form={forms.subject} editing={editing?.kind === 'subject'} busy={busy} onChange={value => setForms(current => ({ ...current, subject: value }))} onSubmit={value => save('subject', value)} onCancel={() => { setEditing(null); setForms(current => ({ ...current, subject: emptyForm })) }} />
+          ? <AcademicGroup variant="create" title={editing?.kind === 'subject' ? 'Chỉnh sửa chương trình' : 'Tạo chương trình mới'}>
+            <ItemForm kind="subject" label={isTeacher ? 'Tên chương trình riêng' : 'Tên môn học chung'} form={forms.subject} editing={editing?.kind === 'subject'} busy={busy} onChange={value => setForms(current => ({ ...current, subject: value }))} onSubmit={value => save('subject', value)} onCancel={() => { setEditing(null); setForms(current => ({ ...current, subject: emptyForm })) }} />
+          </AcademicGroup>
           : <div className="academic-own-prompt"><span aria-hidden="true">＋</span><p>Chọn <strong>Lưu bản riêng</strong> ở một chương trình để bắt đầu chỉnh sửa.</p></div>}
-        <div className="academic-list">{visibleSubjects.map(item => <AcademicItem key={item.id} item={item} selected={subjectId === item.id} meta={`${item.topicCount} chủ đề`} badge={item.shared ? 'Chung' : item.ownerId === user?.id ? 'Của tôi' : 'Riêng'} onSelect={() => { setSubjectId(item.id); setTopics([]); setTopicId(null); setLessons([]); setEditing(null); setForms({ subject: emptyForm, topic: emptyForm, lesson: emptyLessonForm }) }} onEdit={(!isTeacher || !item.shared) ? () => beginEdit('subject', item) : null} onDelete={(!isTeacher || !item.shared) ? () => remove('subject', item) : null} onCopy={isTeacher && item.shared ? () => copySharedSubject(item) : null} />)}</div>
-        {!visibleSubjects.length && <EmptyState text={collection === 'shared' ? 'Chưa có chương trình chung.' : 'Bạn chưa lưu chương trình riêng nào. Chọn một chương trình chung để lưu bản sao.'} />}
+        <AcademicGroup variant="existing" title={collection === 'shared' ? 'Chương trình có sẵn' : 'Chương trình đã lưu'} count={visibleSubjects.length}>
+          <div className="academic-list">{visibleSubjects.map(item => <AcademicItem key={item.id} item={item} selected={subjectId === item.id} meta={`${item.topicCount} chủ đề`} badge={item.shared ? 'Chung' : item.ownerId === user?.id ? 'Của tôi' : 'Riêng'} onSelect={() => { setSubjectId(item.id); setTopics([]); setTopicId(null); setLessons([]); setEditing(null); setForms({ subject: emptyForm, topic: emptyForm, lesson: emptyLessonForm }) }} onEdit={(!isTeacher || !item.shared) ? () => beginEdit('subject', item) : null} onDelete={(!isTeacher || !item.shared) ? () => remove('subject', item) : null} onCopy={isTeacher && item.shared ? () => copySharedSubject(item) : null} />)}</div>
+          {!visibleSubjects.length && <EmptyState text={collection === 'shared' ? 'Chưa có chương trình chung.' : 'Bạn chưa lưu chương trình riêng nào. Chọn một chương trình chung để lưu bản sao.'} />}
+        </AcademicGroup>
       </AcademicColumn>
       <AcademicColumn title="Chủ đề" count={topics.length} hint={subjectId ? 'Cấp 2 · nhóm kiến thức' : 'Chọn môn học trước'}>
-        {subjectId && (!isTeacher || !selectedSubject?.shared) ? <ItemForm kind="topic" label="Tên chủ đề" form={forms.topic} editing={editing?.kind === 'topic'} busy={busy} onChange={value => setForms(current => ({ ...current, topic: value }))} onSubmit={value => save('topic', value)} onCancel={() => { setEditing(null); setForms(current => ({ ...current, topic: emptyForm })) }} /> : <p className="academic-inline-hint">{subjectId ? 'Lưu môn học chung về chương trình của bạn để chỉnh sửa chủ đề.' : 'Hãy chọn một môn học để quản lý chủ đề.'}</p>}
-        <div className="academic-list">{topics.map(item => <AcademicItem key={item.id} item={item} selected={topicId === item.id} meta={`${item.lessonCount} bài học`} onSelect={() => { setTopicId(item.id); setLessons([]); setEditing(null); setForms(current => ({ ...current, topic: emptyForm, lesson: emptyLessonForm })) }} onEdit={(!isTeacher || !selectedSubject?.shared) ? () => beginEdit('topic', item) : null} onDelete={(!isTeacher || !selectedSubject?.shared) ? () => remove('topic', item) : null} />)}</div>
-        {subjectId && !topics.length && <EmptyState text="Môn học này chưa có chủ đề." />}
+        {subjectId && (!isTeacher || !selectedSubject?.shared) ? <AcademicGroup variant="create" title={editing?.kind === 'topic' ? 'Chỉnh sửa chủ đề' : 'Tạo chủ đề mới'}><ItemForm kind="topic" label="Tên chủ đề" form={forms.topic} editing={editing?.kind === 'topic'} busy={busy} onChange={value => setForms(current => ({ ...current, topic: value }))} onSubmit={value => save('topic', value)} onCancel={() => { setEditing(null); setForms(current => ({ ...current, topic: emptyForm })) }} /></AcademicGroup> : <p className="academic-inline-hint">{subjectId ? 'Lưu môn học chung về chương trình của bạn để chỉnh sửa chủ đề.' : 'Hãy chọn một môn học để quản lý chủ đề.'}</p>}
+        <AcademicGroup variant="existing" title="Chủ đề đã có" count={topics.length}>
+          <div className="academic-list">{topics.map(item => <AcademicItem key={item.id} item={item} selected={topicId === item.id} meta={`${item.lessonCount} bài học`} onSelect={() => { setTopicId(item.id); setLessons([]); setEditing(null); setForms(current => ({ ...current, topic: emptyForm, lesson: emptyLessonForm })) }} onEdit={(!isTeacher || !selectedSubject?.shared) ? () => beginEdit('topic', item) : null} onDelete={(!isTeacher || !selectedSubject?.shared) ? () => remove('topic', item) : null} />)}</div>
+          {subjectId && !topics.length && <EmptyState text="Môn học này chưa có chủ đề." />}
+          {!subjectId && <EmptyState text="Chọn chương trình để xem các chủ đề." />}
+        </AcademicGroup>
       </AcademicColumn>
       <AcademicColumn title="Bài học" count={lessons.length} hint={topicId ? 'Cấp 3 · đơn vị kiến thức' : 'Chọn chủ đề trước'}>
-        {topicId && (!isTeacher || !selectedSubject?.shared) ? <ItemForm kind="lesson" label="Tên bài học / đơn vị kiến thức" form={forms.lesson} editing={editing?.kind === 'lesson'} busy={busy} onChange={value => setForms(current => ({ ...current, lesson: value }))} onSubmit={value => save('lesson', value)} onCancel={() => { setEditing(null); setForms(current => ({ ...current, lesson: emptyLessonForm })) }} /> : <p className="academic-inline-hint">{topicId ? 'Lưu môn học chung về chương trình của bạn để chỉnh sửa bài học.' : 'Hãy chọn một chủ đề để quản lý bài học.'}</p>}
-        <div className="academic-list">{lessons.map(item => <AcademicItem key={item.id} item={item} meta={item.description || 'Đơn vị kiến thức'} onEdit={(!isTeacher || !selectedSubject?.shared) ? () => beginEdit('lesson', item) : null} onDelete={(!isTeacher || !selectedSubject?.shared) ? () => remove('lesson', item) : null} onView={`/academic/lessons/${item.id}`} />)}</div>
-        {topicId && !lessons.length && <EmptyState text="Chủ đề này chưa có bài học." />}
+        {topicId && (!isTeacher || !selectedSubject?.shared) ? <AcademicGroup variant="create" title={editing?.kind === 'lesson' ? 'Chỉnh sửa bài học' : 'Tạo bài học mới'}><ItemForm kind="lesson" label="Tên bài học / đơn vị kiến thức" form={forms.lesson} editing={editing?.kind === 'lesson'} busy={busy} onChange={value => setForms(current => ({ ...current, lesson: value }))} onSubmit={value => save('lesson', value)} onCancel={() => { setEditing(null); setForms(current => ({ ...current, lesson: emptyLessonForm })) }} /></AcademicGroup> : <p className="academic-inline-hint">{topicId ? 'Lưu môn học chung về chương trình của bạn để chỉnh sửa bài học.' : 'Hãy chọn một chủ đề để quản lý bài học.'}</p>}
+        <AcademicGroup variant="existing" title="Bài học đã có" count={lessons.length}>
+          <div className="academic-list">{lessons.map(item => <AcademicItem key={item.id} item={item} meta={item.description || 'Đơn vị kiến thức'} onEdit={(!isTeacher || !selectedSubject?.shared) ? () => beginEdit('lesson', item) : null} onDelete={(!isTeacher || !selectedSubject?.shared) ? () => remove('lesson', item) : null} onView={`/academic/lessons/${item.id}`} />)}</div>
+          {topicId && !lessons.length && <EmptyState text="Chủ đề này chưa có bài học." />}
+          {!topicId && <EmptyState text="Chọn chủ đề để xem các bài học." />}
+        </AcademicGroup>
       </AcademicColumn>
     </section>
     <footer className="academic-footer">Mỗi bài học có mã định danh riêng để liên kết với câu hỏi, bài làm và phân tích năng lực.</footer>
@@ -204,6 +214,13 @@ export default function AcademicPage() {
 
 function AcademicColumn({ title, count, hint, children }) {
   return <section className="academic-column"><header><div><h2>{title}</h2><p>{hint}</p></div><span className="academic-count">{count}</span></header>{children}</section>
+}
+
+function AcademicGroup({ variant, title, count, children }) {
+  return <section className={`academic-group academic-group-${variant}`}>
+    <header><div><span>{variant === 'create' ? 'THAO TÁC' : 'NỘI DUNG'}</span><h3>{title}</h3></div>{count != null && <small>{count} mục</small>}</header>
+    {children}
+  </section>
 }
 
 function ItemForm({ kind, label, form, editing, busy, onChange, onSubmit, onCancel }) {
