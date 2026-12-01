@@ -52,6 +52,7 @@ class AssessmentServiceImplSecurityTests {
     void teacherCannotAssignPendingAiGeneratedQuestionToAssessment() {
         Question pending = mock(Question.class);
         Teacher teacher = mock(Teacher.class);
+        when(pending.isActive()).thenReturn(true);
         when(pending.isAiGenerated()).thenReturn(true);
         when(pending.getApprovalStatus()).thenReturn(ApprovalStatus.PENDING);
         when(teachers.findById(TEACHER_ACTOR.id())).thenReturn(Optional.of(teacher));

@@ -7,6 +7,42 @@
       "defaultValue": "http://localhost:5173"
     },
     {
+      "name": "app.exercise-generator.provider",
+      "type": "java.lang.String",
+      "description": "Primary AI provider for exercise generation.",
+      "defaultValue": "gemini"
+    },
+    {
+      "name": "app.learning-path-generator.provider",
+      "type": "java.lang.String",
+      "description": "Primary AI provider for learning path ordering.",
+      "defaultValue": "gemini"
+    },
+    {
+      "name": "app.ai.fallback-provider",
+      "type": "java.lang.String",
+      "description": "AI provider used when the primary provider cannot respond.",
+      "defaultValue": "deepseek"
+    },
+    {
+      "name": "app.redis.academic-cache-ttl",
+      "type": "java.time.Duration",
+      "description": "How long to cache curriculum data in Redis.",
+      "defaultValue": "10m"
+    },
+    {
+      "name": "app.redis.ai-generation-limit",
+      "type": "java.lang.Integer",
+      "description": "Maximum AI exercise generation requests per account per window.",
+      "defaultValue": 5
+    },
+    {
+      "name": "app.redis.ai-generation-window",
+      "type": "java.time.Duration",
+      "description": "Time window for the per-account AI exercise generation limit.",
+      "defaultValue": "1m"
+    },
+    {
       "name": "app.auth.mail-from",
       "type": "java.lang.String",
       "description": "Sender email address used for OTP delivery. Configured through MAIL_FROM."

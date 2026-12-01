@@ -7,7 +7,7 @@ import com.tlcn.backend.auth.util.LoginTokenCookie;
 import com.tlcn.backend.user.entity.*;
 import com.tlcn.backend.user.exception.ProfileException;
 import com.tlcn.backend.user.repository.UserRepository;
-import com.tlcn.backend.user.service.AvatarStorage;
+import com.tlcn.backend.user.service.serviceImpl.CloudinaryAvatarStorage;
 import jakarta.servlet.http.Cookie;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -42,7 +42,7 @@ class ProfileIntegrationTests {
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @MockitoBean Clock clock;
     @MockitoBean OtpDelivery delivery;
-    @MockitoBean AvatarStorage avatars;
+    @MockitoBean CloudinaryAvatarStorage avatars;
     private User user;
     private Cookie cookie;
     private static final String PROFILE = """
