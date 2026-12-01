@@ -1,13 +1,16 @@
 package com.tlcn.backend.academic.service;
-import com.tlcn.backend.academic.entity.Lesson;
-import com.tlcn.backend.academic.repository.LessonRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+
+import com.tlcn.backend.academic.dto.LessonRequest;
+import com.tlcn.backend.academic.dto.LessonResponse;
+import com.tlcn.backend.user.dto.UserSummary;
 import java.util.List;
-@Service public class LessonService {
-    private final LessonRepository repository;
-    public LessonService(LessonRepository repository) { this.repository = repository; }
-    @Transactional(readOnly = true) public List<Lesson> findAll() { return repository.findAll(); }
-    @Transactional(readOnly = true) public List<Lesson> byTopic(Long id) { return repository.findByTopicId(id); }
-    @Transactional public Lesson save(Lesson lesson) { return repository.save(lesson); }
+import org.springframework.web.multipart.MultipartFile;
+
+public interface LessonService {
+    List<LessonResponse> byTopic(Long id, UserSummary actor);
+    LessonResponse get(Long id, UserSummary actor);
+    String uploadImage(Long id, MultipartFile file, UserSummary actor);
+    LessonResponse create(LessonRequest request, UserSummary actor);
+    LessonResponse update(Long id, LessonRequest request, UserSummary actor);
+    void delete(Long id, UserSummary actor);
 }

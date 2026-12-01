@@ -1,13 +1,14 @@
 package com.tlcn.backend.academic.service;
-import com.tlcn.backend.academic.entity.Topic;
-import com.tlcn.backend.academic.repository.TopicRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+
+import com.tlcn.backend.academic.dto.TopicRequest;
+import com.tlcn.backend.academic.dto.TopicResponse;
+import com.tlcn.backend.user.dto.UserSummary;
 import java.util.List;
-@Service public class TopicService {
-    private final TopicRepository repository;
-    public TopicService(TopicRepository repository) { this.repository = repository; }
-    @Transactional(readOnly = true) public List<Topic> findAll() { return repository.findAll(); }
-    @Transactional(readOnly = true) public List<Topic> bySubject(Long id) { return repository.findBySubjectId(id); }
-    @Transactional public Topic save(Topic topic) { return repository.save(topic); }
+
+public interface TopicService {
+    List<TopicResponse> bySubject(Long subjectId, UserSummary actor);
+    TopicResponse get(Long topicId, UserSummary actor);
+    TopicResponse create(TopicRequest request, UserSummary actor);
+    TopicResponse update(Long topicId, TopicRequest request, UserSummary actor);
+    void delete(Long topicId, UserSummary actor);
 }

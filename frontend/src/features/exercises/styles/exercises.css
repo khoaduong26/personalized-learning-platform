@@ -1,0 +1,92 @@
+.exercise-page { max-width: 980px; min-height: 100vh; margin: 0 auto; padding: 0 24px 60px; color: #342e3b; font-family: inherit; }
+.exercise-header { height: 72px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e9e4eb; }
+.exercise-brand { color: #6f5685; font-size: 20px; font-weight: 850; text-decoration: none; }
+.exercise-header > div { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 750; }
+.exercise-path-link { color: #705788; font-size: 12px; font-weight: 750; text-decoration: none; }
+.exercise-path-link:hover { text-decoration: underline; }
+.exercise-header span { padding: 5px 9px; border-radius: 999px; background: #f0eaf5; color: #705788; font-size: 10px; }
+.exercise-heading { padding: 35px 0 23px; }
+.exercise-kicker { margin: 0 0 8px; color: #8a6ea0; font-size: 10px; font-weight: 850; letter-spacing: 1.6px; }
+.exercise-heading h1 { margin: 0; font-size: clamp(28px, 4vw, 38px); letter-spacing: -1px; }
+.exercise-heading > p:last-child { margin: 8px 0 0; color: #79727f; font-size: 14px; }
+.exercise-list { display: grid; gap: 14px; }
+.exercise-card, .exercise-gate { padding: 20px; border: 1px solid #e9e4eb; border-radius: 14px; background: #fff; box-shadow: 0 5px 18px #44394d08; }
+.exercise-card h2 { margin: 12px 0; color: #37313e; font-size: 17px; line-height: 1.55; }
+.exercise-card-meta { display: flex; justify-content: space-between; gap: 10px; color: #887f8e; font-size: 11px; }
+.exercise-answer, .exercise-explanation { margin: 7px 0; color: #655d6b; font-size: 13px; line-height: 1.5; }
+.exercise-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 17px; }
+.exercise-attempt-actions { display: flex; justify-content: space-between; gap: 10px; }
+.exercise-confirm { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 18px 20px; border: 1px solid #e3d9e9; border-radius: 13px; background: #faf7fc; box-shadow: 0 10px 28px #44394d0c; }
+.exercise-confirm h2 { margin: 0; color: #4d3f59; font-size: 17px; }
+.exercise-confirm p { margin: 6px 0 0; color: #746b7c; font-size: 12px; line-height: 1.55; }
+.exercise-confirm .exercise-actions { flex-shrink: 0; margin-top: 0; }
+.exercise-edit-form { display: grid; gap: 12px; margin-top: 14px; }
+.exercise-edit-form > label, .exercise-edit-row label { display: grid; gap: 6px; color: #625a68; font-size: 12px; font-weight: 750; }
+.exercise-edit-form textarea, .exercise-edit-form input, .exercise-edit-form select { box-sizing: border-box; width: 100%; min-height: 40px; padding: 9px 10px; border: 1px solid #e4dfe7; border-radius: 8px; color: #38323f; background: white; font: inherit; font-size: 13px; font-weight: 450; resize: vertical; }
+.exercise-edit-row { display: grid; grid-template-columns: 1fr 150px; gap: 12px; }
+.exercise-primary, .exercise-secondary { display: inline-flex; justify-content: center; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
+.exercise-primary { border: 0; color: white; background: #705788; }
+.exercise-secondary { border: 1px solid #e5dfea; color: #675574; background: #fff; }
+.exercise-primary:disabled, .exercise-secondary:disabled { opacity: .5; cursor: wait; }
+.exercise-notice { padding: 11px 14px; border: 1px solid #dce8d2; border-radius: 9px; background: #edf3e7; color: #3f5a37; font-size: 13px; }
+.exercise-empty, .exercise-count { color: #89828d; font-size: 13px; }
+.exercise-options { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; border: 0; }
+.exercise-options legend { margin-bottom: 9px; color: #6a626f; font-size: 12px; font-weight: 750; }
+.exercise-options label { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border: 1px solid #eeeaf0; border-radius: 9px; color: #49424f; font-size: 13px; cursor: pointer; }
+.exercise-options input { accent-color: #765b8d; }
+.exercise-answer-fields { display: grid; gap: 10px; margin-top: 15px; color: #6a626f; font-size: 12px; font-weight: 700; }
+.exercise-answer-fields label { display: grid; gap: 6px; }
+.exercise-answer-fields input { min-height: 39px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #e4dfe7; border-radius: 8px; color: #38323f; font: inherit; font-size: 13px; }
+.exercise-result h2 { font-size: 25px; }
+.exercise-result-item { padding: 12px 0; border-top: 1px solid #f0edf2; font-size: 13px; }
+.exercise-result-item p { color: #716a76; line-height: 1.5; }
+.exercise-gate { margin-top: 70px; }
+.exercise-gate a { display: inline-block; margin-top: 12px; color: #705788; font-weight: 750; }
+.exercise-page .exercise-header { height: auto; min-height: 72px; gap: 8px 14px; }
+.exercise-header > div { overflow-wrap: anywhere; }
+.exercise-gate a { min-height: 44px; margin-right: 18px; }
+.exercise-error { color: #863d36; background: #fff1ef; padding: 12px; border-radius: 9px; }
+.exercise-student { max-width: 800px; }
+.exercise-student .exercise-heading p,
+.exercise-student :is(.exercise-count, .exercise-empty, .exercise-result-item) { color: #514b59; font-size: 16px; line-height: 1.6; }
+.exercise-student h1 { font-weight: 800; }
+.exercise-student .exercise-card h2 { margin: 0 0 14px; font-size: clamp(20px, 4vw, 26px); font-weight: 750; }
+.exercise-question-number { display: block; margin-bottom: 6px; color: #6a517c; font-size: 15px; }
+.exercise-student .exercise-list > :is(.exercise-primary, .exercise-secondary) { justify-self: start; }
+.exercise-student :is(.exercise-primary, .exercise-secondary, .exercise-options label, .exercise-answer-fields input) { min-height: 48px; font-size: 16px; }
+.exercise-student :is(.exercise-options legend, .exercise-answer-fields) { font-size: 15px; color: #514b59; }
+.exercise-options label:has(input:checked) { border-color: #8b71a2; background: #f2eaf8; }
+.exercise-options input { width: 18px; height: 18px; flex-shrink: 0; }
+.exercise-page :is(a, button, input):focus-visible { outline: 3px solid #604773; outline-offset: 2px; }
+@media (max-width: 640px) { .exercise-page { padding: 0 16px 38px; } .exercise-header > div { gap: 7px; font-size: 11px; } .exercise-card { padding: 16px; } .exercise-actions { justify-content: stretch; } .exercise-actions button { flex: 1; } }
+.exercise-review-workspace { display: grid; gap: 16px; }
+.exercise-review-class-heading { padding: 4px 2px; color: #736e78; }
+.exercise-review-class-heading span { color: #827095; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.exercise-review-class-heading h2 { margin: 4px 0 0; color: #302a3c; font-size: 20px; }
+.exercise-page > .home-header { width: 100vw; margin-inline: calc(50% - 50vw); padding-inline: clamp(16px, 5vw, 72px); box-sizing: border-box; }
+.exercise-review-page { box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 0 clamp(16px, 5vw, 72px) 56px; background: #f6f5f1; color: #2c2933; }
+.exercise-review-page .exercise-header { min-height: 72px; border-color: #e7e3dc; gap: 12px; }
+.exercise-review-page .exercise-brand { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 9px; color: #302a3c; font-size: 22px; letter-spacing: -.7px; }
+.exercise-review-page .exercise-review-brand-mark { padding: 0; border-radius: 0; background: transparent; color: #9b7bba; font-size: 24px; }
+.exercise-review-page .workspace-navigation { flex: 1 1 auto; }
+.exercise-review-page .exercise-review-user { flex: 0 0 auto; gap: 10px; color: #393340; font-size: 13px; }
+.exercise-review-page .exercise-review-user > span:first-child { padding: 0; border-radius: 0; background: transparent; color: inherit; font-size: inherit; }
+.exercise-review-page .exercise-review-role { padding: 5px 10px; border-radius: 999px; background: #eee8f3; color: #665574; font-size: 11px; }
+.exercise-review-page .exercise-heading { padding: 34px 0 22px; }
+.exercise-review-page .exercise-heading h1 { color: #292533; }
+.exercise-review-page .exercise-heading > p:last-child { color: #736e78; }
+.exercise-review-page .exercise-review-workspace { padding: 18px; border: 1px solid #e9e5dd; border-radius: 14px; background: #fff; box-shadow: 0 5px 18px #44394d08; }
+.exercise-review-page .exercise-notice, .exercise-review-page .exercise-error { box-sizing: border-box; max-width: 100%; line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .exercise-review-page .workspace-navigation { flex: 1 0 100%; } }
+@media (max-width: 640px) { .exercise-review-page { padding: 0 16px 38px; }.exercise-review-page .exercise-review-workspace { padding: 13px; } }
+.exercise-student-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 10px; border-bottom: 1px solid #ebe6ee; scrollbar-width: thin; }
+.exercise-student-tabs button { display: grid; flex: 0 0 auto; gap: 4px; min-width: 145px; border: 1px solid #e8e2eb; border-radius: 10px; padding: 10px 12px; background: #fff; color: #554b5e; text-align: left; cursor: pointer; }
+.exercise-student-tabs button span { font-size: 12px; font-weight: 800; }
+.exercise-student-tabs button small { color: #89818f; font-size: 10px; }
+.exercise-student-tabs button.is-active { border-color: #b6a2c5; background: #faf7fc; box-shadow: inset 3px 0 #876b9c; color: #604b73; }
+.exercise-student-tabs button:focus-visible { outline: 3px solid #604773; outline-offset: 2px; }
+.exercise-student-queue-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 4px; }
+.exercise-student-queue-heading > div > span { color: #8a6ea0; font-size: 9px; font-weight: 850; letter-spacing: 1.3px; }
+.exercise-student-queue-heading h2 { margin: 4px 0 0; font-size: 20px; }
+.exercise-student-queue-heading > small { color: #817987; font-size: 11px; }
+@media (max-width: 640px) { .exercise-student-tabs button { min-width: 130px; }.exercise-student-queue-heading { align-items: flex-start; flex-direction: column; } }

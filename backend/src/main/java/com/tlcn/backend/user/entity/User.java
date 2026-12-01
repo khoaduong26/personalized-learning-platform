@@ -1,7 +1,6 @@
 package com.tlcn.backend.user.entity;
 
 import jakarta.persistence.*;
-import java.time.Instant;
 
 @Entity
 @Table(name = "users")
@@ -18,14 +17,28 @@ public class User {
     private String city;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private Role role;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private UserStatus status = UserStatus.ACTIVE;
-    private String otpCode;
-    private Instant otpExpiredAt;
+    // Preserve the original users columns and their insert defaults for existing databases.
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Embedded
+    private LegacyAuth legacyAuth = new LegacyAuth();
     protected User() {}
+    public static User withRole(Role role) {
+        return switch (role) {
+            case STUDENT -> new Student();
+            case TEACHER -> new Teacher();
+            case ADMIN -> {
+                User user = new User();
+                user.setRole(Role.ADMIN);
+                yield user;
+            }
+        };
+    }
     public Long getId() { return id; }
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
     public String getPhone() { return phone; }
@@ -40,8 +53,4 @@ public class User {
     public void setRole(Role role) { this.role = role; }
     public UserStatus getStatus() { return status; }
     public void setStatus(UserStatus status) { this.status = status; }
-    public String getOtpCode() { return otpCode; }
-    public void setOtpCode(String otpCode) { this.otpCode = otpCode; }
-    public Instant getOtpExpiredAt() { return otpExpiredAt; }
-    public void setOtpExpiredAt(Instant otpExpiredAt) { this.otpExpiredAt = otpExpiredAt; }
 }
