@@ -18,6 +18,37 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - name: Run backend tests
+      - name: Test and package backend
         working-directory: backend
-        run: bash ./mvnw -B test
+        run: bash ./mvnw -B clean package
+      - name: Upload backend JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: tlcn-backend
+          path: backend/target/backend-*.jar
+          if-no-files-found: error
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Report frontend lint issues
+        continue-on-error: true
+        run: npm run lint
+      - run: npm run build
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v7
+        with:
+          name: tlcn-frontend
+          path: frontend/dist/
+          if-no-files-found: error
