@@ -26,7 +26,9 @@ export default function TeacherLearningPathsPage() {
         const items = await getClassrooms()
         if (!active) return
         setClassrooms(items)
-        setClassroomId(String(items[0]?.id ?? ''))
+        const firstClassroomId = String(items[0]?.id ?? '')
+        setClassroomId(firstClassroomId)
+        if (firstClassroomId) setRosterState('loading')
         setAccess('ready')
       } catch (loadError) {
         if (active) { setError(loadError.message); setAccess('error') }
@@ -38,11 +40,8 @@ export default function TeacherLearningPathsPage() {
   }, [])
 
   useEffect(() => {
-    if (!classroomId || access !== 'ready') { setStudents([]); setRosterState('idle'); return }
+    if (!classroomId || access !== 'ready') return
     let active = true
-    setStudents([])
-    setRosterState('loading')
-    setError('')
     getClassroomStudents(classroomId).then(items => {
       if (active) { setStudents(items); setRosterState('ready') }
     }).catch(loadError => {
@@ -50,6 +49,14 @@ export default function TeacherLearningPathsPage() {
     })
     return () => { active = false }
   }, [classroomId, access])
+
+  function changeClassroom(nextClassroomId) {
+    if (nextClassroomId === classroomId) return
+    setClassroomId(nextClassroomId)
+    setStudents([])
+    setRosterState(nextClassroomId ? 'loading' : 'idle')
+    setError('')
+  }
 
   if (access === 'loading') return <main className="teacher-learning-paths-shell"><p role="status">Đang mở trang quản lý lộ trình…</p></main>
   if (access === 'signed-out') return <PathGate title="Đăng nhập để quản lý lộ trình" signedOut />
@@ -67,7 +74,7 @@ export default function TeacherLearningPathsPage() {
     {classrooms.length > 0 ? <>
       <section className="teacher-learning-paths-filter">
         <label>Lớp học
-          <select aria-label="Chọn lớp xem lộ trình" value={classroomId} onChange={event => setClassroomId(event.target.value)}>
+          <select aria-label="Chọn lớp xem lộ trình" value={classroomId} onChange={event => changeClassroom(event.target.value)}>
             {classrooms.map(classroom => <option key={classroom.id} value={classroom.id}>{classroom.name} · {classroom.schoolYear}</option>)}
           </select>
         </label>
