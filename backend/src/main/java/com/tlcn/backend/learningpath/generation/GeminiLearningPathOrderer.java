@@ -2,7 +2,6 @@ package com.tlcn.backend.learningpath.generation;
 
 import com.tlcn.backend.ai.DeepSeekChatClient;
 import com.tlcn.backend.ai.GeminiFallbackSupport;
-import com.tlcn.backend.learningpath.generation.LearningPathOrderer.Candidate;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,13 +88,14 @@ public class GeminiLearningPathOrderer implements LearningPathOrderer {
     private String extractOutput(JsonNode response) {
         JsonNode candidate = response == null ? null : response.path("candidates").path(0);
         if (candidate == null || candidate.isMissingNode()
-                || !"STOP".equals(candidate.path("finishReason").asText())) {
+                || !"STOP".equals(candidate.path("finishReason").stringValue(null))) {
             throw new IllegalStateException("Gemini không trả về kết quả lộ trình hoàn chỉnh.");
         }
         StringBuilder output = new StringBuilder();
         for (JsonNode part : candidate.path("content").path("parts")) {
-            if (part.path("text").isTextual()) {
-                output.append(part.path("text").asText());
+            String text = part.path("text").stringValue(null);
+            if (text != null) {
+                output.append(text);
             }
         }
         if (output.isEmpty()) {
