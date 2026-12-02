@@ -5,7 +5,6 @@ import com.tlcn.backend.academic.dto.LessonResponse;
 import com.tlcn.backend.academic.dto.LessonImageRequest;
 import com.tlcn.backend.academic.entity.Lesson;
 import com.tlcn.backend.academic.entity.LessonImage;
-import com.tlcn.backend.academic.entity.Subject;
 import com.tlcn.backend.academic.entity.Topic;
 import com.tlcn.backend.academic.repository.LessonRepository;
 import com.tlcn.backend.academic.repository.TopicRepository;
