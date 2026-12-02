@@ -66,7 +66,7 @@ public class AccountService {
             if (status != null) predicates.add(builder.equal(user.get("status"), status));
             return builder.and(predicates.toArray(Predicate[]::new));
         };
-        var result = users.findAll(filters, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+        var result = users.findAll(filters, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, User::getId)));
         var detailsById = accountDetails.findAllById(result.map(User::getId).getContent()).stream()
                 .collect(Collectors.toMap(UserAccountDetails::getUserId, Function.identity()));
         return AccountResponse.Listing.from(result.map(user -> response(user, detailsById.get(user.getId()))));

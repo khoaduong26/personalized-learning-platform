@@ -305,7 +305,7 @@ public class LearningPathServiceImpl implements LearningPathService {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy học sinh trong lớp này.");
             return;
         }
-        var student = students.findById(studentId)
+        students.findById(studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy học sinh."));
         if (actor.role() == Role.STUDENT && actor.id().equals(studentId)) {
             if (classroomId != null && !students.isMemberOfClassroom(studentId, classroomId))

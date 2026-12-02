@@ -164,11 +164,11 @@ public class DemoDataSeeder implements CommandLineRunner {
         attempt.addAnswer(answer(q3, true, 5, "25", null));
         attempt = attempts.save(attempt);
 
-        KnowledgeMastery anAddition = addMastery(an, addition, 82, MasteryLevel.PROFICIENT, 0.8);
+        addMastery(an, addition, 82, MasteryLevel.PROFICIENT, 0.8);
         addMastery(an, subtraction, 62, MasteryLevel.DEVELOPING, 0.6);
         addMastery(an, wordProblem, 90, MasteryLevel.MASTERED, 0.8);
         KnowledgeMastery binhAddition = addMastery(binh, addition, 38, MasteryLevel.BEGINNING, 0.4);
-        KnowledgeMastery binhSubtraction = addMastery(binh, subtraction, 55, MasteryLevel.DEVELOPING, 0.4);
+        addMastery(binh, subtraction, 55, MasteryLevel.DEVELOPING, 0.4);
 
         addGap(an, subtraction, GapPriority.MEDIUM,
                 "Còn nhầm thao tác mượn khi trừ qua chục.", GapStatus.IDENTIFIED);
