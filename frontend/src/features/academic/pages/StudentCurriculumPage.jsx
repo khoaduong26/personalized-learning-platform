@@ -10,11 +10,13 @@ export default function StudentCurriculumPage() {
   const [classroomId, setClassroomId] = useState('')
   const [subjects, setSubjects] = useState([])
   const [subjectId, setSubjectId] = useState('')
-  const [topics, setTopics] = useState([])
-  const [lessonsByTopic, setLessonsByTopic] = useState({})
   const [state, setState] = useState('loading')
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [content, setContent] = useState(null)
+  const currentContent = content?.subjectId === subjectId && content.reloadKey === reloadKey ? content : null
+  const topics = currentContent?.topics ?? []
+  const lessonsByTopic = currentContent?.lessonsByTopic ?? {}
 
   useEffect(() => {
     document.title = 'Học lại chương trình · EduLearn'
@@ -43,21 +45,23 @@ export default function StudentCurriculumPage() {
   }, [])
 
   useEffect(() => {
-    if (!subjectId || state !== 'ready') { setTopics([]); setLessonsByTopic({}); return }
+    if (!subjectId) return
     let active = true
-    setState('loading-content')
-    setError('')
     getTopics(subjectId).then(async items => {
       const lessonEntries = await Promise.all(items.map(async topic => [topic.id, await getLessons(topic.id)]))
       if (!active) return
-      setTopics(items)
-      setLessonsByTopic(Object.fromEntries(lessonEntries))
-      setState('ready')
+      setContent({ subjectId, reloadKey, topics: items, lessonsByTopic: Object.fromEntries(lessonEntries) })
     }).catch(loadError => {
-      if (active) { setError(loadError.message); setState('content-error') }
+      if (active) setContent({ subjectId, reloadKey, failed: true, error: loadError.message })
     })
     return () => { active = false }
   }, [subjectId, reloadKey])
+
+  function changeSubject(nextSubjectId) {
+    if (nextSubjectId === subjectId) return
+    setContent(null)
+    setSubjectId(nextSubjectId)
+  }
 
   if (state === 'loading') return <main className="student-curriculum-shell"><p className="student-curriculum-state">Đang mở chương trình học…</p></main>
   if (state === 'signed-out') return <Gate title="Đăng nhập để học lại" description="Đăng nhập bằng tài khoản học sinh để mở chương trình học." signedOut />
@@ -81,23 +85,23 @@ export default function StudentCurriculumPage() {
             setClassroomId(event.target.value)
             const programs = nextClassroom?.programs || []
             setSubjects(programs)
-            setSubjectId(String(programs[0]?.id ?? ''))
+            changeSubject(String(programs[0]?.id ?? ''))
           }}>
             {classrooms.map(classroom => <option key={classroom.classroomId} value={classroom.classroomId}>{classroom.classroomName} · {classroom.schoolYear}</option>)}
           </select>
         </label>
         <label>Chương trình được giao
-          <select value={subjectId} disabled={!subjects.length} onChange={event => setSubjectId(event.target.value)}>
+          <select value={subjectId} disabled={!subjects.length} onChange={event => changeSubject(event.target.value)}>
             {subjects.map(subject => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
           </select>
         </label>
         <div className="student-curriculum-summary"><strong>{topics.length}</strong> chủ đề <span>·</span> <strong>{lessonCount}</strong> bài học</div>
       </section>
       {subjects.length ? <>
-        {error && <p className="student-curriculum-error" role="alert">{error}</p>}
-        {state === 'loading-content' && <p className="student-curriculum-state" role="status">Đang tải các bài học…</p>}
-        {state === 'content-error' && <button className="student-curriculum-retry" type="button" onClick={() => setReloadKey(current => current + 1)}>Thử tải lại</button>}
-        {state === 'ready' && <>
+        {currentContent?.error && <p className="student-curriculum-error" role="alert">{currentContent.error}</p>}
+        {!currentContent && <p className="student-curriculum-state" role="status">Đang tải các bài học…</p>}
+        {currentContent?.failed && <button className="student-curriculum-retry" type="button" onClick={() => setReloadKey(current => current + 1)}>Thử tải lại</button>}
+        {currentContent && !currentContent.failed && <>
         {!topics.length ? <section className="student-curriculum-empty"><h2>Chương trình chưa có chủ đề</h2><p>Thầy cô sẽ bổ sung nội dung học tập tại đây.</p></section> : <div className="student-curriculum-topics">
           {topics.map((topic, index) => {
             const lessons = lessonsByTopic[topic.id] || []
