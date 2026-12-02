@@ -56,14 +56,14 @@ public class DeepSeekChatClient {
                 .body(JsonNode.class);
 
         JsonNode choice = response == null ? null : response.path("choices").path(0);
-        if (choice == null || choice.isMissingNode() || !"stop".equals(choice.path("finish_reason").asText())) {
+        if (choice == null || choice.isMissingNode() || !"stop".equals(choice.path("finish_reason").stringValue(null))) {
             throw new IllegalStateException("DeepSeek không trả về kết quả JSON hoàn chỉnh.");
         }
-        JsonNode content = choice.path("message").path("content");
-        if (!content.isTextual() || content.asText().isBlank()) {
+        String content = choice.path("message").path("content").stringValue(null);
+        if (content == null || content.isBlank()) {
             throw new IllegalStateException("DeepSeek không trả về nội dung JSON.");
         }
-        return content.asText();
+        return content;
     }
 
     public boolean isConfigured() {

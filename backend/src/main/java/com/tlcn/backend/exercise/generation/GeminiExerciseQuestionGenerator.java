@@ -95,15 +95,16 @@ public class GeminiExerciseQuestionGenerator implements ExerciseQuestionGenerato
     }
 
     private String extractOutput(JsonNode response) {
-        if (response == null || !"completed".equals(response.path("status").asText())) {
+        if (response == null || !"completed".equals(response.path("status").stringValue(null))) {
             throw new IllegalStateException("Gemini không trả về câu hỏi hoàn chỉnh.");
         }
         StringBuilder output = new StringBuilder();
         for (JsonNode step : response.path("steps")) {
-            if ("model_output".equals(step.path("type").asText())) {
+            if ("model_output".equals(step.path("type").stringValue(null))) {
                 for (JsonNode part : step.path("content")) {
-                    if (part.path("text").isTextual()) {
-                        output.append(part.path("text").asText());
+                    String text = part.path("text").stringValue(null);
+                    if (text != null) {
+                        output.append(text);
                     }
                 }
             }
