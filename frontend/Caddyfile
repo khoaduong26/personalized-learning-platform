@@ -1,0 +1,15 @@
+:8080 {
+    @backend path /api /api/* /oauth2 /oauth2/* /login/oauth2 /login/oauth2/* /ws /ws/*
+
+    handle @backend {
+        reverse_proxy {$BACKEND_HOST}:8080 {
+            header_up X-Forwarded-Proto https
+        }
+    }
+
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}
