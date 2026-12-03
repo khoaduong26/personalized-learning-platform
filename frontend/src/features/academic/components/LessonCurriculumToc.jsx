@@ -2,35 +2,35 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getLessons, getTopics } from '../services/academicApi'
 
-export default function LessonCurriculumToc({ subjectId, subjectName, currentLessonId, lessonPathPrefix }) {
+export default function LessonCurriculumToc(props) {
+  return <SubjectCurriculumToc key={props.subjectId} {...props} />
+}
+
+function SubjectCurriculumToc({ subjectId, subjectName, currentLessonId, lessonPathPrefix }) {
   const [topics, setTopics] = useState([])
   const [lessonsByTopic, setLessonsByTopic] = useState({})
   const [openTopicIds, setOpenTopicIds] = useState(() => new Set())
   const [state, setState] = useState('loading')
+  const [previousActiveLesson, setPreviousActiveLesson] = useState(null)
+  const currentTopic = topics.find(topic => lessonsByTopic[topic.id]?.some(lesson => String(lesson.id) === String(currentLessonId)))
+  const activeLesson = currentTopic ? String(currentLessonId) : null
+
+  if (previousActiveLesson !== activeLesson) {
+    setPreviousActiveLesson(activeLesson)
+    if (currentTopic) setOpenTopicIds(new Set([...openTopicIds, String(currentTopic.id)]))
+  }
 
   useEffect(() => {
     let active = true
-    setState('loading')
     getTopics(subjectId).then(async items => {
       const entries = await Promise.all(items.map(async topic => [topic.id, await getLessons(topic.id)]))
       if (!active) return
       setTopics(items)
       setLessonsByTopic(Object.fromEntries(entries))
-      setOpenTopicIds(new Set())
       setState('ready')
     }).catch(() => { if (active) setState('error') })
     return () => { active = false }
   }, [subjectId])
-
-  useEffect(() => {
-    if (currentLessonId == null) return
-    setOpenTopicIds(current => {
-      const next = new Set(current)
-      const currentTopic = topics.find(topic => (lessonsByTopic[topic.id] || []).some(lesson => String(lesson.id) === String(currentLessonId)))
-      if (currentTopic) next.add(String(currentTopic.id))
-      return next
-    })
-  }, [currentLessonId, topics, lessonsByTopic])
 
   function toggleTopic(topicId) {
     setOpenTopicIds(current => {

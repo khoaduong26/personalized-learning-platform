@@ -30,6 +30,7 @@ export default function AcademicPage() {
   const [selectedClassroomIds, setSelectedClassroomIds] = useState([])
   const [classroomAssignmentsLoading, setClassroomAssignmentsLoading] = useState(false)
   const [classroomAssignmentsSaving, setClassroomAssignmentsSaving] = useState(false)
+  const [previousAssignmentSubjectId, setPreviousAssignmentSubjectId] = useState(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const isTeacher = user?.role === 'TEACHER'
@@ -37,6 +38,15 @@ export default function AcademicPage() {
     ? subjects.filter(item => collection === 'shared' ? item.shared : !item.shared)
     : subjects.filter(item => item.shared)
   const selectedSubject = subjects.find(item => item.id === subjectId)
+  const assignmentSubjectId = isTeacher && access === 'allowed' && selectedSubject && !selectedSubject.shared
+    ? selectedSubject.id : null
+
+  if (previousAssignmentSubjectId !== assignmentSubjectId) {
+    setPreviousAssignmentSubjectId(assignmentSubjectId)
+    setSubjectClassrooms([])
+    setSelectedClassroomIds([])
+    setClassroomAssignmentsLoading(assignmentSubjectId !== null)
+  }
 
   const loadSubjects = useCallback(async () => {
     const items = await getSubjects()
@@ -80,15 +90,9 @@ export default function AcademicPage() {
   }, [topicId, access, catalogRevision])
 
   useEffect(() => {
-    if (!isTeacher || !subjectId || access !== 'allowed' || !selectedSubject || selectedSubject.shared) {
-      setSubjectClassrooms([])
-      setSelectedClassroomIds([])
-      setClassroomAssignmentsLoading(false)
-      return
-    }
+    if (assignmentSubjectId === null) return
     let active = true
-    setClassroomAssignmentsLoading(true)
-    getSubjectClassrooms(subjectId).then(items => {
+    getSubjectClassrooms(assignmentSubjectId).then(items => {
       if (!active) return
       setSubjectClassrooms(items)
       setSelectedClassroomIds(items.filter(item => item.assigned).map(item => item.classroomId))
@@ -98,7 +102,7 @@ export default function AcademicPage() {
       if (active) setClassroomAssignmentsLoading(false)
     })
     return () => { active = false }
-  }, [isTeacher, subjectId, access, selectedSubject?.shared])
+  }, [assignmentSubjectId])
 
   const mutate = async (action, success) => {
     setBusy(true); setNotice('')
@@ -123,7 +127,7 @@ export default function AcademicPage() {
       setForms(current => ({ ...current, topic: emptyForm }))
     }, 'Đã lưu chủ đề.')
     return mutate(async () => {
-      let saved = editing?.kind === kind
+      const saved = editing?.kind === kind
         ? await updateLesson(editing.id, values.name, values.description, serializeLearningSections(values.sections), values.images.filter(image => !image.file), topicId)
         : await createLesson(values.name, values.description, serializeLearningSections(values.sections), [], topicId)
       if (!editing && saved?.id) setEditing({ kind: 'lesson', id: saved.id })
@@ -134,7 +138,7 @@ export default function AcademicPage() {
       }
       if (uploaded.size) {
         const finalImages = values.images.map(image => image.file ? uploaded.get(image.key) : image)
-        saved = await updateLesson(saved.id, values.name, values.description, serializeLearningSections(values.sections), finalImages, topicId)
+        await updateLesson(saved.id, values.name, values.description, serializeLearningSections(values.sections), finalImages, topicId)
       }
       setForms(current => ({ ...current, lesson: emptyLessonForm }))
     }, 'Đã lưu bài học.')

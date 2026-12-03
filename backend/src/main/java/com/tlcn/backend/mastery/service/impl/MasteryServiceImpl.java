@@ -7,7 +7,6 @@ import com.tlcn.backend.assessment.entity.MultipleChoiceAnswer;
 import com.tlcn.backend.assessment.entity.MultipleChoiceQuestion;
 import com.tlcn.backend.assessment.entity.Question;
 import com.tlcn.backend.assessment.entity.ShortAnswerAnswer;
-import com.tlcn.backend.assessment.entity.ShortAnswerQuestion;
 import com.tlcn.backend.assessment.entity.StudentAnswer;
 import com.tlcn.backend.assessment.repository.StudentAnswerRepository;
 import com.tlcn.backend.classroom.repository.ClassroomRepository;
@@ -289,7 +288,7 @@ public class MasteryServiceImpl implements MasteryService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         if (actor.role() == Role.ADMIN)
             return;
-        var student = students.findById(studentId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        students.findById(studentId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (actor.role() == Role.STUDENT && actor.id().equals(studentId))
             return;
         if (actor.role() == Role.TEACHER && students.hasClassroomOwnedBy(studentId, actor.id()))

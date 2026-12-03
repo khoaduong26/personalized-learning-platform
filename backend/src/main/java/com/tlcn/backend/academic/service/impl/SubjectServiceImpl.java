@@ -165,7 +165,7 @@ public class SubjectServiceImpl implements SubjectService {
     @Transactional(readOnly = true)
     public List<SubjectClassroomView> classroomAssignments(Long id, UserSummary actor) {
         requireTeacher(actor);
-        Subject subject = requirePrivateSubjectForAssignment(id, actor);
+        requirePrivateSubjectForAssignment(id, actor);
         List<Classroom> ownedClassrooms = classrooms.findByTeacherIdOrderByNameAsc(actor.id());
         Set<Long> classroomIds = ownedClassrooms.stream().map(Classroom::getId).collect(Collectors.toSet());
         Set<Long> assignedIds = (classroomIds.isEmpty() ? List.<ClassroomSubjectAssignment>of()

@@ -470,10 +470,6 @@ public class AssessmentServiceImpl implements AssessmentService {
             throw forbidden();
     }
 
-    private void requireCanUseLesson(Lesson lesson, UserSummary actor) {
-        if (!canUseLesson(lesson, actor)) throw forbidden();
-    }
-
     private boolean canUseLesson(Lesson lesson, UserSummary actor) {
         User owner = lesson.getTopic().getSubject().getOwner();
         return owner == null || actor.role() == Role.ADMIN || owner.getId().equals(actor.id());

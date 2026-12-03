@@ -42,11 +42,15 @@ export default function AssessmentsPage() {
   const [resultStudents, setResultStudents] = useState([])
   const [resultStudentId, setResultStudentId] = useState('')
   const [teacherHistory, setTeacherHistory] = useState([])
-  const [resultStudentsLoading, setResultStudentsLoading] = useState(false)
-  const [teacherHistoryLoading, setTeacherHistoryLoading] = useState(false)
+  const [settledRoster, setSettledRoster] = useState(null)
+  const [settledHistory, setSettledHistory] = useState(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const isTeacher = user?.role === 'TEACHER'
+  const resultStudentsLoading = isTeacher && Boolean(resultClassId)
+    && (settledRoster?.classId !== resultClassId || settledRoster.requestedStudentId !== requestedStudentId)
+  const teacherHistoryLoading = isTeacher && Boolean(resultStudentId)
+    && (settledHistory?.studentId !== resultStudentId || settledHistory.classId !== resultClassId)
   const canManageQuestionBank = isTeacher || user?.role === 'ADMIN'
   const isStudent = user?.role === 'STUDENT'
   const questionSubjects = user?.role === 'ADMIN'
@@ -96,11 +100,15 @@ export default function AssessmentsPage() {
   }, [classrooms, assessments])
 
   const changeResultClass = id => {
+    if (id === resultClassId) return
     setResultClassId(id)
     setResultStudents([]); setResultStudentId(''); setTeacherHistory([])
-    setResultStudentsLoading(Boolean(id)); setTeacherHistoryLoading(false)
+    setSettledRoster(null); setSettledHistory(null)
   }
-  const changeResultStudent = id => { setResultStudentId(id); setTeacherHistory([]); setTeacherHistoryLoading(false) }
+  const changeResultStudent = id => {
+    if (id === resultStudentId) return
+    setResultStudentId(id); setTeacherHistory([]); setSettledHistory(null)
+  }
   const changeSubject = id => {
     setSubjectId(id); setTopics([]); setTopicId(''); setLessons([]); setLessonId(''); setBank([])
   }
@@ -152,7 +160,6 @@ export default function AssessmentsPage() {
   useEffect(() => {
     if (!isTeacher || !resultClassId) return
     let active = true
-    setResultStudentsLoading(true)
     getClassroomStudents(resultClassId).then(items => {
       if (!active) return
       const options = items.map(item => ({ ...item, name: item.fullName }))
@@ -160,16 +167,15 @@ export default function AssessmentsPage() {
       setResultStudentId(current => options.some(item => String(item.id) === current) ? current
         : String(options.find(item => String(item.id) === requestedStudentId)?.id ?? options[0]?.id ?? ''))
     }).catch(error => { if (active) setNotice(error.message) })
-      .finally(() => { if (active) setResultStudentsLoading(false) })
+      .finally(() => { if (active) setSettledRoster({ classId: resultClassId, requestedStudentId }) })
     return () => { active = false }
   }, [isTeacher, resultClassId, requestedStudentId])
   useEffect(() => {
     if (!isTeacher || !resultStudentId) return
     let active = true
-    setTeacherHistoryLoading(true)
     getAttemptHistory(resultStudentId, resultClassId).then(items => { if (active) setTeacherHistory(items) })
       .catch(error => { if (active) setNotice(error.message) })
-      .finally(() => { if (active) setTeacherHistoryLoading(false) })
+      .finally(() => { if (active) setSettledHistory({ classId: resultClassId, studentId: resultStudentId }) })
     return () => { active = false }
   }, [isTeacher, resultStudentId, resultClassId])
 

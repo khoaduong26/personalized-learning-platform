@@ -8,7 +8,6 @@ import '../styles/home.css'
 export default function HomePage() {
   const { hash, key } = useLocation()
   const user = useOutletContext()
-  const isStudent = user?.role === 'STUDENT'
   const isTeacher = user?.role === 'TEACHER'
   const isAdmin = user?.role === 'ADMIN'
   const [topicId, setTopicId] = useState('operations')

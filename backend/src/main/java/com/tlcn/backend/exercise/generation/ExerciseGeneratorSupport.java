@@ -1,7 +1,6 @@
 package com.tlcn.backend.exercise.generation;
 
 import com.tlcn.backend.assessment.dto.QuestionRequest;
-import com.tlcn.backend.assessment.dto.QuestionRequest.OptionInput;
 import com.tlcn.backend.assessment.entity.Difficulty;
 import com.tlcn.backend.learningpath.entity.LearningStep;
 import java.util.List;

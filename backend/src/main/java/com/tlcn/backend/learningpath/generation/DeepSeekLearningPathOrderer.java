@@ -1,7 +1,6 @@
 package com.tlcn.backend.learningpath.generation;
 
 import com.tlcn.backend.ai.DeepSeekChatClient;
-import com.tlcn.backend.learningpath.generation.LearningPathOrderer.Candidate;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
