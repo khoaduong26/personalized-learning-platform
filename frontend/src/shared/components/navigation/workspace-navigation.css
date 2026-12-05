@@ -12,7 +12,7 @@
   min-height: 44px;
   padding: 0 10px;
   border-radius: 8px;
-  color: #716a78;
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 650;
   text-decoration: none;
@@ -22,12 +22,12 @@
 
 .workspace-navigation a:hover,
 .workspace-navigation a[aria-current="page"] {
-  color: #604773;
-  background: #f1edf5;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
 }
 
 .workspace-navigation a:focus-visible {
-  outline: 3px solid #604773;
+  outline: 3px solid var(--color-focus);
   outline-offset: -3px;
 }
 
