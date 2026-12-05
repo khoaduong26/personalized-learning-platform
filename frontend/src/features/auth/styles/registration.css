@@ -1,12 +1,12 @@
-﻿.registration {
-  --ink: #302b42;
-  --muted: #635f71;
-  --purple: #68518d;
-  --border: #e4ddeb;
+.registration {
+  --ink: var(--color-text);
+  --muted: var(--color-text-secondary);
+  --purple: var(--color-on-primary);
+  --border: var(--color-border);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #fcfaf5;
+  background: var(--color-bg);
   color: var(--ink);
   font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   font-size: 15px;
@@ -34,7 +34,7 @@
 .registration-art { max-width: 430px; margin: 10px auto 0; }
 .registration-intro .registration-encouragement { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; text-align: center; max-width: none; }
 .registration-encouragement > span { color: #9672a4; font-size: 26px; }
-.registration-card { min-width: 0; padding: 36px; border: 1px solid var(--border); border-radius: 24px; background: #fffefa; box-shadow: 0 16px 45px #44395408, 0 7px 0 -3px #e8e1ee; }
+.registration-card { min-width: 0; padding: 36px; border: 1px solid var(--border); border-radius: 24px; background: var(--color-surface); box-shadow: 0 16px 45px #44395408, 0 7px 0 -3px #e8e1ee; }
 .registration-card h2 { font-size: 29px; line-height: 1.35; font-weight: 700; margin: 10px 0 12px; letter-spacing: -.6px; }
 .registration-description { font-size: 14px; line-height: 1.8; color: var(--muted); margin: 0 0 24px; }
 .registration-progress { display: flex; align-items: center; gap: 14px; list-style: none; margin: 0 0 26px; padding: 0 0 20px; border-bottom: 1px solid #eee8f0; }
@@ -65,8 +65,8 @@
 .registration button { cursor: pointer; font-family: inherit; }
 .registration button:disabled { opacity: .6; cursor: not-allowed; }
 .registration-primary, .registration-secondary, .registration-google { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; border-radius: 12px; padding: 13px 16px; font-size: 14px; font-weight: 700; line-height: 1.5; transition: background .15s, border-color .15s; }
-.registration .registration-primary { color: #fff; background: var(--purple); border: 1px solid var(--purple); }
-.registration-primary:hover:not(:disabled) { background: #53406f; }
+.registration .registration-primary { background: var(--color-primary); color: var(--color-on-primary); border: 1px solid var(--color-border-control); }
+.registration .registration-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
 .registration-secondary, .registration-google { color: var(--ink); background: #fff; border: 1px solid #dcd5e3; }
 .registration-secondary:hover:not(:disabled), .registration-google:hover:not(:disabled) { background: #f2edf7; border-color: #b6a5c8; }
 .registration-divider { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 12px; margin: 20px 0; }
