@@ -6,9 +6,10 @@ export default function Icon({ name, className = 'h-5 w-5' }) {
     shield: 'M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6l8-3zM9 12l2 2 4-4',
     refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7',
     arrow: 'M5 12h14M13 6l6 6-6 6',
+    menu: 'M4 6h16M4 12h16M4 18h16',
   }
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
       <path d={paths[name]} />
     </svg>
   )

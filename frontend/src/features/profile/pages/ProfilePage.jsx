@@ -81,7 +81,7 @@ export default function ProfilePage({ teacherOnly = false }) {
 
   function switchSection(next) { if (busy) return; setSection(next); setNotice(null) }
 
-  return <main id="noi-dung" className="profile-page home-container">
+  return <main id="noi-dung" tabIndex={-1} className="profile-page home-container">
     <Link className="profile-back" to="/"><ProfileIcon name="arrow" />Về trang chủ</Link>
     <div className="profile-heading"><p className="home-eyebrow"><span className="eyebrow-dot" />{teacherOnly ? 'TÀI KHOẢN GIÁO VIÊN' : 'GÓC NHỎ CỦA BẠN'}</p>
       <h1>{teacherOnly ? 'Hồ sơ giáo viên' : 'Tài khoản của bạn'}<span>.</span></h1>
