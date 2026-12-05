@@ -112,18 +112,22 @@ export default function HomePage() {
       <div className="home-container home-study">
         <section className="home-intro" aria-labelledby="hero-title">
           <h1 id="hero-title">Cùng em học Toán lớp 2</h1>
-          <p>{user ? 'Mở bài thầy cô giao hoặc luyện thêm theo lộ trình của em.' : 'Chọn một chủ đề và thử một bài Toán ngay. Em có thể xem gợi ý nếu cần.'}</p>
-          <div className="home-intro-actions">
-            <Link className="home-button" to={user ? '/my-learning-path' : '/#thu-suc'}>
-              {user ? 'Lộ trình của em' : 'Thử bài Toán'}
-            </Link>
-            <Link className="home-text-link" to={user ? '/assessments' : '/login'}>
-              {user ? 'Bài kiểm tra của em' : 'Đăng nhập'}
-            </Link>
-          </div>
+          <p>{user ? 'Mở bài thầy cô giao hoặc luyện thêm theo lộ trình của em.' : 'Luyện đếm, cộng trừ và nhận biết hình. Khi gặp câu khó, em có thể mở gợi ý.'}</p>
+          {user ? (
+            <div className="home-intro-actions">
+              <Link className="home-button" to="/my-learning-path">Lộ trình của em</Link>
+              <Link className="home-button home-button-outline" to="/assessments">Bài kiểm tra của em</Link>
+            </div>
+          ) : <p className="home-trial-note">Luyện thử không cần tài khoản.</p>}
         </section>
         <HomePractice />
-        <div className="home-study-art" aria-hidden="true"><MathGarden /></div>
+        <figure className="home-study-art">
+          <div className="home-study-character" aria-hidden="true"><MathGarden /></div>
+          <figcaption className="home-study-message">
+            <strong>Sai cũng được!</strong>
+            <span>Em thử một cách khác nhé.</span>
+          </figcaption>
+        </figure>
       </div>
     </main>
   )

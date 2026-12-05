@@ -113,7 +113,7 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
                 onClick={() => setNavigationOpen(open => !open)}
               >
                 <Icon name="menu" />
-                Điều hướng
+                Menu
               </button>
               <div
                 className="public-header-navigation"

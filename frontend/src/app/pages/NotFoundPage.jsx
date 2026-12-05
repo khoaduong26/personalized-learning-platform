@@ -19,11 +19,14 @@ export default function NotFoundPage() {
         <p className="not-found-description">
           Có thể đường dẫn đã thay đổi hoặc địa chỉ bị nhập sai. Bạn có thể quay về trang chủ hoặc thử một bài Toán lớp 2.
         </p>
-        <p className="not-found-path">Địa chỉ đã mở <code>{pathname}</code></p>
         <div className="not-found-actions">
           <Link className="not-found-home" to="/">Về trang chủ</Link>
           <Link className="not-found-practice" to="/#thu-suc">Thử bài Toán</Link>
         </div>
+        <details className="not-found-path">
+          <summary>Địa chỉ đã mở <code aria-hidden="true">{pathname}</code></summary>
+          <code className="not-found-path-full">{pathname}</code>
+        </details>
       </div>
     </main>
   )

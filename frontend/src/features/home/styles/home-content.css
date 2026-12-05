@@ -69,8 +69,42 @@
 
 .home-study-art {
   grid-area: art;
-  width: min(100%, 320px);
-  margin-inline-start: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: center;
+  width: min(100%, 560px);
+  margin: 0;
+}
+
+.home-study-message {
+  position: relative;
+  align-self: start;
+  display: grid;
+  gap: 4px;
+  margin-top: clamp(12px, 3vw, 44px);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid #E5CB85;
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent);
+  line-height: 1.45;
+}
+
+.home-study-message::before {
+  position: absolute;
+  top: var(--space-5);
+  left: -7px;
+  width: 12px;
+  height: 12px;
+  border: solid #E5CB85;
+  border-width: 0 0 1px 1px;
+  background: inherit;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.home-study-message strong {
+  font-size: var(--text-lg);
 }
 
 .home-workbook {
@@ -324,9 +358,8 @@
   }
 
   .home-study-art {
-    width: min(60%, 220px);
+    width: min(100%, 420px);
     justify-self: center;
-    margin-inline-start: 0;
   }
 
   .home-intro-actions {

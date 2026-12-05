@@ -3,8 +3,8 @@ import { Link, useLocation } from 'react-router-dom'
 import Icon from '../../../shared/components/ui/Icon'
 
 const guides = [
-  { id: 'huong-dan-giao-vien', title: 'Dành cho giáo viên', description: 'Mở Lớp học để xem tiến độ, Kiểm tra để giao bài và Duyệt bài tập để xem đề xuất.' },
   { title: 'Dành cho học sinh', description: 'Đăng nhập để xem lộ trình của em và bài kiểm tra thầy cô giao. Em cũng có thể thử bài Toán ngay trên trang chủ.' },
+  { id: 'huong-dan-giao-vien', title: 'Dành cho giáo viên', description: 'Mở Lớp học để xem tiến độ, Kiểm tra để giao bài và Duyệt bài tập để xem đề xuất.' },
   { title: 'Câu hỏi thường gặp', description: 'Em có thể luyện thử mà không cần tài khoản. Kết quả luyện thử không được lưu.' },
 ]
 
