@@ -1,0 +1,97 @@
+.not-found {
+  display: grid;
+  place-items: center;
+  min-height: calc(100svh - var(--header-height));
+  padding: var(--space-8) var(--space-4) var(--space-12);
+  background-color: var(--public-lavender-surface);
+  background-image:
+    linear-gradient(to right, var(--public-lavender) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--public-lavender) 1px, transparent 1px);
+  background-size: var(--space-6) var(--space-6);
+  background-position: center;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  text-align: center;
+}
+
+.not-found-content {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  width: min(100%, 37rem);
+  padding: clamp(20px, 5vw, 48px);
+  border: 1px solid var(--public-lavender-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.not-found .not-found-code {
+  color: var(--public-purple);
+  font-size: clamp(5rem, 16vw, 10rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+  line-height: .94;
+}
+
+.not-found h1 {
+  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  line-height: 1.2;
+}
+
+.not-found-description {
+  max-width: 43ch;
+  color: var(--color-text-secondary);
+}
+
+.not-found .not-found-path {
+  display: grid;
+  gap: 4px;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--public-lavender-surface);
+  color: var(--public-purple);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.not-found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.not-found .not-found-actions a {
+  display: inline-grid;
+  place-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--public-purple);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+}
+
+.not-found .not-found-home {
+  background: var(--public-purple);
+  color: var(--color-on-primary);
+}
+
+.not-found .not-found-home:hover {
+  background: var(--public-purple-hover);
+}
+
+.not-found .not-found-practice {
+  color: var(--public-purple);
+}
+
+.not-found .not-found-practice:hover {
+  background: var(--public-lavender);
+}
+
+.not-found .not-found-actions a:focus-visible {
+  outline: 2px solid var(--public-purple);
+  outline-offset: 2px;
+}
