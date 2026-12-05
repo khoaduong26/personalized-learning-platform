@@ -19,6 +19,7 @@
 .home-study .home-intro {
   grid-area: intro;
   align-self: end;
+  container-type: inline-size;
 }
 
 .home-study .home-workbook {
@@ -29,6 +30,12 @@
   max-width: 16ch;
   font-size: clamp(2rem, 4.6vw, 4.25rem);
   line-height: 1.12;
+}
+
+.home-main .home-study .home-intro h1 {
+  max-width: none;
+  font-size: clamp(1.125rem, 7.3cqi, 3.125rem);
+  white-space: nowrap;
 }
 
 .home-main .home-intro > p {
@@ -46,10 +53,18 @@
   margin-top: var(--space-6);
 }
 
-.home-intro-actions .home-text-link {
-  padding-block: var(--space-3);
-  text-decoration: underline;
-  text-underline-offset: .25em;
+.home-main .home-intro > .home-trial-note {
+  margin-top: var(--space-3);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.learning-home .home-intro-actions .home-button-outline {
+  background: var(--color-surface);
+}
+
+.learning-home .home-intro-actions .home-button-outline:hover {
+  background: var(--color-primary-soft);
 }
 
 .home-study-art {
@@ -242,6 +257,11 @@
 .home-staff {
   align-items: center;
   scroll-margin-top: var(--space-4);
+}
+
+.home-main .home-staff .home-intro h1 {
+  max-width: 22ch;
+  font-size: clamp(1.75rem, 3.2vw, 3rem);
 }
 
 .home-staff-links {

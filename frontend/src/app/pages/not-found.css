@@ -45,14 +45,34 @@
 }
 
 .not-found .not-found-path {
-  display: grid;
-  gap: 4px;
-  max-width: 100%;
-  padding: var(--space-2) var(--space-3);
+  width: min(100%, 30rem);
+  min-width: 0;
   border-radius: var(--radius-md);
   background: var(--color-bg);
   color: var(--color-on-primary);
   font-size: var(--text-sm);
+}
+
+.not-found-path > summary {
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+
+.not-found-path summary > code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.not-found-path[open] summary > code {
+  display: none;
+}
+
+.not-found-path-full {
+  display: block;
+  padding: 0 var(--space-3) var(--space-2);
   overflow-wrap: anywhere;
 }
 
@@ -91,7 +111,7 @@
   background: var(--color-primary-soft);
 }
 
-.not-found .not-found-actions a:focus-visible {
+.not-found :is(.not-found-actions a, .not-found-path summary):focus-visible {
   outline: 2px solid var(--color-on-primary);
   outline-offset: 2px;
 }

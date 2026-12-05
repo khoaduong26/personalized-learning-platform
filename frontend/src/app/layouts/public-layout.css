@@ -80,6 +80,10 @@
   text-decoration: none;
 }
 
+.public-header .workspace-navigation[data-role="STUDENT"] > a {
+  font-size: 1rem;
+}
+
 .public-header .home-nav > a:hover,
 .public-header .workspace-navigation > a:hover,
 .public-header .workspace-navigation > a[aria-current="page"],
