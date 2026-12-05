@@ -1,12 +1,10 @@
-.public-layout {
-  --public-purple: #503775;
-  --public-purple-hover: #694B91;
-  --public-lavender: #EDE5FA;
-  --public-lavender-border: #CDBBE8;
-  --public-lavender-surface: #F8F5FD;
+.learning-home.public-layout {
+  --public-frame-bg: #E8DCF7;
+  --public-gutter: clamp(var(--space-4), 3.125vw, var(--space-8));
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+  background: var(--color-surface);
 }
 
 .public-layout > main {
@@ -15,20 +13,19 @@
 
 .public-layout > .public-header,
 .public-layout > .home-footer {
+  background: var(--public-frame-bg);
   font-family: var(--font-body);
   color: var(--color-text);
 }
 
 .public-layout > .public-header {
   padding-inline: 0;
-  border-bottom-color: var(--public-purple);
-  background: var(--public-purple);
+  border-bottom-color: var(--color-border);
   color: var(--color-on-primary);
 }
 
-.public-container,
-.public-header > .home-header-inner {
-  width: min(1180px, calc(100% - var(--space-8) * 2));
+.public-layout :is(.home-container, .public-container) {
+  width: calc(100% - var(--public-gutter) * 2);
   margin-inline: auto;
 }
 
@@ -51,7 +48,7 @@
 }
 
 .home-footer .home-brand {
-  color: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .public-header-navigation {
@@ -89,7 +86,7 @@
 .public-header .home-account-actions > .home-text-link:hover,
 .public-header .notification-bell:hover,
 .public-header .notification-bell[aria-expanded="true"] {
-  background: var(--public-purple-hover);
+  background: var(--color-primary);
   color: var(--color-on-primary);
 }
 
@@ -102,15 +99,15 @@
 .public-layout .public-header .home-button-small {
   min-height: var(--control-height);
   padding-inline: var(--space-4);
-  border-color: var(--public-lavender);
+  border-color: var(--color-border-control);
   border-radius: var(--radius-md);
-  background: var(--public-lavender);
-  color: var(--public-purple);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   font-size: var(--text-sm);
 }
 
 .public-layout .public-header .home-button-small:hover {
-  background: var(--color-on-primary);
+  background: var(--color-primary-hover);
   transform: none;
 }
 
@@ -137,8 +134,8 @@
 .public-header .home-account-menu[open] summary,
 .public-header .home-account-avatar,
 .public-header .home-account-dropdown a:hover {
-  background: var(--public-lavender);
-  color: var(--public-purple);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .public-header .home-account-label small,
@@ -177,7 +174,7 @@
   min-height: var(--control-height);
   gap: var(--space-2);
   padding-inline: var(--space-3);
-  border: 1px solid var(--public-lavender-border);
+  border: 1px solid var(--color-border-control);
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-on-primary);
@@ -185,8 +182,8 @@
 
 .public-menu-toggle[aria-expanded="true"],
 .public-menu-toggle:hover {
-  background: var(--public-lavender);
-  color: var(--public-purple);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .public-layout > .home-skip {
@@ -194,26 +191,25 @@
   color: var(--color-text);
 }
 
-.public-layout .home-footer :is(a, button, summary):focus-visible,
 .public-layout > .home-skip:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-.public-layout .public-header :is(a, button, summary):focus-visible {
+.public-layout :is(.public-header, .home-footer) :is(a, button, details, summary):focus-visible {
   outline: 2px solid var(--color-on-primary);
   outline-offset: 2px;
 }
 
 .public-layout .public-header :is(.home-account-dropdown, .notification-popover) :is(a, button):focus-visible {
-  outline-color: var(--public-purple);
+  outline-color: var(--color-on-primary);
   outline-offset: -2px;
 }
 
-.home-footer {
+.public-layout > .home-footer {
   padding-top: var(--space-12);
   border-top: 1px solid var(--color-border);
-  background: var(--color-bg);
+  color: var(--color-on-primary);
 }
 
 .footer-grid {
@@ -238,11 +234,19 @@
 .home-footer .footer-link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   min-height: var(--control-height);
-  color: var(--color-primary-hover);
-  text-decoration: underline;
-  text-underline-offset: .2em;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-sm);
   font-weight: 600;
+}
+
+.home-footer .footer-link:hover {
+  background: var(--color-primary-hover);
 }
 
 .footer-group h2 {
@@ -277,7 +281,7 @@
   flex: 0 0 7px;
   height: 7px;
   margin-inline-end: var(--space-2);
-  border: solid var(--color-primary);
+  border: solid var(--color-on-primary);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
@@ -288,7 +292,12 @@
 
 .footer-detail summary:hover,
 .footer-detail[open] summary {
-  color: var(--color-primary-hover);
+  color: var(--color-text-secondary);
+}
+
+.footer-detail summary:hover {
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }
 
 .footer-detail > p {
@@ -319,7 +328,7 @@
     display: none;
     flex: 1 0 100%;
     padding-block: var(--space-2);
-    border-top: 1px solid var(--public-lavender-border);
+    border-top: 1px solid var(--color-border);
   }
 
   .public-header-navigation[data-expanded="true"],
@@ -348,34 +357,25 @@
 
   .public-header .notification-popover {
     right: 0;
-    width: min(360px, calc(100vw - var(--space-8) * 2));
+    width: min(360px, calc(100vw - var(--public-gutter) * 2));
   }
 
   .public-header .home-account-actions {
     justify-content: flex-start;
     padding-top: var(--space-2);
-    border-top: 1px solid var(--public-lavender-border);
+    border-top: 1px solid var(--color-border);
   }
 
   .public-header .home-account-dropdown {
     right: auto;
     left: 0;
-    max-width: calc(100vw - var(--space-8) * 2);
+    max-width: calc(100vw - var(--public-gutter) * 2);
     transform: none;
   }
 }
 
 @media (max-width: 767px) {
-  .public-container,
-  .public-header > .home-header-inner {
-    width: calc(100% - var(--space-8));
-  }
-
-  .public-header :is(.notification-popover, .home-account-dropdown) {
-    max-width: calc(100vw - var(--space-8));
-  }
-
-  .home-footer {
+  .public-layout > .home-footer {
     padding-top: var(--space-6);
   }
 

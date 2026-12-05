@@ -1,10 +1,10 @@
 .accounts-shell {
-  --accounts-ink: #2d2638;
-  --accounts-muted: #6d6475;
-  --accounts-accent: #654b7e;
-  --accounts-border: #e8e1eb;
+  --accounts-ink: var(--color-text);
+  --accounts-muted: var(--color-text-secondary);
+  --accounts-accent: var(--color-on-primary);
+  --accounts-border: var(--color-border);
   min-height: 100vh;
-  background: #f8f6f3;
+  background: var(--color-bg);
   color: var(--accounts-ink);
 }
 .accounts-shell > .home-header { padding-inline: clamp(16px, 5vw, 72px); }
@@ -59,8 +59,8 @@
   cursor: pointer;
   text-decoration: none;
 }
-.accounts-primary { color: #fff; background: var(--accounts-accent); }
-.accounts-primary:hover:not(:disabled) { background: #533969; }
+.accounts-primary { background: var(--color-primary); color: var(--color-on-primary); }
+.accounts-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
 .accounts-primary > span { font-size: 17px; line-height: 1; }
 .accounts-secondary { color: var(--accounts-ink); background: #fff; border-color: var(--accounts-border); }
 .accounts-secondary:hover:not(:disabled) { background: #f6f1f8; }

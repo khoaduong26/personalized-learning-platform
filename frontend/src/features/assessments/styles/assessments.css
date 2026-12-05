@@ -1,4 +1,4 @@
-.assessment-shell { min-height: 100vh; color: #292533; background: #f7f6f2; padding: 0 clamp(18px, 5vw, 72px) 36px; }
+.assessment-shell { min-height: 100vh; color: var(--color-text); background: var(--color-bg); padding: 0 clamp(18px, 5vw, 72px) 36px; }
 .assessment-topbar { height: 76px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e7e2da; }
 .assessment-brand { display: inline-flex; gap: 9px; align-items: center; color: #302a3c; text-decoration: none; font-size: 22px; font-weight: 800; letter-spacing: -.7px; }
 .assessment-brand span { color: #9b7bba; font-size: 24px; }
@@ -41,8 +41,8 @@
 .assessment-text-button { justify-self: start; padding: 3px 0; border: 0; color: #765b8d; background: transparent; font-size: 11px; font-weight: 750; cursor: pointer; }
 .assessment-field-label { margin: 0; color: #615b66; font-size: 11px; font-weight: 750; }
 .assessment-primary, .assessment-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 13px; border-radius: 8px; font-size: 11px; font-weight: 750; cursor: pointer; }
-.assessment-primary { border: 0; color: white; background: #705788; }
-.assessment-primary:hover:not(:disabled) { background: #604773; }
+.assessment-primary { border: 1px solid var(--color-border-control); background: var(--color-primary); color: var(--color-on-primary); }
+.assessment-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
 .assessment-secondary { border: 1px solid #e6dfea; color: #665574; background: white; }
 .assessment-primary:disabled, .assessment-secondary:disabled { opacity: .48; cursor: not-allowed; }
 .assessment-bank-list, .assessment-test-list { display: grid; gap: 8px; padding-top: 13px; }
