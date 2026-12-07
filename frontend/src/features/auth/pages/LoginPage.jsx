@@ -105,9 +105,8 @@ export default function LoginPage() {
 
   const displayedError = error || (!googleDismissed && googleErrors[params.get('google')])
   const workspace = workspaceByRole[user?.role]
-  return <AuthLayout label="Đăng nhập tài khoản">
-    <span className="registration-step">TÀI KHOẢN EduLearn</span>
-    <h2>{user ? `Xin chào, ${user.fullName}!` : 'Đăng nhập'}</h2>
+  return <AuthLayout>
+    <h1 id="auth-title">{user ? `Xin chào, ${user.fullName}!` : 'Đăng nhập'}</h1>
     {displayedError && <p className="registration-notice error" role="alert">{displayedError}</p>}
     {!user && params.get('password') === 'changed' && <p className="registration-notice success" role="status">Đổi mật khẩu thành công. Bạn hãy đăng nhập bằng mật khẩu mới.</p>}
     {user ? <>
@@ -120,7 +119,7 @@ export default function LoginPage() {
       <Link className="registration-text-link" to="/">Về trang chủ</Link>
       <button className="registration-secondary login-logout" disabled={busy} onClick={logout}>{busy ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
     </> : <>
-      <p className="registration-description">Chào mừng bạn quay lại! Đăng nhập để tiếp tục hành trình học tập.</p>
+      <p className="registration-description">Dùng email đã đăng ký để vào EduLearn.</p>
       {isMockMode() && <section className="mock-login-panel" aria-label="Tài khoản kiểm tra dữ liệu mẫu">
         <strong>Chế độ dữ liệu mẫu</strong>
         <p>Chọn vai trò để mở các màn hình demo. Thay đổi chỉ tồn tại trong phiên này.</p>

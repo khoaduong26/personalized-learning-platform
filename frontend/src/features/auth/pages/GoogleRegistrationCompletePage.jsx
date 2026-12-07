@@ -14,10 +14,9 @@ export default function GoogleRegistrationCompletePage() {
       .catch(failure => { if (failure.name !== 'AbortError') setError(failure.message) })
     return () => controller.abort()
   }, [])
-  return <AuthLayout label="Đăng ký với Google">
+  return <AuthLayout>
     <div className="registration-status-icon" aria-hidden="true">{user ? '✓' : 'G'}</div>
-    <span className="registration-step">ĐĂNG KÝ VỚI GOOGLE</span>
-    <h2>{user ? `Xin chào, ${user.fullName}!` : 'Đang kiểm tra tài khoản…'}</h2>
+    <h1 id="auth-title">{user ? `Xin chào, ${user.fullName}!` : error ? 'Không thể đăng ký với Google' : 'Đang kiểm tra tài khoản…'}</h1>
     {user && <><p className="registration-notice success" role="status">Tài khoản {user.role === 'TEACHER' ? 'giáo viên' : 'học sinh'} đã được tạo và đăng nhập bằng Google.</p>
       <p className="registration-email">{user.email}</p><Link to="/" className="registration-primary registration-link">Về trang chủ</Link></>}
     {error && <><p className="registration-notice error" role="alert">{error}</p><Link to="/register" className="registration-text-link">Quay lại đăng ký</Link></>}
