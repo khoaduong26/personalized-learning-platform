@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/fonts/be-vietnam-pro/BeVietnamPro-Variable.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/fonts/be-vietnam-pro/BeVietnamPro-Italic-Variable.ttf') format('truetype');
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   --color-primary: #DED0F5;
   --color-primary-hover: #D1BDEB;
@@ -19,7 +35,7 @@
   --color-danger-soft: #FDECE9;
   --color-success: #166534;
   --color-success-soft: #E8F5E9;
-  --font-body: 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-body: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
   --text-sm: .875rem;
   --text-lg: 1.125rem;
   --text-2xl: 1.5rem;
@@ -41,4 +57,6 @@
 body {
   background: var(--color-bg);
   color: var(--color-text);
+  font-family: var(--font-body);
+  line-height: 1.6;
 }
