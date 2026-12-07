@@ -49,7 +49,7 @@
 .student-lesson-sections { display: grid; gap: 19px; }
 .student-lesson-content-section + .student-lesson-content-section { padding-top: 17px; border-top: 1px solid #edf0e9; }
 .student-lesson-content-section h2 { margin-bottom: 8px; }
-.student-lesson-content-section > div { color: #49434e; font-size: 15px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.student-lesson-content-section > div { max-width: 70ch; color: #49434e; font-size: 1.0625rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .student-lesson-images { display: grid; gap: 12px; margin-top: 14px; }
 .student-lesson-images figure { box-sizing: border-box; max-width: 100%; margin: 0; padding: 13px; border: 1px solid #e8e3e9; border-radius: 12px; background: #fff; }
 .student-lesson-images figure.is-left { justify-self: start; }
