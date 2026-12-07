@@ -87,8 +87,8 @@ export default function ForgotPasswordPage() {
   }
 
   const title = { email: 'Quên mật khẩu', otp: 'Nhập mã xác thực', password: 'Đặt mật khẩu mới' }[step]
-  return <AuthLayout label={title}>
-    <h2>{title}</h2>
+  return <AuthLayout>
+    <h1 id="auth-title">{title}</h1>
     {message && <p className="registration-notice success" role="status">{message}</p>}
     {error && <p className="registration-notice error" role="alert">{error}</p>}
     {step === 'email' && <form onSubmit={event => submit(event, sendCode)}>
