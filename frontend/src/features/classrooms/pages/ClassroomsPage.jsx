@@ -9,8 +9,14 @@ import MasteryPanel from '../../mastery/components/MasteryPanel'
 import HomeHeader from '../../home/components/HomeHeader'
 import LearningPathPanel from '../../learningpath/components/LearningPathPanel'
 import { getSubjects } from '../../academic/services/academicApi'
+import Tabs from '../../../shared/components/ui/Tabs'
 
 const emptyClassForm = () => ({ name: '', schoolYear: currentSchoolYear(), teacherId: '', subjectIds: [] })
+const classroomTabs = [
+  { id: 'roster', label: 'Danh sách học sinh' },
+  { id: 'progress', label: 'Theo dõi tiến độ' },
+  { id: 'plan', label: 'Kế hoạch củng cố' },
+]
 
 function currentSchoolYear() {
   const today = new Date()
@@ -216,11 +222,8 @@ export default function ClassroomsPage() {
       <section className="classrooms-panel classrooms-roster-panel">
         {selected ? <>
           <div className="classrooms-panel-heading roster-heading"><div><span className="classrooms-kicker">CHI TIẾT LỚP HỌC</span><h2>{selected.name}</h2><p>{selected.schoolYear} · Giáo viên phụ trách: {selected.teacherName}</p></div><div className="classrooms-class-actions"><button type="button" className="classrooms-edit-class" disabled={busy} onClick={() => editClass(selected)}>✎ <span>Sửa lớp</span></button><button type="button" className="classrooms-delete-class" disabled={busy} onClick={() => dropClass(selected)}>Xóa lớp</button></div></div>
-          <div className="classrooms-tabs" role="tablist" aria-label={`Thông tin lớp ${selected.name}`}>
-            <button id="class-tab-roster" type="button" role="tab" aria-selected={classroomTab === 'roster'} aria-controls="class-panel-roster" className={classroomTab === 'roster' ? 'is-active' : ''} onClick={() => setClassroomTab('roster')}>LỚP ĐANG QUẢN LÝ · {selected.schoolYear}</button>
-            <button id="class-tab-progress" type="button" role="tab" aria-selected={classroomTab === 'progress'} aria-controls="class-panel-progress" className={classroomTab === 'progress' ? 'is-active' : ''} onClick={() => setClassroomTab('progress')}>THEO DÕI TIẾN ĐỘ</button>
-            <button id="class-tab-plan" type="button" role="tab" aria-selected={classroomTab === 'plan'} aria-controls="class-panel-plan" className={classroomTab === 'plan' ? 'is-active' : ''} onClick={() => setClassroomTab('plan')}>KẾ HOẠCH CỦNG CỐ</button>
-          </div>
+          <Tabs idPrefix="class" label={`Thông tin lớp ${selected.name}`} items={classroomTabs}
+            value={classroomTab} onChange={setClassroomTab} />
           <div id="class-panel-roster" role="tabpanel" aria-labelledby="class-tab-roster" hidden={classroomTab !== 'roster'}>
             <section className="classrooms-add-student"><div><span className="classrooms-section-step">01</span><div><h3>Thêm học sinh</h3><p>Tìm tài khoản học sinh bằng email để thêm vào lớp.</p></div></div><form onSubmit={searchCandidate}><label className="classrooms-sr-only" htmlFor="student-email">Email học sinh</label><input id="student-email" type="email" required value={candidateEmail} onChange={event => setCandidateEmail(event.target.value)} placeholder="hoc.sinh@email.com" /><button className="classrooms-secondary">Tìm học sinh</button></form>
               {candidates.map(student => <div key={student.id} className="classrooms-candidate"><div><strong>{student.fullName}</strong><span>{student.email}</span></div><button type="button" disabled={busy} onClick={() => addStudent(student)}>+ Thêm vào lớp</button></div>)}

@@ -112,12 +112,12 @@ export default function LoginPage() {
     {user ? <>
       <p className="registration-notice success" role="status">Bạn đã đăng nhập với vai trò {roleNames[user.role]}.</p>
       <p className="registration-email">{user.email}</p>
-      <Link className="registration-primary registration-link" to={canReturnTo(returnTo, user.role) ? returnTo : workspace?.to || '/'}>
+      <Link className="ui-button ui-button--primary registration-link" to={canReturnTo(returnTo, user.role) ? returnTo : workspace?.to || '/'}>
         {canReturnTo(returnTo, user.role) && returnTo !== workspace?.to ? 'Tiếp tục' : workspace?.label || 'Về trang chủ'}
       </Link>
       <Link className="registration-text-link" to={profilePathFor(user.role)}>Tài khoản của tôi</Link>
       <Link className="registration-text-link" to="/">Về trang chủ</Link>
-      <button className="registration-secondary login-logout" disabled={busy} onClick={logout}>{busy ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
+      <button className="ui-button login-logout" disabled={busy} onClick={logout}>{busy ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
     </> : <>
       <p className="registration-description">Dùng email đã đăng ký để vào EduLearn.</p>
       {isMockMode() && <section className="mock-login-panel" aria-label="Tài khoản kiểm tra dữ liệu mẫu">
@@ -131,13 +131,13 @@ export default function LoginPage() {
           <RegistrationField label="Email" name="email" type="email" autoComplete="username" maxLength={190} value={form.email} onChange={update} error={fields.email} />
           <RegistrationField label="Mật khẩu" name="password" type="password" autoComplete="current-password" maxLength={128} value={form.password} onChange={update} error={fields.password} />
           <label className="login-remember"><input type="checkbox" name="rememberMe" checked={form.rememberMe} onChange={update} /> Ghi nhớ đăng nhập trong 30 ngày</label>
-          <button className="registration-primary" type="submit">{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+          <button className="ui-button ui-button--primary" type="submit" aria-busy={busy || undefined}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
         </fieldset>
       </form>
       <Link className="registration-text-link" to="/forgot-password">Quên mật khẩu?</Link>
       {code === 'EMAIL_NOT_VERIFIED' && <Link className="registration-text-link" to="/register">Xác minh email / gửi lại OTP</Link>}
       <div className="registration-divider"><span>hoặc</span></div>
-      <button className="registration-google" disabled={busy || checking || !googleEnabled}
+      <button className="ui-button" disabled={busy || checking || !googleEnabled}
         onClick={() => window.location.assign(`/api/auth/google-login?rememberMe=${form.rememberMe}`)}>Đăng nhập với Google</button>
       {!googleEnabled && <p className="registration-hint">Đăng nhập Google chưa khả dụng.</p>}
       <p className="registration-signin">Chưa có tài khoản? <Link to="/register">Đăng ký tài khoản</Link></p>

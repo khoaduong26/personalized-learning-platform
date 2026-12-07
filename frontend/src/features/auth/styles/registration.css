@@ -18,8 +18,8 @@
 .registration a { color: var(--purple); }
 
 .registration :is(input, button, a):focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 3px;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .registration-header,
@@ -106,10 +106,7 @@
 .registration-card {
   grid-area: card;
   min-width: 0;
-  padding: clamp(1.25rem, 3.5vw, 2.25rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  --ui-card-padding: clamp(1.25rem, 3.5vw, 2.25rem);
 }
 
 .registration-card h1 {
@@ -139,22 +136,13 @@
 .registration-role input { margin: 5px 0 0; accent-color: var(--purple); flex-shrink: 0; }
 .registration-role strong { display: block; font-size: 14px; }
 .registration-role small { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
-.registration-field { display: block; margin-bottom: 17px; }
-.registration-field > label { display: block; font-size: var(--text-sm); font-weight: 600; margin-bottom: 7px; }
-.registration-field > input { width: 100%; min-height: 49px; background: #fff; color: var(--ink); border: 1px solid var(--color-border-control); padding: 12px 14px; border-radius: 11px; font: inherit; font-size: 16px; line-height: 1.4; transition: border-color .15s, box-shadow .15s; }
-.registration-field > input:hover:not(:disabled) { border-color: #b6a5c8; }
-.registration-field > input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px #68518d12; }
-.registration-field > input[aria-invalid=true] { border-color: var(--color-danger); }
-.registration input:disabled { background: #f5f2f7; color: var(--muted); }
+.registration-field { margin-bottom: 17px; }
+.registration-field .ui-control { min-height: 49px; }
+.registration-card .ui-button { display: flex; width: 100%; min-height: 50px; }
 .registration-passwords { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .registration-hint { font-size: 12px; line-height: 1.7; color: var(--muted); margin: 6px 0 16px; }
 .registration button { cursor: pointer; font-family: inherit; }
 .registration button:disabled { opacity: .6; cursor: not-allowed; }
-.registration-primary, .registration-secondary, .registration-google { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; border-radius: 12px; padding: 13px 16px; font-size: 14px; font-weight: 700; line-height: 1.5; transition: background .15s, border-color .15s; }
-.registration .registration-primary { background: var(--color-primary); color: var(--color-on-primary); border: 1px solid var(--color-border-control); }
-.registration .registration-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
-.registration-secondary, .registration-google { color: var(--ink); background: #fff; border: 1px solid var(--color-border-control); }
-.registration-secondary:hover:not(:disabled), .registration-google:hover:not(:disabled) { background: #f2edf7; border-color: #b6a5c8; }
 .registration-divider { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 12px; margin: 20px 0; }
 .registration-divider::before, .registration-divider::after { content: ''; height: 1px; background: #e8e1ec; flex: 1; }
 .registration-text-link { display: block; width: fit-content; max-width: 100%; margin: 14px auto 0; padding: var(--space-2) 3px; min-height: var(--control-height); font-size: var(--text-sm); color: var(--purple); text-decoration: underline; text-underline-offset: 4px; border: 0; background: transparent; text-align: center; line-height: 1.7; }
@@ -163,9 +151,8 @@
 .registration-notice { padding: 12px 14px; border-radius: 12px; font-size: var(--text-sm); line-height: 1.7; margin: 16px 0; overflow-wrap: anywhere; }
 .registration-notice.error { background: var(--color-danger-soft); color: var(--color-danger); border-inline-start: 3px solid currentColor; }
 .registration-notice.success { background: var(--color-success-soft); color: var(--color-success); border-inline-start: 3px solid currentColor; }
-.registration-field-error { display: block; color: var(--color-danger); font-size: var(--text-sm); margin-top: 6px; }
 .registration-email { padding: 12px 16px; border-radius: 10px; background: #f3eff8; font-weight: 600; color: #59436e; overflow-wrap: anywhere; margin: 20px 0; font-size: 14px; text-align: center; }
-.registration-field > input.registration-otp { min-height: 70px; background: #faf7ff; font-size: 30px; font-weight: 700; text-align: center; letter-spacing: .4em; padding-left: calc(14px + .4em); font-variant-numeric: tabular-nums; }
+.registration-field input.registration-otp { min-height: 70px; background: #faf7ff; font-size: 30px; font-weight: 700; text-align: center; letter-spacing: .4em; padding-left: calc(14px + .4em); font-variant-numeric: tabular-nums; }
 .registration-link { text-align: center; text-decoration: none; margin-top: 24px; }
 .registration-status-icon { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 24px; background: #e6eddc; color: #466139; border-radius: 22px; font-size: 30px; font-weight: 700; }
 .registration-footer { border-top: 1px solid var(--border); }
@@ -186,7 +173,7 @@
 }
 
 @media (max-width: 400px) {
-  .registration-card { padding: var(--space-4); }
+  .registration-card { --ui-card-padding: var(--space-4); }
   .registration-passwords, .registration-roles { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .registration-progress { gap: var(--space-2); }
   .registration-progress li + li::before { width: var(--space-2); margin-right: 0; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useNotifications } from './useNotifications'
 import './notification-center.css'
@@ -38,10 +39,10 @@ export default function NotificationCenter() {
         </ul>}
       </section>}
     </div>
-    {toast && <div className="notification-toast" role="status">
+    {toast && createPortal(<div className="ui-toast" role="status">
       <Link to={toast.href || '/'} onClick={dismissToast}><strong>{toast.title}</strong><span>{toast.message}</span></Link>
-      <button type="button" onClick={dismissToast} aria-label="Đóng thông báo">×</button>
-    </div>}
+      <button className="ui-button ui-button--icon" type="button" onClick={dismissToast} aria-label="Đóng thông báo">×</button>
+    </div>, document.body)}
   </>
 }
 

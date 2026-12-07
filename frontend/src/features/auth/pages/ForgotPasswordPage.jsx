@@ -95,7 +95,7 @@ export default function ForgotPasswordPage() {
       <fieldset disabled={busy}>
         <RegistrationField label="Email đã đăng ký" name="email" type="email" autoComplete="email" maxLength={190}
           value={email} onChange={event => setEmail(event.target.value)} error={fields.email} />
-        <button className="registration-primary" type="submit">{busy ? 'Đang gửi…' : 'Gửi mã xác thực'}</button>
+        <button className="ui-button ui-button--primary" type="submit" aria-busy={busy || undefined}>{busy ? 'Đang gửi…' : 'Gửi mã xác thực'}</button>
       </fieldset>
     </form>}
     {step === 'otp' && <form onSubmit={event => submit(event, verifyCode)}>
@@ -104,11 +104,11 @@ export default function ForgotPasswordPage() {
         <RegistrationField label="Mã OTP (6 chữ số)" name="otp" className="registration-otp" inputMode="numeric"
           autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6}
           value={otp} onChange={event => setOtp(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} error={fields.otp} />
-        <button className="registration-primary" type="submit" disabled={otp.length !== 6}>
+        <button className="ui-button ui-button--primary" type="submit" disabled={otp.length !== 6} aria-busy={busy || undefined}>
           {busy ? 'Đang xử lý…' : 'Xác thực mã'}
         </button>
         <p className="registration-hint">Mã có hiệu lực 5 phút. Hãy kiểm tra cả thư mục thư rác.</p>
-        <button className="registration-secondary" type="button" disabled={remaining > 0}
+        <button className="ui-button" type="button" disabled={remaining > 0}
           onClick={() => submit(null, sendCode)}>{remaining ? `Gửi lại sau ${remaining} giây` : 'Gửi lại OTP'}</button>
         <button className="registration-text-link" type="button" onClick={() => restart('email')}>Dùng email khác</button>
       </fieldset>
@@ -122,7 +122,7 @@ export default function ForgotPasswordPage() {
         <RegistrationField label="Xác nhận mật khẩu mới" name="confirmPassword" type="password" autoComplete="new-password"
           minLength={8} maxLength={128} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}
           error={fields.confirmPassword} />
-        <button className="registration-primary" type="submit" disabled={expired}>
+        <button className="ui-button ui-button--primary" type="submit" disabled={expired} aria-busy={busy || undefined}>
           {busy ? 'Đang lưu…' : 'Cập nhật mật khẩu'}
         </button>
         <button className="registration-text-link" type="button" onClick={() => restart('otp')}>Quay lại bước xác thực</button>

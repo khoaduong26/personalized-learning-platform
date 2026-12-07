@@ -15,7 +15,7 @@ export default function AuthLayout({ children }) {
         </div>
       </header>
       <main id="auth-content" className="registration-main" tabIndex={-1}>
-        <section className="registration-card" aria-labelledby="auth-title">{children}</section>
+        <section className="ui-card registration-card" aria-labelledby="auth-title">{children}</section>
         <div className="registration-art" aria-hidden="true"><MathGarden /></div>
       </main>
       <footer className="registration-footer">

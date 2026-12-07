@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../shared/components/ui/primitives.css";
 
 @font-face {
   font-family: 'Be Vietnam Pro';
@@ -35,6 +36,8 @@
   --color-danger-soft: #FDECE9;
   --color-success: #166534;
   --color-success-soft: #E8F5E9;
+  --color-warning: #92400E;
+  --color-warning-soft: #FFF4D9;
   --font-body: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
   --text-sm: .875rem;
   --text-lg: 1.125rem;
