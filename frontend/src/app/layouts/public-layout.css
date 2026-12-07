@@ -1,5 +1,4 @@
 .learning-home.public-layout {
-  --public-frame-bg: #E8DCF7;
   --public-gutter: clamp(var(--space-4), 3.125vw, var(--space-8));
   display: flex;
   flex-direction: column;
@@ -13,7 +12,7 @@
 
 .public-layout > .public-header,
 .public-layout > .home-footer {
-  background: var(--public-frame-bg);
+  background: var(--color-frame);
   font-family: var(--font-body);
   color: var(--color-text);
 }

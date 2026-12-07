@@ -24,7 +24,7 @@ const routes = [
   ['/register', 'Bắt đầu hành trình mới', 'registration-roles'],
   ['/register?google=exists', 'Email Google này đã có tài khoản', 'role="alert"'],
   ['/register?google=error', 'Chưa đăng ký được bằng Google', 'role="alert"'],
-  ['/register?google=success', 'Đang kiểm tra tài khoản', 'ĐĂNG KÝ VỚI GOOGLE'],
+  ['/register?google=success', 'Đang kiểm tra tài khoản', 'id="auth-title"'],
   ['/register/complete', 'Tài khoản đã sẵn sàng!', 'Đến trang đăng nhập'],
   ['/login', 'Đăng nhập', 'Đăng nhập với Google'],
   ['/forgot-password', 'Quên mật khẩu', 'Gửi mã xác thực'],

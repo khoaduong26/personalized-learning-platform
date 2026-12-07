@@ -14,8 +14,11 @@
   --color-border: #D8CBE8;
   --color-border-control: #877398;
   --color-focus: #3F285C;
+  --color-frame: #E8DCF7;
   --color-danger: #B42318;
   --color-danger-soft: #FDECE9;
+  --color-success: #166534;
+  --color-success-soft: #E8F5E9;
   --font-body: 'Be Vietnam Pro', system-ui, sans-serif;
   --text-sm: .875rem;
   --text-lg: 1.125rem;
