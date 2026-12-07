@@ -1,11 +1,12 @@
-import { Link, useNavigate } from 'react-router-dom'
-import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useId, useRef, useState } from 'react'
 import { logoutAccount } from '../../auth/services/authApi'
 import { initials, roleNames } from '../../profile/utils/profile'
 import ProfileIcon from '../../profile/components/ProfileIcon'
 import { notifyAccountChanged } from '../../../shared/services/accountEvents'
 import { profilePathFor } from '../../../shared/utils/profilePath'
 import WorkspaceNavigation from '../../../shared/components/navigation/WorkspaceNavigation'
+import NotificationCenter from '../../../shared/components/notifications/NotificationCenter'
 import Icon from '../../../shared/components/ui/Icon'
 import '../styles/home.css'
 import '../../profile/styles/profile.css'
@@ -18,9 +19,12 @@ function AccountAvatar({ user }) {
 
 export default function HomeHeader({ user, onLogout, publicShell = false }) {
   const navigate = useNavigate()
+  const { key, pathname, hash } = useLocation()
   const menu = useRef(null)
   const navigationButton = useRef(null)
-  const [navigationOpen, setNavigationOpen] = useState(false)
+  const navigationId = useId()
+  const [openMenuAt, setOpenMenuAt] = useState(null)
+  const navigationOpen = openMenuAt === key
   const [signingOut, setSigningOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   useEffect(() => {
@@ -62,12 +66,15 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
   const navigation = (
     <>
       {user ? <WorkspaceNavigation role={user.role} /> : (
-        <nav className="home-nav" aria-label="Điều hướng chính">
-          <Link to="/#thu-suc">Thử bài Toán</Link>
-          <Link to={publicShell ? '/#huong-dan-giao-vien' : '/#giao-vien'}>Dành cho thầy cô</Link>
+        <nav aria-label="Điều hướng chính">
+          <ul className="site-nav-links">
+            <li><Link to="/#thu-suc" aria-current={pathname === '/' && hash === '#thu-suc' ? 'location' : undefined}>Thử bài Toán</Link></li>
+            <li><Link to="/#huong-dan-giao-vien" aria-current={pathname === '/' && hash === '#huong-dan-giao-vien' ? 'location' : undefined}>Dành cho thầy cô</Link></li>
+          </ul>
         </nav>
       )}
       <div className="home-account-actions">
+        {user && <NotificationCenter key={key} />}
         {user ? <details ref={menu} className="home-account-menu">
           <summary aria-label={`Tài khoản của ${user.fullName}`}><AccountAvatar user={user} />
             <span className="home-account-label"><span className="home-account-name">{user.fullName}</span><small>{roleNames[user.role]}</small></span>
@@ -83,7 +90,7 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
             {logoutError && <p className="home-account-error" role="alert">{logoutError}</p>}
           </div>
         </details> : <Link className="home-text-link" to="/login">Đăng nhập</Link>}
-        {!user && <Link className="home-button home-button-small" to="/register">Tạo tài khoản {!publicShell && <span aria-hidden="true">↗</span>}</Link>}
+        {!user && <Link className="home-button home-button-small" to="/register">Tạo tài khoản</Link>}
       </div>
     </>
   )
@@ -92,41 +99,37 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
     <>
       <a className="home-skip" href="#noi-dung">Đến nội dung chính</a>
       <header
-        className={publicShell ? 'home-header public-header' : 'home-header'}
+        className={`home-header site-header${publicShell ? ' public-header' : ''}`}
         onKeyDown={event => {
           if (event.key === 'Escape' && navigationOpen && navigationButton.current?.offsetParent && !menu.current?.open) {
-            setNavigationOpen(false)
+            setOpenMenuAt(null)
             navigationButton.current.focus()
           }
         }}
       >
         <div className="home-container home-header-inner">
-          <Link className="home-brand" to="/" aria-label="EduLearn — Trang chủ" onClick={() => setNavigationOpen(false)}>EduLearn</Link>
-          {publicShell ? (
-            <>
-              <button
-                ref={navigationButton}
-                className="public-menu-toggle"
-                type="button"
-                aria-expanded={navigationOpen}
-                aria-controls="public-header-navigation"
-                onClick={() => setNavigationOpen(open => !open)}
-              >
-                <Icon name="menu" />
-                Menu
-              </button>
-              <div
-                className="public-header-navigation"
-                id="public-header-navigation"
-                data-expanded={navigationOpen}
-                onClick={event => {
-                  if (event.target.closest('a')) setNavigationOpen(false)
-                }}
-              >
-                {navigation}
-              </div>
-            </>
-          ) : navigation}
+          <Link className="home-brand" to="/" aria-label="EduLearn — Trang chủ" onClick={() => setOpenMenuAt(null)}>EduLearn</Link>
+          <button
+            ref={navigationButton}
+            className="site-menu-toggle"
+            type="button"
+            aria-expanded={navigationOpen}
+            aria-controls={navigationId}
+            onClick={() => setOpenMenuAt(navigationOpen ? null : key)}
+          >
+            <Icon name="menu" />
+            Menu
+          </button>
+          <div
+            className="site-header-navigation"
+            id={navigationId}
+            data-expanded={navigationOpen}
+            onClick={event => {
+              if (event.target.closest('a')) setOpenMenuAt(null)
+            }}
+          >
+            {navigation}
+          </div>
         </div>
       </header>
     </>
