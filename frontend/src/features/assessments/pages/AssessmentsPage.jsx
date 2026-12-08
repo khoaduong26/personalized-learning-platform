@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import HomeHeader from '../../home/components/HomeHeader'
+import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import { getLessons, getSubjects, getTopics } from '../../academic/services/academicApi'
 import { getClassroomStudents } from '../../classrooms/services/classroomApi'
 import {
@@ -299,8 +299,7 @@ export default function AssessmentsPage() {
   if (access === 'loading') return <main className="assessment-shell"><p className="assessment-state">Đang kiểm tra phiên đăng nhập…</p></main>
   if (access !== 'allowed') return <main className="assessment-shell"><div className="assessment-gate"><span className="assessment-kicker">KIỂM TRA VÀ ĐÁNH GIÁ</span><h1>{access === 'signed-out' ? 'Đăng nhập để tiếp tục' : 'Khu vực dành cho thành viên'}</h1><p>{access === 'signed-out' ? 'Đăng nhập để xem bài kiểm tra, lưu câu trả lời và theo dõi kết quả.' : 'Tài khoản này chưa có quyền truy cập nội dung đánh giá.'}</p>{access === 'signed-out' && <Link className="assessment-primary" to="/login?returnTo=/assessments">Đi đến đăng nhập</Link>}<Link className="assessment-back" to="/">Về trang chủ</Link></div></main>
 
-  return <main id="noi-dung" tabIndex={-1} className={`${isStudent ? 'assessment-shell assessment-student' : 'assessment-shell'}${user?.role === 'ADMIN' ? ' assessment-admin-bank' : ''}`}>
-    <HomeHeader user={user} onLogout={() => setUser(null)} />
+  return <WorkspacePage className={`${isStudent ? 'assessment-shell assessment-student' : 'assessment-shell'}${user?.role === 'ADMIN' ? ' assessment-admin-bank' : ''}`} user={user} onLogout={() => setUser(null)}>
     <section className="assessment-heading">
       <div>
         {!isStudent && <p className="assessment-kicker">{user?.role === 'ADMIN' ? 'QUẢN LÝ NỘI DUNG' : 'KIỂM TRA VÀ ĐÁNH GIÁ'}</p>}
@@ -409,7 +408,7 @@ export default function AssessmentsPage() {
       <section className="assessment-panel"><PanelTitle title="Các lần làm bài" />{history.length ? <div className="assessment-test-list">{history.map(item => <article className="assessment-test-item" key={item.id}><div><strong>{item.assessmentTitle}</strong><small>{new Date(item.submittedAt || item.startedAt).toLocaleDateString('vi-VN')} · {item.status === 'SUBMITTED' ? `${item.totalScore}/${item.maxScore} điểm` : 'Đang làm'}</small></div>{item.status === 'SUBMITTED' ? <button className="assessment-secondary" disabled={busy} onClick={() => openResult(item.id)}>Xem kết quả</button> : <button className="assessment-primary" disabled={busy} onClick={() => openAttempt(item)}>Làm tiếp</button>}</article>)}</div> : <Empty text="Các bài em đã bắt đầu hoặc đã nộp sẽ hiện ở đây." />}</section>
     </div>}
     {user?.role !== 'ADMIN' && <footer className="assessment-footer">Câu trả lời được chấm theo đáp án và quy tắc của từng dạng câu hỏi.</footer>}
-  </main>
+  </WorkspacePage>
 }
 
 function Select({ label, value, items, onChange, placeholder = 'Chọn', disabled = false }) { return <label>{label}<select value={value} disabled={disabled} onChange={event => onChange(event.target.value)}><option value="">{placeholder}</option>{items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> }

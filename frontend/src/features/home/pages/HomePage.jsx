@@ -9,23 +9,51 @@ import '../styles/home-content.css'
 const staffContent = {
   TEACHER: {
     title: 'Góc làm việc của thầy cô',
-    description: 'Mở lớp, giao bài kiểm tra hoặc duyệt bài tập cho học sinh.',
-    links: [
-      { to: '/classrooms', title: 'Quản lý lớp học', description: 'Thêm học sinh và xem tiến độ của từng em.' },
-      { to: '/assessments', title: 'Giao bài kiểm tra', description: 'Soạn đề, giao bài cho lớp và xem kết quả.' },
-      { to: '/exercises/review', title: 'Duyệt bài tập', description: 'Xem và duyệt bài đề xuất trước khi học sinh sử dụng.' },
+    description: 'Từ kết quả của lớp, thầy cô có thể chọn bài ôn tập phù hợp với từng em.',
+    featured: { to: '/classrooms', icon: 'classroom', title: 'Quản lý lớp học', description: 'Mở danh sách lớp và xem tiến độ của học sinh.', action: 'Mở lớp học' },
+    groups: [
+      { title: 'Chuẩn bị bài và đánh giá', links: [
+        { to: '/academic', icon: 'book', title: 'Chương trình học', description: 'Xem nội dung chung và chỉnh sửa chương trình của thầy cô.' },
+        { to: '/assessments', icon: 'clipboard', title: 'Giao bài kiểm tra', description: 'Soạn đề, giao bài cho lớp và xem kết quả.' },
+      ] },
+      { title: 'Hỗ trợ từng học sinh', links: [
+        { to: '/learning-paths', icon: 'route', title: 'Lộ trình học sinh', description: 'Xem lộ trình và theo dõi các bước ôn tập của từng em.' },
+        { to: '/exercises/review', icon: 'checklist', title: 'Duyệt bài tập', description: 'Duyệt bài đề xuất trước khi học sinh sử dụng.' },
+      ] },
     ],
   },
   ADMIN: {
     title: 'Quản trị EduLearn',
-    description: 'Theo dõi hệ thống và mở nhanh các khu vực quản lý.',
-    links: [
-      { to: '/admin', title: 'Tổng quan', description: 'Xem số liệu hệ thống và tài khoản cần xử lý.' },
-      { to: '/admin/accounts', title: 'Quản lý tài khoản', description: 'Tìm tài khoản và quản lý quyền truy cập theo vai trò.' },
-      { to: '/assessments', title: 'Ngân hàng câu hỏi', description: 'Quản lý câu hỏi Toán lớp 2 theo từng bài học.' },
-      { to: '/academic', title: 'Chương trình học', description: 'Quản lý môn học, chủ đề và nội dung bài học.' },
+    description: 'Theo dõi hệ thống, quản lý quyền truy cập và cập nhật nội dung Toán lớp 2.',
+    featured: { to: '/admin', icon: 'dashboard', title: 'Tổng quan hệ thống', description: 'Xem số liệu hoạt động và tình trạng tài khoản.', action: 'Mở tổng quan' },
+    groups: [
+      { title: 'Tài khoản và lớp học', links: [
+        { to: '/admin/accounts', icon: 'shield', title: 'Quản lý tài khoản', description: 'Tìm tài khoản và quản lý quyền truy cập theo vai trò.' },
+        { to: '/classrooms', icon: 'classroom', title: 'Quản lý lớp học', description: 'Xem các lớp và giáo viên phụ trách.' },
+      ] },
+      { title: 'Nội dung học tập', links: [
+        { to: '/academic', icon: 'book', title: 'Chương trình học', description: 'Quản lý môn học, chủ đề và nội dung bài học.' },
+        { to: '/assessments', icon: 'clipboard', title: 'Ngân hàng câu hỏi', description: 'Quản lý câu hỏi Toán lớp 2 theo từng bài học.' },
+      ] },
     ],
   },
+}
+
+const studentLinks = [
+  { to: '/my-learning-path', icon: 'route', title: 'Lộ trình của em', description: 'Xem bước đang học và bài luyện tập tiếp theo.' },
+  { to: '/assessments', icon: 'clipboard', title: 'Bài kiểm tra của em', description: 'Mở bài thầy cô giao và xem lại kết quả.' },
+  { to: '/curriculum', icon: 'book', title: 'Học lại chương trình', description: 'Chọn bài em muốn ôn lại.' },
+]
+
+function RoleHomeLink({ to, icon, title, description, action }) {
+  return (
+    <Link className="home-role-link" to={to}>
+      <span className="home-role-link-icon"><Icon name={icon} /></span>
+      <span className="home-role-link-copy"><strong>{title}</strong><span>{description}</span></span>
+      {action && <span className="home-role-link-action">{action}</span>}
+      <Icon name="arrow" className="home-role-link-arrow" />
+    </Link>
+  )
 }
 
 function HomePractice() {
@@ -78,31 +106,59 @@ export default function HomePage() {
       target?.scrollIntoView({ block: 'start' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [hash, key, staff])
+  }, [hash, key, user?.role])
 
   if (staff) {
     return (
-      <main id="noi-dung" className="home-main" tabIndex={-1}>
-        <section id={user.role === 'TEACHER' ? 'giao-vien' : undefined} className="home-container home-staff" aria-labelledby="hero-title" tabIndex={-1}>
-          <div className="home-intro">
-            <h1 id="hero-title">{staff.title}</h1>
-            <p>{staff.description}</p>
+      <main id="noi-dung" className="home-main home-role-home" data-role={user.role} tabIndex={-1}>
+        <section id={user.role === 'TEACHER' ? 'giao-vien' : undefined} className="home-role-hero" aria-labelledby="hero-title" tabIndex={-1}>
+          <div className="home-container home-role-hero-inner">
+            <div className="home-intro">
+              <h1 id="hero-title">{staff.title}</h1>
+              <p>{staff.description}</p>
+            </div>
+            <div className="home-role-featured">
+              <RoleHomeLink {...staff.featured} />
+            </div>
           </div>
-          <ul className="home-staff-links">
-            {staff.links.map(({ to, title, description }) => (
-              <li key={to}>
-                <Link to={to}>
-                  <span><strong>{title}</strong><span>{description}</span></span>
-                  <Icon name="arrow" />
-                </Link>
-              </li>
-            ))}
-          </ul>
         </section>
+        <div className="home-container home-role-groups">
+          {staff.groups.map(({ title, links }) => (
+            <section key={title} className="home-role-group">
+              <h2>{title}</h2>
+              <ul>
+                {links.map(link => <li key={link.to}><RoleHomeLink {...link} /></li>)}
+              </ul>
+            </section>
+          ))}
+        </div>
         <details ref={staffPractice} className="home-container home-staff-practice">
           <summary>Xem thử bài Toán của học sinh</summary>
           <HomePractice />
         </details>
+      </main>
+    )
+  }
+
+  if (user?.role === 'STUDENT') {
+    return (
+      <main id="noi-dung" className="home-main home-role-home" data-role="STUDENT" tabIndex={-1}>
+        <section className="home-role-hero" aria-labelledby="hero-title">
+          <div className="home-container home-role-hero-inner">
+            <div className="home-intro">
+              <h1 id="hero-title">Cùng em học Toán lớp 2</h1>
+              <p>Mỗi ngày, em có thể làm một bài thầy cô giao hoặc ôn lại bài mình muốn.</p>
+              <ul className="home-student-links">
+                {studentLinks.map(link => <li key={link.to}><RoleHomeLink {...link} /></li>)}
+              </ul>
+            </div>
+            <figure className="home-student-art">
+              <div aria-hidden="true"><MathGarden /></div>
+              <figcaption>Sai cũng được. Em thử cách khác nhé!</figcaption>
+            </figure>
+          </div>
+        </section>
+        <div className="home-container home-student-practice"><HomePractice /></div>
       </main>
     )
   }
@@ -112,13 +168,8 @@ export default function HomePage() {
       <div className="home-container home-study">
         <section className="home-intro" aria-labelledby="hero-title">
           <h1 id="hero-title">Cùng em học Toán lớp 2</h1>
-          <p>{user ? 'Mở bài thầy cô giao hoặc luyện thêm theo lộ trình của em.' : 'Luyện đếm, cộng trừ và nhận biết hình. Khi gặp câu khó, em có thể mở gợi ý.'}</p>
-          {user ? (
-            <div className="home-intro-actions">
-              <Link className="home-button" to="/my-learning-path">Lộ trình của em</Link>
-              <Link className="home-button home-button-outline" to="/assessments">Bài kiểm tra của em</Link>
-            </div>
-          ) : <p className="home-trial-note">Luyện thử không cần tài khoản.</p>}
+          <p>Luyện đếm, cộng trừ và nhận biết hình. Khi gặp câu khó, em có thể mở gợi ý.</p>
+          <p className="home-trial-note">Luyện thử không cần tài khoản.</p>
         </section>
         <HomePractice />
         <figure className="home-study-art">

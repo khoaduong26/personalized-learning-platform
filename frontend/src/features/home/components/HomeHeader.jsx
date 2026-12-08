@@ -6,6 +6,7 @@ import ProfileIcon from '../../profile/components/ProfileIcon'
 import { notifyAccountChanged } from '../../../shared/services/accountEvents'
 import { profilePathFor } from '../../../shared/utils/profilePath'
 import WorkspaceNavigation from '../../../shared/components/navigation/WorkspaceNavigation'
+import BrandLink from '../../../shared/components/navigation/BrandLink'
 import NotificationCenter from '../../../shared/components/notifications/NotificationCenter'
 import Icon from '../../../shared/components/ui/Icon'
 import '../styles/home.css'
@@ -108,7 +109,7 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
         }}
       >
         <div className="home-container home-header-inner">
-          <Link className="home-brand" to="/" aria-label="EduLearn — Trang chủ" onClick={() => setOpenMenuAt(null)}>EduLearn</Link>
+          <BrandLink onClick={() => setOpenMenuAt(null)} />
           <button
             ref={navigationButton}
             className="site-menu-toggle"

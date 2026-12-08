@@ -145,15 +145,19 @@ export default function AccountsPage() {
               <button type="submit" className="ui-button">Tìm</button>
             </form>
             <div className="accounts-filters">
-              <select className="ui-control" aria-label="Lọc theo vai trò" value={filters.role}
+              <select className="ui-control accounts-filter" aria-label="Lọc theo vai trò" value={filters.role}
+                data-filtered={filters.role ? '' : undefined}
                 onChange={event => setFilters(previous => ({ ...previous, role: event.target.value, page: 0 }))}>
                 <option value="">Mọi vai trò</option>
                 {Object.entries(roleNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
-              <select className="ui-control" aria-label="Lọc theo trạng thái" value={filters.status}
+              <select className="ui-control accounts-filter accounts-filter--status" aria-label="Lọc theo trạng thái" value={filters.status}
+                data-filtered={filters.status ? '' : undefined}
                 onChange={event => setFilters(previous => ({ ...previous, status: event.target.value, page: 0 }))}>
                 <option value="">Mọi trạng thái</option>
-                {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {Object.entries(statuses).map(([value, label]) => (
+                  <option key={value} value={value} data-tone={statusTones[value]}>{label}</option>
+                ))}
               </select>
               {filtered && <button type="button" className="accounts-reset"
                 onClick={() => { setKeyword(''); setFilters(defaultFilters) }}>Xóa bộ lọc</button>}

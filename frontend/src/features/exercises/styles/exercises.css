@@ -63,7 +63,6 @@
 .exercise-review-class-heading { padding: 4px 2px; color: #736e78; }
 .exercise-review-class-heading span { color: #827095; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
 .exercise-review-class-heading h2 { margin: 4px 0 0; color: #302a3c; font-size: 20px; }
-.exercise-page > .home-header { width: 100vw; margin-inline: calc(50% - 50vw); padding-inline: clamp(16px, 5vw, 72px); box-sizing: border-box; }
 .exercise-review-page { box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 0 clamp(16px, 5vw, 72px) 56px; background: var(--color-bg); color: var(--color-text); }
 .exercise-review-page .exercise-header { min-height: 72px; border-color: #e7e3dc; gap: 12px; }
 .exercise-review-page .exercise-brand { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 9px; color: #302a3c; font-size: 22px; letter-spacing: -.7px; }
