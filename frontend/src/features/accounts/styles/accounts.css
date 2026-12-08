@@ -53,7 +53,65 @@
 .accounts-search { flex: 1 1 320px; display: flex; gap: 8px; min-width: 0; }
 .accounts-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .accounts-search input { width: 100%; min-width: 0; }
-.accounts-filters select { width: auto; min-width: 142px; }
+.accounts-filter {
+  width: 9rem;
+  padding-inline: var(--space-3);
+  background: var(--color-bg);
+  font-weight: 600;
+  cursor: pointer;
+}
+.accounts-filter--status { width: 10rem; }
+.accounts-filter:hover, .accounts-filter[data-filtered] { background: var(--color-primary-soft); }
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .accounts-filter, .accounts-filter::picker(select) { appearance: base-select; }
+  .accounts-filter { align-items: center; justify-content: space-between; gap: 6px; }
+  .accounts-filter:open { border-color: var(--color-focus); background: var(--color-primary-soft); }
+  .accounts-filter::picker-icon {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .accounts-filter:open::picker-icon { transform: translateY(2px) rotate(225deg); }
+  .accounts-filter::picker(select) {
+    min-width: max(anchor-size(width), 10rem);
+    margin-block: 6px;
+    padding: 4px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-md);
+  }
+  .accounts-filter option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-height);
+    padding: 6px var(--space-2);
+    border-radius: 6px;
+    font-weight: 400;
+  }
+  .accounts-filter option:checked { background: var(--color-primary-soft); font-weight: 700; }
+  .accounts-filter option:hover { background: var(--color-bg); }
+  .accounts-filter option:checked:hover { background: var(--color-primary); }
+  .accounts-shell .accounts-filter option:focus-visible { outline-offset: -3px; }
+  .accounts-filter option::checkmark { order: 1; margin-inline-start: auto; font-weight: 700; }
+  .accounts-filter--status option::before {
+    content: '';
+    flex: 0 0 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--account-status-dot, var(--color-border-control));
+  }
+  .accounts-filter--status option[data-tone="success"] { --account-status-dot: var(--color-success); }
+  .accounts-filter--status option[data-tone="danger"] { --account-status-dot: var(--color-danger); }
+  .accounts-filter--status option[data-tone="warning"] { --account-status-dot: var(--color-warning); }
+}
 .accounts-reset, .accounts-row-actions button {
   min-height: var(--control-height);
   background: transparent;
@@ -113,8 +171,8 @@
   .accounts-heading { align-items: start; flex-direction: column; gap: 14px; }
   .accounts-panel-head, .accounts-toolbar, .accounts-pagination { padding-inline: 14px; }
   .accounts-filters { width: 100%; }
-  .accounts-filters select { min-width: 0; flex: 1 0 140px; }
-  .accounts-filters select:last-of-type { flex-basis: 158px; }
+  .accounts-filter { min-width: 0; flex: 1 0 140px; }
+  .accounts-filter--status { flex-basis: 158px; }
   .accounts-table { display: block; min-width: 0; }
   .accounts-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .accounts-table tbody { display: block; }
