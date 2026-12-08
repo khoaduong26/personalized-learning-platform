@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import SystemPage from '../../../app/layouts/SystemPage'
 import {
   createClassroom, deleteClassroom, enrollStudent, findStudentCandidate, getClassroomSession, getClassroomStudents,
   getClassroomTeachers, getClassrooms, removeStudent, updateClassroom, updateStudent,
@@ -7,6 +7,7 @@ import {
 import '../styles/classrooms.css'
 import MasteryPanel from '../../mastery/components/MasteryPanel'
 import HomeHeader from '../../home/components/HomeHeader'
+import PageBack from '../../../shared/components/navigation/PageBack'
 import LearningPathPanel from '../../learningpath/components/LearningPathPanel'
 import { getSubjects } from '../../academic/services/academicApi'
 import Tabs from '../../../shared/components/ui/Tabs'
@@ -65,7 +66,7 @@ export default function ClassroomsPage() {
         if (session.role === 'ADMIN') setTeachers(await getClassroomTeachers())
         if (session.role === 'TEACHER') setPrivatePrograms((await getSubjects()).filter(subject => !subject.shared))
       } catch (error) { if (active) setNotice(error.message) }
-    }).catch(error => { if (active) setAccess(error.status === 403 ? 'forbidden' : 'signed-out') })
+    }).catch(error => { if (active) setAccess(error.status === 401 ? 'signed-out' : error.status === 403 ? 'forbidden' : 'error') })
     return () => { active = false }
   }, [loadClasses])
 
@@ -177,14 +178,15 @@ export default function ClassroomsPage() {
     finally { setBusy(false) }
   }
 
-  if (access === 'loading') return <main className="classrooms-shell classrooms-content"><p className="classrooms-state">Đang kiểm tra phiên đăng nhập…</p></main>
-  if (access === 'signed-out') return <Gate title="Đăng nhập để quản lý lớp học" description="Trang này dành cho tài khoản giáo viên hoặc quản trị viên." returnTo="/classrooms" />
+  if (access === 'loading') return <SystemPage variant="loading" title="Đang mở lớp học…" />
+  if (access === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để quản lý lớp học" description="Dùng tài khoản giáo viên hoặc quản trị viên để tiếp tục." returnTo="/classrooms" />
   if (access === 'forbidden') {
     const description = user?.fullName
       ? `Xin chào ${user.fullName}, tài khoản hiện tại không thể quản lý lớp học.`
       : 'Tài khoản hiện tại không thể quản lý lớp học.'
-    return <Gate title="Trang này dành cho giáo viên và quản trị viên" description={description} />
+    return <SystemPage variant="forbidden" title="Trang dành cho giáo viên và quản trị viên" description={description} />
   }
+  if (access === 'error') return <SystemPage variant="error" title="Chưa mở được lớp học" description="Hãy thử tải lại trang." retry={() => window.location.reload()} />
 
   
   const selected = classes.find(item => item.id === selectedId)
@@ -195,6 +197,7 @@ export default function ClassroomsPage() {
   return <div className="classrooms-shell">
     <HomeHeader user={user} onLogout={() => setUser(null)} />
     <main id="noi-dung" tabIndex={-1} className="classrooms-content">
+      <PageBack className="page-back--quiet page-back--content" />
       <section className="classrooms-heading">
         <div>
           <p className="classrooms-kicker">GÓC DÀNH CHO THẦY CÔ</p>
@@ -281,8 +284,4 @@ function StudentRow({ student, canEditProfile, busy, onSave, onRemove }) {
     {editing ? <form className="classrooms-student-edit" onSubmit={submit}><input aria-label="Họ và tên" required maxLength="120" value={form.fullName} onChange={event => setForm({ ...form, fullName: event.target.value })} /><div><input aria-label="Giới tính" maxLength="30" value={form.sex} onChange={event => setForm({ ...form, sex: event.target.value })} placeholder="Giới tính" /><input aria-label="Ngày sinh" type="date" value={form.dateOfBirth} onChange={event => setForm({ ...form, dateOfBirth: event.target.value })} /></div><button className="classrooms-primary" disabled={busy}>Lưu hồ sơ</button><button type="button" className="classrooms-secondary" onClick={() => setEditing(false)}>Hủy</button></form>
       : <><div className="classrooms-student-copy"><strong>{student.fullName}</strong><span>{student.email}</span><small>{student.dateOfBirth || 'Chưa có ngày sinh'}{student.sex ? ` · ${student.sex}` : ''}</small></div><div className="classrooms-student-actions">{canEditProfile && <button type="button" onClick={() => { setForm({ fullName: student.fullName, sex: student.sex || '', dateOfBirth: student.dateOfBirth || '' }); setEditing(true) }}>Sửa hồ sơ</button>}<button type="button" className="classrooms-remove" onClick={onRemove}>Gỡ khỏi lớp</button></div></>}
   </article>
-}
-
-function Gate({ title, description, returnTo }) {
-  return <main className="classrooms-shell classrooms-content"><div className="classrooms-gate"><span className="classrooms-kicker">KHU VỰC GIÁO VIÊN</span><h1>{title}</h1><p>{description}</p>{returnTo && <Link className="classrooms-primary" to={`/login?returnTo=${returnTo}`}>Đi đến đăng nhập</Link>}<Link className="classrooms-home-link" to="/">Về trang chủ</Link></div></main>
 }

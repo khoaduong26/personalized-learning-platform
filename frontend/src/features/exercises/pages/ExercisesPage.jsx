@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import SystemPage from '../../../app/layouts/SystemPage'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import { getAssessmentSession } from '../../assessments/services/assessmentApi'
 import { getClassrooms } from '../../classrooms/services/classroomApi'
@@ -90,7 +91,7 @@ function ExerciseWorkspace({ stepId }) {
         if (active) setLoadError('Chưa tải được bài tập. Hãy tải lại trang để thử lại.')
       }
       if (active) setAccess('allowed')
-    }).catch(error => { if (active) setAccess(error.status === 403 ? 'forbidden' : 'signed-out') })
+    }).catch(error => { if (active) setAccess(error.status === 401 ? 'signed-out' : error.status === 403 ? 'forbidden' : 'error') })
     return () => { active = false }
   }, [stepId])
 
@@ -146,14 +147,14 @@ function ExerciseWorkspace({ stepId }) {
     setNotice(updated.status === 'APPROVED' ? 'Đã duyệt bài tập.' : 'Đã từ chối bài tập.')
   })
 
-  if (access === 'loading') return <main className="exercise-page"><p role="status">Đang mở bài tập…</p></main>
-  if (access !== 'allowed') return <main className="exercise-page"><section className="exercise-gate">
-    <h1>{access === 'signed-out' ? 'Đăng nhập để mở bài tập' : access === 'missing-step' ? 'Mở bài từ lộ trình của em' : 'Trang dành cho vai trò khác'}</h1>
-    {access === 'signed-out' && <Link to={stepId ? '/login?returnTo=/my-learning-path' : '/login?returnTo=/exercises/review'}>Đăng nhập</Link>}
-    {access === 'missing-step' ? <Link to="/my-learning-path">Về lộ trình của em</Link> : <Link to="/">Về trang chủ</Link>}
-  </section></main>
+  if (access === 'loading') return <SystemPage variant="loading" title="Đang mở bài tập…" />
+  if (access === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để mở bài tập" returnTo={stepId ? '/my-learning-path' : '/exercises/review'} />
+  if (access === 'missing-step') return <SystemPage variant="not-found" title="Mở bài từ lộ trình của em" description="Quay về lộ trình và chọn một bước đang mở." backTo="/my-learning-path" backLabel="Về lộ trình của em" />
+  if (access === 'forbidden') return <SystemPage variant="forbidden" title="Bạn không có quyền mở trang bài tập" description="Hãy quay về trang chủ để xem các mục dành cho tài khoản của bạn." />
+  if (access === 'error') return <SystemPage variant="error" title="Chưa mở được bài tập" description="Hãy thử tải lại trang." retry={() => window.location.reload()} />
 
-  return <WorkspacePage className={stepId ? 'exercise-page exercise-student' : 'exercise-page exercise-review-page'} user={user} onLogout={() => setUser(null)}>
+  return <WorkspacePage className={stepId ? 'exercise-page exercise-student' : 'exercise-page exercise-review-page'} user={user} onLogout={() => setUser(null)}
+    backTo={stepId ? '/my-learning-path' : undefined} backLabel="Về lộ trình của em">
     <section className="exercise-heading">
       {!stepId && <p className="exercise-kicker">KHO BÀI TẬP · DUYỆT NỘI DUNG</p>}
       <h1>{stepId ? 'Bài luyện tập của em' : 'Duyệt bài tập'}</h1>
