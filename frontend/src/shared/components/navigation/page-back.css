@@ -1,0 +1,22 @@
+.page-back .page-back-arrow {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  transform: rotate(180deg);
+}
+
+.page-back--quiet {
+  border-color: transparent;
+  background: transparent;
+}
+
+.page-back--content {
+  margin-block: var(--space-3) var(--space-2);
+}
+
+@media (max-width: 420px) {
+  .page-back--auth {
+    padding-inline: var(--space-2);
+    font-size: var(--text-xs);
+  }
+}

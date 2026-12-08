@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
+import SystemPage from '../../../app/layouts/SystemPage'
 import LessonCurriculumToc from '../components/LessonCurriculumToc'
 import { getAcademicSession, getLesson } from '../services/academicApi'
 import { getLearningPaths } from '../../learningpath/services/learningPathApi'
@@ -12,6 +13,8 @@ export default function StudentLessonPage() {
   const { lessonId } = useParams()
   const [searchParams] = useSearchParams()
   const requestedStepId = searchParams.get('stepId')
+  const backTo = requestedStepId ? '/my-learning-path' : '/curriculum'
+  const backLabel = requestedStepId ? 'Về lộ trình của em' : 'Về chương trình học'
   const [student, setStudent] = useState(null)
   const [lesson, setLesson] = useState(null)
   const [exerciseStepId, setExerciseStepId] = useState(null)
@@ -37,19 +40,21 @@ export default function StudentLessonPage() {
         }
         if (active) { setLesson(item); setExerciseStepId(activeStepId); document.title = `${item.name} · EduLearn`; setState('ready') }
       } catch (error) {
-        if (active) setState(error.status === 401 ? 'signed-out' : 'error')
+        if (active) setState(error.status === 401 ? 'signed-out' : error.status === 403 ? 'forbidden' : error.status === 404 ? 'not-found' : 'error')
       }
     }).catch(error => { if (active) setState(error.status === 401 ? 'signed-out' : 'error') })
     return () => { active = false }
   }, [lessonId, requestedStepId])
 
-  if (state === 'loading') return <main className="student-curriculum-shell"><p className="student-curriculum-state">Đang mở bài học…</p></main>
-  if (state === 'signed-out') return <LessonGate title="Đăng nhập để mở bài học" signedOut />
-  if (state === 'forbidden') return <LessonGate title="Trang dành cho học sinh" />
-  if (state === 'error') return <LessonGate title="Không tìm thấy bài học" description="Bài học không tồn tại hoặc em không có quyền xem bài này." />
+  if (state === 'loading') return <SystemPage variant="loading" title="Đang mở bài học…" />
+  if (state === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để mở bài học" description="Dùng tài khoản học sinh để tiếp tục." returnTo="/curriculum" />
+  if (state === 'forbidden') return <SystemPage variant="forbidden" title="Em không có quyền xem bài này"
+    backTo={backTo} backLabel={backLabel} />
+  if (state === 'not-found') return <SystemPage variant="not-found" title="Không tìm thấy bài học" backTo={backTo} backLabel={backLabel} />
+  if (state === 'error') return <SystemPage variant="error" title="Chưa tải được bài học" description="Em có thể thử tải lại trang." retry={() => window.location.reload()} backTo={backTo} backLabel={backLabel} />
 
   const sections = parseLearningSections(lesson.learningContent)
-  return <WorkspacePage className="student-curriculum-shell" user={student} onLogout={() => setStudent(null)}>
+  return <WorkspacePage className="student-curriculum-shell" user={student} onLogout={() => setStudent(null)} backTo={backTo} backLabel={backLabel}>
     <div className="student-lesson-layout">
     <LessonCurriculumToc subjectId={lesson.subjectId} subjectName={lesson.subjectName} currentLessonId={lesson.id} lessonPathPrefix="/curriculum/lessons" />
     <article className="student-lesson-page">
@@ -70,8 +75,4 @@ function LessonImages({ images }) {
     <img src={image.url} alt={image.altText || image.caption || 'Hình minh họa bài học'} loading="lazy" />
     {image.caption && <figcaption>{image.caption}</figcaption>}
   </figure>)}</div>
-}
-
-function LessonGate({ title, description, signedOut }) {
-  return <main className="student-curriculum-shell"><section className="student-curriculum-empty student-curriculum-gate"><h1>{title}</h1><p>{description || 'Đăng nhập bằng tài khoản học sinh để xem nội dung bài học.'}</p>{signedOut && <Link to="/login">Đăng nhập</Link>}<Link to="/curriculum">Về chương trình học</Link></section></main>
 }

@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
+import SystemPage from '../../../app/layouts/SystemPage'
+import Field from '../../../shared/components/ui/Field'
+import SystemState from '../../../shared/components/ui/SystemState'
 import { getLearningPaths, getMySession, getStudentClassrooms } from '../services/learningPathApi'
 import { getStepExercises } from '../../exercises/services/exerciseApi'
 import { groupStepsByTopic } from '../utils/groupStepsByTopic'
 import '../styles/learningpath.css'
+
+const stepLabels = { COMPLETED: 'Đã học xong', IN_PROGRESS: 'Đang học', LOCKED: 'Chưa mở' }
 
 export default function StudentLearningPathPage() {
   const [student, setStudent] = useState(null)
@@ -13,6 +18,7 @@ export default function StudentLearningPathPage() {
   const [exercisesByStep, setExercisesByStep] = useState({})
   const [selectedClassroomId, setSelectedClassroomId] = useState('')
   const [state, setState] = useState('loading')
+  const [revision, setRevision] = useState(0)
 
   useEffect(() => {
     document.title = 'Lộ trình của em · EduLearn'
@@ -42,11 +48,17 @@ export default function StudentLearningPathPage() {
       if (active) setState(error.status === 401 ? 'signed-out' : 'error')
     })
     return () => { active = false }
-  }, [])
+  }, [revision])
 
-  if (state === 'loading') return <main className="student-learning-shell"><p role="status">Đang mở lộ trình học tập…</p></main>
-  if (state === 'signed-out') return <Gate title="Đăng nhập để xem lộ trình" description="Đăng nhập bằng tài khoản học sinh để xem em cần học gì." signedOut />
-  if (state === 'forbidden') return <Gate title="Trang dành cho học sinh" description="Hãy đăng nhập bằng tài khoản học sinh để xem lộ trình của mình." />
+  function retry() {
+    setState('loading')
+    setRevision(value => value + 1)
+  }
+
+  if (state === 'loading') return <SystemPage variant="loading" title="Đang mở lộ trình học tập…" />
+  if (state === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để xem lộ trình" description="Dùng tài khoản học sinh để xem em cần học gì." returnTo="/my-learning-path" />
+  if (state === 'forbidden') return <SystemPage variant="forbidden" title="Trang dành cho học sinh" description="Hãy dùng tài khoản học sinh để mở lộ trình của em." />
+  if (state === 'error' && !student) return <SystemPage variant="error" title="Chưa tải được lộ trình" description="Em có thể thử tải lại ngay tại đây." retry={retry} />
 
   const classPaths = selectedClassroomId ? paths.filter(path => String(path.classroomId) === selectedClassroomId) : paths
   const currentPath = classPaths.find(path => path.status === 'ACTIVE')
@@ -55,14 +67,18 @@ export default function StudentLearningPathPage() {
   const selectedClassroom = classrooms.find(item => String(item.id) === selectedClassroomId)
   return <WorkspacePage className="student-learning-shell" user={student} onLogout={() => setStudent(null)}>
     <section className="student-learning-hero"><h1>Lộ trình của em</h1><p>Xem bước đang học và mở bài luyện tập của em.</p></section>
-    {classrooms.length > 0 && <label className="student-learning-class-picker">Lớp học
-      <select aria-label="Chọn lớp xem lộ trình" value={selectedClassroomId} onChange={event => setSelectedClassroomId(event.target.value)}>
+    {classrooms.length > 0 && <div className="student-learning-class-picker">
+      <Field label="Lớp học" name="learning-path-classroom" aria-label="Chọn lớp xem lộ trình"
+        value={selectedClassroomId} onChange={event => setSelectedClassroomId(event.target.value)}>
         {classrooms.map(classroom => <option key={classroom.id} value={classroom.id}>{classroom.name} · {classroom.schoolYear}</option>)}
-      </select>
-    </label>}
+      </Field>
+    </div>}
     {selectedClassroom && <p className="student-learning-class-context">Lộ trình của lớp <strong>{selectedClassroom.name}</strong></p>}
-    {state === 'error' && <p className="student-learning-error" role="alert">Chưa tải được lộ trình. Em hãy tải lại trang để thử lại.</p>}
-    {currentPath && <section className="student-learning-card" aria-labelledby="student-progress-title">
+    {state === 'error' && <div className="ui-card student-learning-card">
+      <SystemState variant="error" title="Chưa tải được lộ trình" description="Em có thể thử tải lại ngay tại đây."
+        actions={<button className="ui-button ui-button--primary" type="button" onClick={retry}>Thử tải lại</button>} />
+    </div>}
+    {currentPath && <section className="ui-card student-learning-card" aria-labelledby="student-progress-title">
       <h2 id="student-progress-title">Em đã học xong {currentPath.progress.completed} trên {currentPath.progress.total} bước</h2>
       <div className="learning-path-progress student-progress" role="progressbar" aria-labelledby="student-progress-title" aria-valuenow={currentPath.progress.percentage}>
         <span style={{ width: `${currentPath.progress.percentage}%` }} />
@@ -78,20 +94,20 @@ export default function StudentLearningPathPage() {
             <article>
               <div className="student-step-heading">
                 <div>
-                  <span>{step.status === 'COMPLETED' ? 'Đã học xong' : step.status === 'IN_PROGRESS' ? 'Đang học' : 'Chưa mở'}</span>
+                  <span className="ui-badge" data-tone={step.status === 'COMPLETED' ? 'success' : undefined}>{stepLabels[step.status] ?? stepLabels.LOCKED}</span>
                   <h3>{step.lessonName}</h3>
                 </div>
               </div>
               {step.lessonDescription && <p>{step.lessonDescription}</p>}
               {step.status === 'LOCKED' && <p>Bài luyện tập mở sau khi em học xong bước trước. Em vẫn có thể xem nội dung để ôn bài.</p>}
               {step.lessonId && <div className="student-step-actions">
-                <Link className="student-learning-action student-learning-review-action" to={`/curriculum/lessons/${step.lessonId}?stepId=${step.id}`}>Xem bài học chi tiết <span aria-hidden="true">→</span></Link>
+                <Link className="ui-button" to={`/curriculum/lessons/${step.lessonId}?stepId=${step.id}`}>Xem bài học chi tiết</Link>
               </div>}
               {step.status === 'IN_PROGRESS' && <>
                 <p>Mục tiêu của bài này là đạt {step.targetScore}%.</p>
                 <p>Hoàn thành bước sau khi nộp bài luyện tập và đạt mục tiêu.</p>
                 <div className="student-step-actions">
-                  <Link className="student-learning-action" to={`/exercises/steps/${step.id}`}>Mở bài luyện tập <span aria-hidden="true">→</span></Link>
+                  <Link className="ui-button ui-button--primary" to={`/exercises/steps/${step.id}`}>Mở bài luyện tập</Link>
                 </div>
                 {(exercisesByStep[step.id] || []).length > 0 && <section className="student-step-exercises" aria-label="Bài tập đã tạo cho bài học này">
                   <h4>Bài tập đã tạo <span>({exercisesByStep[step.id].length})</span></h4>
@@ -105,18 +121,12 @@ export default function StudentLearningPathPage() {
         </details>)}
       </div>
     </section>}
-    {state === 'ready' && !currentPath && <section className="student-learning-card student-learning-complete">
-      <h2>{completedPath ? 'Em đã hoàn thành lộ trình!' : 'Em chưa có lộ trình học'}</h2>
-      <p>{completedPath ? 'Em có thể xem bài kiểm tra thầy cô đã giao.' : `Khi thầy cô tạo lộ trình cho em ở lớp ${selectedClassroom?.name || 'này'}, các bước học sẽ hiện ở đây.`}</p>
-      <Link className="student-learning-action" to="/assessments">Xem bài kiểm tra</Link>
-    </section>}
+    {state === 'ready' && !currentPath && <div className="ui-card student-learning-card">
+      <SystemState variant="empty" title={completedPath ? 'Em đã hoàn thành lộ trình!' : 'Em chưa có lộ trình học'}
+        description={completedPath ? 'Em có thể xem bài kiểm tra thầy cô đã giao.' : selectedClassroom
+          ? `Khi thầy cô tạo lộ trình cho lớp ${selectedClassroom.name}, các bước học của em sẽ hiện ở đây.`
+          : 'Lộ trình sẽ xuất hiện sau khi thầy cô thêm em vào lớp và giao bài ôn tập.'}
+        actions={<Link className="ui-button ui-button--primary" to="/assessments">Xem bài kiểm tra</Link>} />
+    </div>}
   </WorkspacePage>
-}
-
-function Gate({ title, description, signedOut }) {
-  return <main className="student-learning-shell"><section className="student-learning-card student-learning-complete student-learning-gate">
-    <h1>{title}</h1><p>{description}</p>
-    {signedOut && <Link className="student-learning-action" to="/login?returnTo=/my-learning-path">Đăng nhập</Link>}
-    <Link className="student-learning-back" to="/">Về trang chủ</Link>
-  </section></main>
 }

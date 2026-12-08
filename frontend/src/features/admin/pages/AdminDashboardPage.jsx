@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import SystemPage from '../../../app/layouts/SystemPage'
 import HomeHeader from '../../home/components/HomeHeader'
+import PageBack from '../../../shared/components/navigation/PageBack'
 import { getCurrentUser } from '../../auth/services/authApi'
 import { listAccounts } from '../../accounts/services/accountApi'
 import { getClassrooms } from '../../classrooms/services/classroomApi'
@@ -57,20 +59,19 @@ export default function AdminDashboardPage() {
   }, [revision])
 
   if (dashboard.status !== 'ready') {
-    return <main className="admin-dashboard-shell">
-      <section className="admin-dashboard-gate" aria-live="polite">
-        {dashboard.status === 'loading' ? <><span className="admin-dashboard-spinner" aria-hidden="true" /><p>Đang tải tổng quan quản trị…</p></>
-          : <>
-            <h1>{dashboard.status === 'signed-out' ? 'Đăng nhập để mở dashboard' : dashboard.status === 'forbidden' ? 'Dashboard dành cho quản trị viên' : 'Chưa tải được dữ liệu'}</h1>
-            <p>{dashboard.message || (dashboard.status === 'signed-out' ? 'Vui lòng đăng nhập bằng tài khoản quản trị viên.' : 'Tài khoản hiện tại không có quyền xem tổng quan hệ thống.')}</p>
-            <div className="admin-dashboard-gate-actions">
-              {dashboard.status === 'signed-out' && <Link to="/login?returnTo=/admin">Đăng nhập</Link>}
-              {dashboard.status === 'error' && <button type="button" onClick={() => setRevision(value => value + 1)}>Thử tải lại</button>}
-              <Link to="/">Về trang chủ</Link>
-            </div>
-          </>}
-      </section>
-    </main>
+    const messages = {
+      loading: ['Đang tải tổng quan quản trị…'],
+      'signed-out': ['Đăng nhập để xem tổng quan', 'Dùng tài khoản quản trị viên để tiếp tục.'],
+      forbidden: ['Trang dành cho quản trị viên', 'Tài khoản hiện tại không có quyền xem tổng quan hệ thống.'],
+      error: ['Chưa tải được tổng quan', 'Hãy thử tải lại để cập nhật số liệu hệ thống.'],
+    }
+    const [title, description] = messages[dashboard.status]
+    return <SystemPage variant={dashboard.status} title={title} description={description}
+      returnTo={dashboard.status === 'signed-out' ? '/admin' : undefined}
+      retry={dashboard.status === 'error' ? () => {
+        setDashboard(initialState)
+        setRevision(value => value + 1)
+      } : undefined} />
   }
 
   const { admin, stats } = dashboard
@@ -78,6 +79,7 @@ export default function AdminDashboardPage() {
     <HomeHeader user={admin} onLogout={() => setDashboard(initialState)} />
 
     <main id="noi-dung" tabIndex={-1} className="admin-dashboard-content">
+      <PageBack className="page-back--quiet page-back--content" />
       <section className="admin-dashboard-welcome">
         <div><span className="admin-dashboard-kicker">BẢNG ĐIỀU KHIỂN QUẢN TRỊ</span><h1>Xin chào, {admin.fullName}</h1><p>Theo dõi quy mô và các việc cần xử lý trên EduLearn.</p></div>
         <Link className="admin-dashboard-primary" to="/admin/accounts">Quản lý tài khoản <span aria-hidden="true">↗</span></Link>
