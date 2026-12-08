@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import SystemPage from '../../../app/layouts/SystemPage'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
+import Icon from '../../../shared/components/ui/Icon'
 import { getLessons, getSubjects, getTopics } from '../../academic/services/academicApi'
 import { getClassroomStudents } from '../../classrooms/services/classroomApi'
 import {
@@ -10,9 +11,11 @@ import {
   publishAssessment, saveAnswer, startAttempt, submitAttempt, updateQuestion,
 } from '../services/assessmentApi'
 import '../styles/assessments.css'
+import StudentAssessmentOverview from '../components/StudentAssessmentOverview'
 
 const types = { DIAGNOSTIC: 'Khảo sát đầu vào', PERIODIC: 'Định kỳ', PRACTICE: 'Luyện tập' }
 const emptyOption = () => ({ name: '', correct: false })
+const pendingStudentList = { items: null, failed: false }
 const emptyQuestionForm = () => ({ content: '', difficulty: 'EASY', score: '1', kind: 'MULTIPLE_CHOICE', allowMultiple: false, options: [emptyOption(), emptyOption()], blanks: [{ correctAnswer: '' }], correctAnswer: '', caseSensitive: false, explanation: '' })
 
 export default function AssessmentsPage() {
@@ -38,7 +41,10 @@ export default function AssessmentsPage() {
   const [activeAttempt, setActiveAttempt] = useState(null)
   const [answerDrafts, setAnswerDrafts] = useState({})
   const [result, setResult] = useState(null)
-  const [history, setHistory] = useState([])
+  const [studentAssessments, setStudentAssessments] = useState(pendingStudentList)
+  const [studentHistory, setStudentHistory] = useState(pendingStudentList)
+  const [assessmentRevision, setAssessmentRevision] = useState(0)
+  const [historyRevision, setHistoryRevision] = useState(0)
   const [resultClassId, setResultClassId] = useState('')
   const [resultStudents, setResultStudents] = useState([])
   const [resultStudentId, setResultStudentId] = useState('')
@@ -47,6 +53,8 @@ export default function AssessmentsPage() {
   const [settledHistory, setSettledHistory] = useState(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const studentHeading = useRef(null)
+  const previousStudentView = useRef(null)
   const isTeacher = user?.role === 'TEACHER'
   const resultStudentsLoading = isTeacher && Boolean(resultClassId)
     && (settledRoster?.classId !== resultClassId || settledRoster.requestedStudentId !== requestedStudentId)
@@ -54,6 +62,8 @@ export default function AssessmentsPage() {
     && (settledHistory?.studentId !== resultStudentId || settledHistory.classId !== resultClassId)
   const canManageQuestionBank = isTeacher || user?.role === 'ADMIN'
   const isStudent = user?.role === 'STUDENT'
+  const studentId = isStudent ? user.id : null
+  const studentView = isStudent ? (activeAttempt ? 'attempt' : result ? 'result' : 'list') : null
   const questionSubjects = user?.role === 'ADMIN'
     ? subjects.filter(subject => subject.shared)
     : subjects.filter(subject => !subject.shared)
@@ -132,10 +142,11 @@ export default function AssessmentsPage() {
       document.title = session?.role === 'ADMIN' ? 'Ngân hàng câu hỏi · EduLearn' : 'Bài kiểm tra · EduLearn'
       if (!['ADMIN', 'TEACHER', 'STUDENT'].includes(session?.role)) { setAccess('forbidden'); return }
       setAccess('allowed')
+      if (session.role === 'STUDENT') return
       try {
         const [tests, subjectItems] = await Promise.all([
           session.role === 'ADMIN' ? Promise.resolve([]) : getAssessments(),
-          session.role === 'STUDENT' ? Promise.resolve([]) : getSubjects(),
+          getSubjects(),
         ])
         if (!active) return
         setAssessments(tests); setSubjects(subjectItems)
@@ -152,11 +163,40 @@ export default function AssessmentsPage() {
           setResultClassId(current => classItems.some(item => String(item.id) === current)
             ? current
             : String(classItems.find(item => String(item.id) === requestedClassroomId)?.id ?? classItems[0]?.id ?? ''))
-        } else setHistory(await getAttemptHistory(session.id))
+        }
       } catch (error) { if (active) setNotice(error.message) }
     }).catch(error => { if (active) setAccess(error.status === 401 ? 'signed-out' : error.status === 403 ? 'forbidden' : 'error') })
     return () => { active = false }
   }, [requestedClassroomId])
+
+  useEffect(() => {
+    if (studentId == null) return
+    let active = true
+    getAssessments().then(items => {
+      if (active) setStudentAssessments({ items, failed: false })
+    }).catch(() => {
+      if (active) setStudentAssessments({ items: null, failed: true })
+    })
+    return () => { active = false }
+  }, [studentId, assessmentRevision])
+
+  useEffect(() => {
+    if (studentId == null) return
+    let active = true
+    getAttemptHistory(studentId).then(items => {
+      if (active) setStudentHistory({ items, failed: false })
+    }).catch(() => {
+      if (active) setStudentHistory({ items: null, failed: true })
+    })
+    return () => { active = false }
+  }, [studentId, historyRevision])
+
+  useEffect(() => {
+    if (studentView && previousStudentView.current && previousStudentView.current !== studentView) {
+      studentHeading.current?.focus()
+    }
+    previousStudentView.current = studentView
+  }, [studentView])
 
   useEffect(() => {
     if (!isTeacher || !resultClassId) return
@@ -267,6 +307,7 @@ export default function AssessmentsPage() {
   const openAttempt = test => safeAction(async () => {
     const isExistingAttempt = test.status === 'IN_PROGRESS'
     const attempt = isExistingAttempt ? test : await startAttempt(test.id)
+    if (!isExistingAttempt) setHistoryRevision(current => current + 1)
     const [assessment, saved] = await Promise.all([
       isExistingAttempt ? getAssessment(test.assessmentId) : Promise.resolve(test),
       getAttemptDraft(attempt.id),
@@ -287,12 +328,14 @@ export default function AssessmentsPage() {
   const saveDraft = () => safeAction(async () => {
     for (const question of currentQuestions) await saveAnswer(activeAttempt.id, questionPayload(question))
     setNotice('Đã lưu tạm các câu trả lời.')
+    setActiveAttempt(null)
   })
   const finishAttempt = () => safeAction(async () => {
     for (const question of currentQuestions) await saveAnswer(activeAttempt.id, questionPayload(question))
     const submitted = await submitAttempt(activeAttempt.id)
-    const details = await getAttemptResult(submitted.id)
-    setResult(details); setActiveAttempt(null); setHistory(await getAttemptHistory(user.id))
+    setActiveAttempt(null)
+    setHistoryRevision(current => current + 1)
+    setResult(await getAttemptResult(submitted.id))
   })
   const openResult = id => safeAction(async () => { setResult(await getAttemptResult(id)); setActiveAttempt(null) })
   const selectedCount = useMemo(() => selectedQuestions.length, [selectedQuestions])
@@ -302,15 +345,23 @@ export default function AssessmentsPage() {
   if (access === 'forbidden') return <SystemPage variant="forbidden" title="Bạn không có quyền mở trang kiểm tra" description="Hãy quay về trang chủ để xem các mục dành cho tài khoản của bạn." />
   if (access === 'error') return <SystemPage variant="error" title="Chưa mở được trang kiểm tra" description="Hãy thử tải lại trang." retry={() => window.location.reload()} />
 
-  return <WorkspacePage className={`${isStudent ? 'assessment-shell assessment-student' : 'assessment-shell'}${user?.role === 'ADMIN' ? ' assessment-admin-bank' : ''}`} user={user} onLogout={() => setUser(null)}>
-    <section className="assessment-heading">
+  const showStudentOverview = studentView === 'list'
+
+  return <WorkspacePage className={`${isStudent ? 'assessment-shell assessment-student' : 'assessment-shell'}${user?.role === 'ADMIN' ? ' assessment-admin-bank' : ''}${showStudentOverview ? ' student-assessment-overview' : ''}`}
+    user={user} onLogout={() => setUser(null)}
+    footer={showStudentOverview
+      ? <footer className="student-assessment-footer"><p>Em có thể xem điểm và đáp án sau khi nộp bài.</p></footer>
+      : undefined}>
+    <section className={`assessment-heading${showStudentOverview ? ' student-assessment-heading' : ''}`}>
       <div>
         {!isStudent && <p className="assessment-kicker">{user?.role === 'ADMIN' ? 'QUẢN LÝ NỘI DUNG' : 'KIỂM TRA VÀ ĐÁNH GIÁ'}</p>}
-        <h1>{activeAttempt ? 'Bài làm của em' : result ? 'Kết quả bài kiểm tra' : isStudent ? 'Bài kiểm tra của em' : user?.role === 'ADMIN' ? 'Ngân hàng câu hỏi' : 'Kiểm tra và đánh giá'}</h1>
+        <h1 ref={isStudent ? studentHeading : undefined} tabIndex={isStudent ? -1 : undefined}>
+          {activeAttempt ? 'Bài làm của em' : result ? 'Kết quả bài kiểm tra' : isStudent ? 'Bài kiểm tra của em' : user?.role === 'ADMIN' ? 'Ngân hàng câu hỏi' : 'Kiểm tra và đánh giá'}
+        </h1>
         {activeAttempt && <p>{activeAttempt.assessment.durationMinutes ? `Em có ${activeAttempt.assessment.durationMinutes} phút để làm bài.` : 'Bài này không giới hạn thời gian.'} Em có thể lưu bài để làm tiếp sau hoặc nộp khi đã xong.</p>}
         {!activeAttempt && !result && <p>{isStudent ? 'Làm bài thầy cô đã giao hoặc xem lại bài em đã nộp.' : user?.role === 'ADMIN' ? 'Quản lý câu hỏi trong chương trình học chung theo từng chủ đề và bài học.' : 'Tạo câu hỏi theo bài học, tổ chức bài kiểm tra và theo dõi tiến độ học tập.'}</p>}
       </div>
-      <span className="assessment-heading-mark" aria-hidden="true">✎</span>
+      <span className="assessment-heading-mark" aria-hidden="true">{showStudentOverview ? <Icon name="clipboard" /> : '✎'}</span>
     </section>
     {notice && <div className="assessment-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Đóng">×</button></div>}
 
@@ -406,11 +457,13 @@ export default function AssessmentsPage() {
       </section>}
     </div>}
 
-    {!activeAttempt && !result && isStudent && <div className="assessment-student-grid">
-      <section className="assessment-panel"><PanelTitle title="Bài thầy cô giao" />{assessments.length ? <div className="assessment-test-list">{assessments.map(test => <article className="assessment-test-item" key={test.id}><div><strong>{test.title}</strong><small>{test.questions.length} câu{test.durationMinutes ? ` · ${test.durationMinutes} phút` : ''}{test.maxAttempts ? ` · Tối đa ${test.maxAttempts} lượt` : ''}</small></div><button className="assessment-primary" disabled={busy} onClick={() => openAttempt(test)}>Bắt đầu làm bài</button></article>)}</div> : <Empty text="Khi thầy cô giao bài kiểm tra, em sẽ thấy bài ở đây." />}</section>
-      <section className="assessment-panel"><PanelTitle title="Các lần làm bài" />{history.length ? <div className="assessment-test-list">{history.map(item => <article className="assessment-test-item" key={item.id}><div><strong>{item.assessmentTitle}</strong><small>{new Date(item.submittedAt || item.startedAt).toLocaleDateString('vi-VN')} · {item.status === 'SUBMITTED' ? `${item.totalScore}/${item.maxScore} điểm` : 'Đang làm'}</small></div>{item.status === 'SUBMITTED' ? <button className="assessment-secondary" disabled={busy} onClick={() => openResult(item.id)}>Xem kết quả</button> : <button className="assessment-primary" disabled={busy} onClick={() => openAttempt(item)}>Làm tiếp</button>}</article>)}</div> : <Empty text="Các bài em đã bắt đầu hoặc đã nộp sẽ hiện ở đây." />}</section>
-    </div>}
-    {user?.role !== 'ADMIN' && <footer className="assessment-footer">Câu trả lời được chấm theo đáp án và quy tắc của từng dạng câu hỏi.</footer>}
+    {showStudentOverview && <StudentAssessmentOverview
+      assessments={studentAssessments.items} history={studentHistory.items}
+      assessmentsError={studentAssessments.failed} historyError={studentHistory.failed}
+      retryAssessments={() => { setStudentAssessments(pendingStudentList); setAssessmentRevision(current => current + 1) }}
+      retryHistory={() => { setStudentHistory(pendingStudentList); setHistoryRevision(current => current + 1) }}
+      busy={busy} onOpenAttempt={openAttempt} onOpenResult={openResult} />}
+    {user?.role !== 'ADMIN' && !showStudentOverview && <footer className="assessment-footer">Câu trả lời được chấm theo đáp án và quy tắc của từng dạng câu hỏi.</footer>}
   </WorkspacePage>
 }
 
