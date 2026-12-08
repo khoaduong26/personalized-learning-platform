@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { logoutAccount } from '../../auth/services/authApi'
 import { notifyAccountChanged } from '../../../shared/services/accountEvents'
 import { profilePathFor } from '../../../shared/utils/profilePath'
+import SystemState from '../../../shared/components/ui/SystemState'
+import PageBack from '../../../shared/components/navigation/PageBack'
 import { changePassword, getProfile, updateProfile, uploadAvatar } from '../services/profileApi'
 import { roleNames } from '../utils/profile'
 import AvatarEditor from '../components/AvatarEditor'
@@ -16,6 +18,7 @@ export default function ProfilePage({ teacherOnly = false }) {
   const { pathname } = useLocation()
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadFailure, setLoadFailure] = useState(null)
   const [reload, setReload] = useState(0)
   const [section, setSection] = useState('personal')
   const [busy, setBusy] = useState('')
@@ -34,8 +37,7 @@ export default function ProfilePage({ teacherOnly = false }) {
       setNotice(null)
     }).catch(failure => {
       if (failure.name === 'AbortError') return
-      if (failure.status === 401) navigate('/login?next=profile', { replace: true })
-      else setNotice({ type: 'error', text: failure.message })
+      setLoadFailure(failure.status ?? 0)
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [navigate, pathname, reload, teacherOnly])
@@ -81,8 +83,14 @@ export default function ProfilePage({ teacherOnly = false }) {
 
   function switchSection(next) { if (busy) return; setSection(next); setNotice(null) }
 
+  function retryProfile() {
+    setLoading(true)
+    setLoadFailure(null)
+    setReload(value => value + 1)
+  }
+
   return <main id="noi-dung" tabIndex={-1} className="profile-page home-container">
-    <Link className="profile-back" to="/"><ProfileIcon name="arrow" />Về trang chủ</Link>
+    <PageBack to="/" className="page-back--quiet" />
     <div className="profile-heading"><p className="home-eyebrow"><span className="eyebrow-dot" />{teacherOnly ? 'TÀI KHOẢN GIÁO VIÊN' : 'GÓC NHỎ CỦA BẠN'}</p>
       <h1>{teacherOnly ? 'Hồ sơ giáo viên' : 'Tài khoản của bạn'}<span>.</span></h1>
       <p>{teacherOnly ? 'Cập nhật thông tin liên hệ và quản lý bảo mật tài khoản của thầy cô.' : 'Quản lý thông tin cá nhân và giữ tài khoản luôn an toàn.'}</p>
@@ -90,8 +98,12 @@ export default function ProfilePage({ teacherOnly = false }) {
     {notice && <div className={`profile-notice ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>
       {notice.type === 'success' && <ProfileIcon name="check" />}<span>{notice.text}</span>
     </div>}
-    {loading ? <div className="profile-loading" role="status"><span className="profile-loading-dot" />Đang tải thông tin tài khoản…</div> : !user ?
-      <div className="profile-empty"><p>Chưa tải được hồ sơ của bạn.</p><button className="profile-button profile-button-primary" onClick={() => { setLoading(true); setReload(value => value + 1) }}>Thử lại</button></div> :
+    {loading ? <SystemState variant="loading" title="Đang tải thông tin tài khoản…" /> : !user ?
+      loadFailure === 401 ? <SystemState variant="signed-out" title="Đăng nhập để xem hồ sơ"
+        actions={<Link className="ui-button ui-button--primary" to="/login?next=profile">Đăng nhập</Link>} /> :
+      loadFailure === 403 ? <SystemState variant="forbidden" title="Bạn chưa có quyền xem hồ sơ này" /> :
+      <SystemState variant="error" title="Chưa tải được hồ sơ của bạn" description="Bạn có thể thử tải lại thông tin."
+        actions={<button type="button" className="ui-button ui-button--primary" onClick={retryProfile}>Thử tải lại</button>} /> :
       <div className="profile-layout">
         <aside className="profile-sidebar" aria-label="Tài khoản cá nhân">
           <div className="profile-identity"><AvatarEditor user={user} busy={!!busy} onSave={saveAvatar} onFailure={failure} />
