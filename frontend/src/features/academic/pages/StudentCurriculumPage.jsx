@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
+import SystemPage from '../../../app/layouts/SystemPage'
+import SystemState from '../../../shared/components/ui/SystemState'
 import { getAcademicSession, getAssignedProgramsByStudentClassroom, getLessons, getTopics } from '../services/academicApi'
 import '../styles/student-curriculum.css'
 
@@ -11,7 +13,7 @@ export default function StudentCurriculumPage() {
   const [subjects, setSubjects] = useState([])
   const [subjectId, setSubjectId] = useState('')
   const [state, setState] = useState('loading')
-  const [error, setError] = useState('')
+  const [sessionRevision, setSessionRevision] = useState(0)
   const [reloadKey, setReloadKey] = useState(0)
   const [content, setContent] = useState(null)
   const currentContent = content?.subjectId === subjectId && content.reloadKey === reloadKey ? content : null
@@ -36,13 +38,13 @@ export default function StudentCurriculumPage() {
         setSubjectId(String(programs[0]?.id ?? ''))
         setState('ready')
       } catch (loadError) {
-        if (active) { setError(loadError.message); setState('error') }
+        if (active) setState(loadError.status === 401 ? 'signed-out' : loadError.status === 403 ? 'forbidden' : 'error')
       }
     }).catch(loadError => {
-      if (active) setState(loadError.status === 401 ? 'signed-out' : 'error')
+      if (active) setState(loadError.status === 401 ? 'signed-out' : loadError.status === 403 ? 'forbidden' : 'error')
     })
     return () => { active = false }
-  }, [])
+  }, [sessionRevision])
 
   useEffect(() => {
     if (!subjectId) return
@@ -51,8 +53,8 @@ export default function StudentCurriculumPage() {
       const lessonEntries = await Promise.all(items.map(async topic => [topic.id, await getLessons(topic.id)]))
       if (!active) return
       setContent({ subjectId, reloadKey, topics: items, lessonsByTopic: Object.fromEntries(lessonEntries) })
-    }).catch(loadError => {
-      if (active) setContent({ subjectId, reloadKey, failed: true, error: loadError.message })
+    }).catch(() => {
+      if (active) setContent({ subjectId, reloadKey, failed: true })
     })
     return () => { active = false }
   }, [subjectId, reloadKey])
@@ -63,9 +65,15 @@ export default function StudentCurriculumPage() {
     setSubjectId(nextSubjectId)
   }
 
-  if (state === 'loading') return <main className="student-curriculum-shell"><p className="student-curriculum-state">Đang mở chương trình học…</p></main>
-  if (state === 'signed-out') return <Gate title="Đăng nhập để học lại" description="Đăng nhập bằng tài khoản học sinh để mở chương trình học." signedOut />
-  if (state === 'forbidden') return <Gate title="Trang dành cho học sinh" description="Tài khoản hiện tại không thể mở khu vực học lại." />
+  function retryCurriculum() {
+    setState('loading')
+    setSessionRevision(current => current + 1)
+  }
+
+  if (state === 'loading') return <SystemPage variant="loading" title="Đang mở chương trình học…" />
+  if (state === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để học lại" description="Dùng tài khoản học sinh để mở chương trình học." returnTo="/curriculum" />
+  if (state === 'forbidden') return <SystemPage variant="forbidden" title="Trang dành cho học sinh" description="Tài khoản hiện tại không có quyền mở khu vực học lại." />
+  if (state === 'error' && !student) return <SystemPage variant="error" title="Chưa mở được chương trình học" description="Em có thể thử tải lại trang." retry={retryCurriculum} />
 
   const selectedSubject = subjects.find(item => String(item.id) === subjectId)
   const selectedClassroom = classrooms.find(item => String(item.classroomId) === classroomId)
@@ -97,9 +105,10 @@ export default function StudentCurriculumPage() {
         <div className="student-curriculum-summary"><strong>{topics.length}</strong> chủ đề <span>·</span> <strong>{lessonCount}</strong> bài học</div>
       </section>
       {subjects.length ? <>
-        {currentContent?.error && <p className="student-curriculum-error" role="alert">{currentContent.error}</p>}
-        {!currentContent && <p className="student-curriculum-state" role="status">Đang tải các bài học…</p>}
-        {currentContent?.failed && <button className="student-curriculum-retry" type="button" onClick={() => setReloadKey(current => current + 1)}>Thử tải lại</button>}
+        {!currentContent && <SystemState variant="loading" title="Đang tải các bài học…" />}
+        {currentContent?.failed && <SystemState variant="error" title="Chưa tải được bài học"
+          description="Em có thể thử tải lại danh sách bài học."
+          actions={<button className="ui-button ui-button--primary" type="button" onClick={() => setReloadKey(current => current + 1)}>Thử tải lại</button>} />}
         {currentContent && !currentContent.failed && <>
         {!topics.length ? <section className="student-curriculum-empty"><h2>Chương trình chưa có chủ đề</h2><p>Thầy cô sẽ bổ sung nội dung học tập tại đây.</p></section> : <div className="student-curriculum-topics">
           {topics.map((topic, index) => {
@@ -117,10 +126,10 @@ export default function StudentCurriculumPage() {
         <p className="student-curriculum-subject-note">Lớp <strong>{selectedClassroom?.classroomName}</strong> · Chương trình <strong>{selectedSubject?.name}</strong></p>
         </>}
       </> : <section className="student-curriculum-empty"><h2>Lớp này chưa có chương trình được giao</h2><p>Giáo viên sẽ giao chương trình cho lớp {selectedClassroom?.classroomName}. Chương trình sẽ xuất hiện tại đây.</p><Link to="/my-learning-path">Quay lại lộ trình của em</Link></section>}
-    </> : state === 'error' ? <section className="student-curriculum-empty" role="alert"><h2>Chưa tải được chương trình</h2><p>{error || 'Em hãy thử tải lại trang.'}</p><button className="student-curriculum-retry" type="button" onClick={() => window.location.reload()}>Tải lại</button></section> : <section className="student-curriculum-empty"><h2>Chưa có lớp học</h2><p>Tài khoản của em chưa được xếp vào lớp nào. Hãy nhờ giáo viên thêm em vào lớp để nhận chương trình học.</p><Link to="/my-learning-path">Quay lại lộ trình của em</Link></section>}
+    </> : state === 'error'
+      ? <SystemState variant="error" title="Chưa tải được chương trình" description="Em có thể thử tải lại danh sách chương trình."
+        actions={<button className="ui-button ui-button--primary" type="button" onClick={retryCurriculum}>Thử tải lại</button>} />
+      : <SystemState variant="empty" title="Em chưa có lớp học" description="Hãy nhờ thầy cô thêm em vào lớp để nhận chương trình học."
+        actions={<Link className="ui-button" to="/my-learning-path">Về lộ trình của em</Link>} />}
   </WorkspacePage>
-}
-
-function Gate({ title, description, signedOut }) {
-  return <main className="student-curriculum-shell"><section className="student-curriculum-empty student-curriculum-gate"><h1>{title}</h1><p>{description}</p>{signedOut && <Link to="/login?returnTo=/curriculum">Đăng nhập</Link>}<Link to="/">Về trang chủ</Link></section></main>
 }
