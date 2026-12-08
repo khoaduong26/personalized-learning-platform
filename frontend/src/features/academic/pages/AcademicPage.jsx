@@ -8,11 +8,17 @@ import {
 import '../styles/academic.css'
 import '../styles/academic-lesson.css'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
+import Tabs from '../../../shared/components/ui/Tabs'
 import LessonSectionsEditor from '../components/LessonSectionsEditor'
 import { parseLearningSections, serializeLearningSections } from '../utils/lessonContent'
 
 const emptyForm = { name: '', description: '', images: [], sections: [] }
 const emptyLessonForm = { ...emptyForm, sections: [{ title: '', content: '' }] }
+
+const collectionTabs = [
+  { id: 'shared', label: 'Chương trình chung' },
+  { id: 'owned', label: 'Chương trình của tôi' },
+]
 
 export default function AcademicPage() {
   const [user, setUser] = useState(null)
@@ -202,6 +208,7 @@ export default function AcademicPage() {
   }
 
   const chooseCollection = next => {
+    if (next === collection) return
     setCollection(next)
     const nextSubjects = subjects.filter(item => next === 'shared' ? item.shared : !item.shared)
     setSubjectId(nextSubjects[0]?.id ?? null)
@@ -213,12 +220,7 @@ export default function AcademicPage() {
   if (access === 'signed-out') return <main className="academic-shell"><div className="academic-gate"><span className="academic-kicker">KHU VỰC GIÁO VIÊN</span><h1>Đăng nhập để quản lý chương trình học</h1><p>Trang này dành cho tài khoản giáo viên hoặc quản trị viên.</p><Link className="academic-primary" to="/login?returnTo=/academic">Đi đến đăng nhập</Link><Link className="academic-back" to="/">Về trang chủ</Link></div></main>
   if (access === 'forbidden') return <main className="academic-shell"><div className="academic-gate"><span className="academic-kicker">CHƯA ĐƯỢC CẤP QUYỀN</span><h1>Trang này dành cho giáo viên và quản trị viên</h1><p>{user?.fullName ? `Xin chào ${user.fullName}, ` : ''}tài khoản hiện tại không thể quản lý chương trình học.</p><Link className="academic-back" to="/">Về trang chủ</Link></div></main>
 
-  return <WorkspacePage className="academic-shell" user={user} onLogout={() => setUser(null)}>
-    <section className="academic-heading"><div><p className="academic-kicker">QUẢN LÝ NỘI DUNG HỌC TẬP</p><h1>Chương trình học</h1><p>{isTeacher ? 'Chương trình chung để tham khảo; bản của tôi để chỉnh sửa và sử dụng.' : 'Tổ chức môn học, chủ đề và bài học theo cấu trúc rõ ràng.'}</p></div><span className="academic-heading-mark" aria-hidden="true">✎</span></section>
-    {isTeacher && <div className="academic-collections" role="tablist" aria-label="Loại chương trình">
-      <button type="button" role="tab" aria-selected={collection === 'shared'} className={collection === 'shared' ? 'is-active' : ''} onClick={() => chooseCollection('shared')}><span>Chương trình chung</span><small>{subjects.filter(item => item.shared).length}</small></button>
-      <button type="button" role="tab" aria-selected={collection === 'owned'} className={collection === 'owned' ? 'is-active' : ''} onClick={() => chooseCollection('owned')}><span>Chương trình của tôi</span><small>{subjects.filter(item => !item.shared).length}</small></button>
-    </div>}
+  const collectionContent = <>
     {isTeacher && collection === 'shared' && <div className="academic-collection-hint"><strong>Chỉ xem</strong><span>Lưu một bản riêng để chỉnh sửa và giao cho lớp mà không ảnh hưởng giáo viên khác.</span></div>}
     <div className="academic-breadcrumb"><span>Chương trình học</span><span>›</span><strong>{subjects.find(item => item.id === subjectId)?.name || 'Chọn môn học'}</strong>{topicId && <><span>›</span><strong>{topics.find(item => item.id === topicId)?.name}</strong></>}</div>
     {notice && <div className="academic-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Đóng">×</button></div>}
@@ -264,6 +266,27 @@ export default function AcademicPage() {
         </AcademicGroup>
       </AcademicColumn>
     </section>
+  </>
+  const sharedCount = subjects.filter(item => item.shared).length
+  const tabs = collectionTabs.map(({ id, label }) => ({
+    id,
+    label: <>{label}<span className="ui-badge">{id === 'shared' ? sharedCount : subjects.length - sharedCount}</span></>,
+  }))
+
+  return <WorkspacePage className="academic-shell" user={user} onLogout={() => setUser(null)}>
+    <section className="academic-heading"><div><p className="academic-kicker">QUẢN LÝ NỘI DUNG HỌC TẬP</p><h1>Chương trình học</h1><p>{isTeacher ? 'Chương trình chung để tham khảo; bản của tôi để chỉnh sửa và sử dụng.' : 'Tổ chức môn học, chủ đề và bài học theo cấu trúc rõ ràng.'}</p></div><span className="academic-heading-mark" aria-hidden="true">✎</span></section>
+    {isTeacher ? <>
+      <div className="academic-collection-tabs">
+        <Tabs idPrefix="academic-collection" label="Loại chương trình"
+          items={tabs} value={collection} onChange={chooseCollection} />
+      </div>
+      {collectionTabs.map(({ id }) => (
+        <div key={id} role="tabpanel" id={'academic-collection-panel-' + id}
+          aria-labelledby={'academic-collection-tab-' + id} hidden={collection !== id} tabIndex={0}>
+          {collection === id && collectionContent}
+        </div>
+      ))}
+    </> : collectionContent}
     <footer className="academic-footer">Mỗi bài học có mã định danh riêng để liên kết với câu hỏi, bài làm và phân tích năng lực.</footer>
   </WorkspacePage>
 }
