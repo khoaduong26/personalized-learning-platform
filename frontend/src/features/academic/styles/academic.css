@@ -1,4 +1,4 @@
-.academic-shell { min-height: 100vh; color: #292533; background: #f7f6f2; padding: 0 clamp(18px, 5vw, 72px) 36px; }
+.academic-shell { min-height: 100vh; color: var(--color-text); background: var(--color-bg); padding: 0 clamp(18px, 5vw, 72px) 36px; }
 .academic-topbar { height: 76px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e7e2da; }
 .academic-brand { display: inline-flex; gap: 9px; align-items: center; color: #302a3c; text-decoration: none; font-size: 22px; font-weight: 800; letter-spacing: -.7px; }
 .academic-brand span { color: #9b7bba; font-size: 24px; }
@@ -51,7 +51,7 @@
 .academic-classroom-assignment strong { color: #3e3746; font-size: 11px; overflow-wrap: anywhere; }
 .academic-classroom-assignment > span small { color: #918a95; font-size: 10px; }
 .academic-classroom-assignment .academic-assigned-badge { flex: 0 0 auto; padding: 4px 6px; border-radius: 999px; background: #edf3e7; color: #55714a; font-size: 9px; font-weight: 750; }
-.academic-assignment-save { justify-self: start; min-height: 35px; padding: 0 12px; border: 0; border-radius: 8px; background: #705788; color: #fff; font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
+.academic-assignment-save { justify-self: start; min-height: 35px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--color-primary); color: var(--color-on-primary); font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
 .academic-assignment-save:disabled { opacity: .5; cursor: wait; }
 .academic-form { display: grid; gap: 10px; padding: 14px 0 13px; border-bottom: 1px solid #f0ede8; }
 .academic-form label { display: grid; gap: 6px; color: #615b66; font-size: 11px; font-weight: 700; }
@@ -59,8 +59,8 @@
 .academic-form textarea { resize: vertical; min-height: 53px; }
 .academic-form input:focus, .academic-form textarea:focus { border-color: #a58ab9; box-shadow: 0 0 0 3px #a58ab91c; }
 .academic-form-actions { display: flex; gap: 8px; }
-.academic-add { border: 0; border-radius: 8px; padding: 9px 12px; min-height: 36px; background: #705788; color: white; font-size: 11px; font-weight: 750; cursor: pointer; }
-.academic-add:hover:not(:disabled) { background: #604773; }
+.academic-add { border: 0; border-radius: 8px; padding: 9px 12px; min-height: 36px; background: var(--color-primary); color: var(--color-on-primary); font-size: 11px; font-weight: 750; cursor: pointer; }
+.academic-add:hover:not(:disabled) { background: var(--color-primary-hover); }
 .academic-add:disabled { opacity: .48; cursor: not-allowed; }
 .academic-cancel { border: 1px solid #e7e1e9; color: #675f6c; background: white; border-radius: 8px; padding: 8px 12px; font-size: 11px; cursor: pointer; }
 .academic-list { display: grid; gap: 8px; padding-top: 12px; }
@@ -87,7 +87,7 @@
 .academic-gate h1 { font-size: 30px; line-height: 1.2; }
 .academic-gate > p { color: #726d77; line-height: 1.6; font-size: 14px; }
 .academic-primary, .academic-back { display: inline-flex; align-items: center; min-height: 42px; margin: 11px 9px 0 0; text-decoration: none; font-size: 13px; }
-.academic-primary { padding: 0 16px; color: white; background: #705788; border-radius: 8px; font-weight: 750; }
+.academic-primary { padding: 0 16px; background: var(--color-primary); color: var(--color-on-primary); border-radius: 8px; font-weight: 750; }
 .academic-back { color: #69577a; }
 .academic-image-upload input { padding: 7px !important; background: #fcfbfd !important; }
 .academic-image-upload small { color: #918b95; font-size: 10px; font-weight: 500; line-height: 1.5; }

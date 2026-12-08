@@ -1,15 +1,14 @@
-import { NavLink } from 'react-router-dom'
-import NotificationCenter from '../notifications/NotificationCenter'
+import { Link, matchPath, useLocation } from 'react-router-dom'
 import './workspace-navigation.css'
 
 const links = [
   { to: '/', label: 'Trang chủ', end: true },
-  { to: '/my-learning-path', label: 'Lộ trình của em', studentOnly: true },
+  { to: '/my-learning-path', label: 'Lộ trình của em', studentOnly: true, relatedPath: '/exercises/steps/:stepId' },
   { to: '/curriculum', label: 'Học lại chương trình', studentOnly: true },
   { to: '/classrooms', label: 'Lớp học', staffOnly: true },
   { to: '/learning-paths', label: 'Lộ trình học sinh', teacherOnly: true },
   { to: '/academic', label: 'Chương trình', staffOnly: true },
-  { to: '/assessments', label: 'Kiểm tra' },
+  { to: '/assessments', label: 'Kiểm tra', labels: { ADMIN: 'Ngân hàng câu hỏi', STUDENT: 'Bài kiểm tra' } },
   { to: '/exercises/review', label: 'Duyệt bài tập', teacherOnly: true },
   { to: '/admin', label: 'Tổng quan', adminOnly: true, end: true },
   { to: '/admin/accounts', label: 'Tài khoản', adminOnly: true },
@@ -17,20 +16,24 @@ const links = [
 
 export default function WorkspaceNavigation({ role }) {
   const isStaff = role === 'TEACHER' || role === 'ADMIN'
+  const { pathname } = useLocation()
+  const visibleLinks = links.filter(link => (
+    (!link.staffOnly || isStaff) &&
+    (!link.teacherOnly || role === 'TEACHER') &&
+    (!link.adminOnly || role === 'ADMIN') &&
+    (!link.studentOnly || role === 'STUDENT')
+  ))
 
   return (
     <nav className="workspace-navigation" data-role={role} aria-label="Điều hướng khu vực học tập">
-      {links.filter(link => (
-        (!link.staffOnly || isStaff) &&
-        (!link.teacherOnly || role === 'TEACHER') &&
-        (!link.adminOnly || role === 'ADMIN') &&
-        (!link.studentOnly || role === 'STUDENT')
-      )).map(link => (
-        <NavLink key={link.to} to={link.to} end={link.end}>
-          {link.to === '/assessments' && role === 'ADMIN' ? 'Ngân hàng câu hỏi' : role === 'STUDENT' && link.to === '/assessments' ? 'Bài kiểm tra' : link.label}
-        </NavLink>
-      ))}
-      <NotificationCenter />
+      <ul className="site-nav-links">
+        {visibleLinks.map(link => {
+          const match = matchPath({ path: link.to, end: Boolean(link.end) }, pathname)
+          const related = link.relatedPath && matchPath(link.relatedPath, pathname)
+          const current = match || related ? (pathname === link.to ? 'page' : 'location') : undefined
+          return <li key={link.to}><Link to={link.to} aria-current={current}>{link.labels?.[role] ?? link.label}</Link></li>
+        })}
+      </ul>
     </nav>
   )
 }

@@ -695,6 +695,15 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     return state.masteryHistory.filter(item => item.masteryId === masteryId)
   }
 
+  match = route.match(/^\/api\/students\/(\d+)\/learning-paths\/classrooms$/)
+  if (match && method === 'GET') {
+    const student = requireActor(['STUDENT'])
+    if (student.id !== Number(match[1])) fail(403, 'Chỉ học sinh mới xem được danh sách lớp của mình.')
+    return state.classrooms.filter(item => item.studentIds.includes(student.id))
+      .map(({ id, name, schoolYear }) => ({ id, name, schoolYear }))
+      .sort((first, second) => first.name.localeCompare(second.name, 'vi'))
+  }
+
   match = route.match(/^\/api\/students\/(\d+)\/learning-paths(?:\/(\d+)\/steps\/(\d+))?(?:\/(generate))?$/)
   if (match) {
     const studentId = Number(match[1])
@@ -717,7 +726,8 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
       state.learningPaths.filter(item => item.studentId === studentId && item.status === 'ACTIVE')
         .forEach(item => { item.status = 'ARCHIVED'; item.updatedAt = new Date().toISOString() })
       const version = Math.max(0, ...state.learningPaths.filter(item => item.studentId === studentId).map(item => Number(item.version) || 0)) + 1
-      const pathItem = { id: nextId++, studentId, status: 'ACTIVE', version, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), steps: gaps.map((gap, index) => ({ id: nextId++, stepOrder: index + 1, status: index === 0 ? 'IN_PROGRESS' : 'LOCKED', targetScore: 70, lessonId: gap.lessonId, lessonName: lessonById(gap.lessonId)?.name || '' })) }
+      const classroomId = state.classrooms.find(item => item.studentIds.includes(studentId))?.id ?? null
+      const pathItem = { id: nextId++, studentId, classroomId, status: 'ACTIVE', version, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), steps: gaps.map((gap, index) => ({ id: nextId++, stepOrder: index + 1, status: index === 0 ? 'IN_PROGRESS' : 'LOCKED', targetScore: 70, lessonId: gap.lessonId, lessonName: lessonById(gap.lessonId)?.name || '' })) }
       state.learningPaths.unshift(pathItem)
       gaps.forEach(item => { item.status = 'IN_REMEDIATION' })
       return pathView(pathItem)

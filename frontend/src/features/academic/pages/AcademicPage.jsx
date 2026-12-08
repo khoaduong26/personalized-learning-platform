@@ -7,7 +7,7 @@ import {
 } from '../services/academicApi'
 import '../styles/academic.css'
 import '../styles/academic-lesson.css'
-import HomeHeader from '../../home/components/HomeHeader'
+import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import LessonSectionsEditor from '../components/LessonSectionsEditor'
 import { parseLearningSections, serializeLearningSections } from '../utils/lessonContent'
 
@@ -213,8 +213,7 @@ export default function AcademicPage() {
   if (access === 'signed-out') return <main className="academic-shell"><div className="academic-gate"><span className="academic-kicker">KHU VỰC GIÁO VIÊN</span><h1>Đăng nhập để quản lý chương trình học</h1><p>Trang này dành cho tài khoản giáo viên hoặc quản trị viên.</p><Link className="academic-primary" to="/login?returnTo=/academic">Đi đến đăng nhập</Link><Link className="academic-back" to="/">Về trang chủ</Link></div></main>
   if (access === 'forbidden') return <main className="academic-shell"><div className="academic-gate"><span className="academic-kicker">CHƯA ĐƯỢC CẤP QUYỀN</span><h1>Trang này dành cho giáo viên và quản trị viên</h1><p>{user?.fullName ? `Xin chào ${user.fullName}, ` : ''}tài khoản hiện tại không thể quản lý chương trình học.</p><Link className="academic-back" to="/">Về trang chủ</Link></div></main>
 
-  return <main id="noi-dung" tabIndex={-1} className="academic-shell">
-    <HomeHeader user={user} onLogout={() => setUser(null)} />
+  return <WorkspacePage className="academic-shell" user={user} onLogout={() => setUser(null)}>
     <section className="academic-heading"><div><p className="academic-kicker">QUẢN LÝ NỘI DUNG HỌC TẬP</p><h1>Chương trình học</h1><p>{isTeacher ? 'Chương trình chung để tham khảo; bản của tôi để chỉnh sửa và sử dụng.' : 'Tổ chức môn học, chủ đề và bài học theo cấu trúc rõ ràng.'}</p></div><span className="academic-heading-mark" aria-hidden="true">✎</span></section>
     {isTeacher && <div className="academic-collections" role="tablist" aria-label="Loại chương trình">
       <button type="button" role="tab" aria-selected={collection === 'shared'} className={collection === 'shared' ? 'is-active' : ''} onClick={() => chooseCollection('shared')}><span>Chương trình chung</span><small>{subjects.filter(item => item.shared).length}</small></button>
@@ -266,7 +265,7 @@ export default function AcademicPage() {
       </AcademicColumn>
     </section>
     <footer className="academic-footer">Mỗi bài học có mã định danh riêng để liên kết với câu hỏi, bài làm và phân tích năng lực.</footer>
-  </main>
+  </WorkspacePage>
 }
 
 function AcademicColumn({ title, count, hint, children }) {

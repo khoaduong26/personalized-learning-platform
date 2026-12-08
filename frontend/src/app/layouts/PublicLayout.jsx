@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import { HomeHeader, HomeFooter } from '../../features/home'
 import { getProfile } from '../../features/profile/services/profileApi'
 import { ACCOUNT_CHANGED } from '../../shared/services/accountEvents'
+import './public-layout.css'
 
 export default function PublicLayout() {
   const [user, setUser] = useState(null)
@@ -28,8 +29,8 @@ export default function PublicLayout() {
   }, [])
 
   return (
-    <div className="learning-home">
-      <HomeHeader user={user} onLogout={() => setUser(null)} />
+    <div className="learning-home public-layout">
+      <HomeHeader user={user} onLogout={() => setUser(null)} publicShell />
       <Outlet context={user} />
       <HomeFooter />
     </div>

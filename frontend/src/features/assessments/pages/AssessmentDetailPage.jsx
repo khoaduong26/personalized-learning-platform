@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import HomeHeader from '../../home/components/HomeHeader'
+import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import { createAssessmentCopies, deleteAssessmentFromBank, getAssessment, getAssessmentClassrooms, getAssessments, getAssessmentSession } from '../services/assessmentApi'
 import '../styles/assessments.css'
 
@@ -73,8 +73,7 @@ export default function AssessmentDetailPage() {
   if (state === 'not-found') return <DetailMessage title="Không tìm thấy bài kiểm tra" />
   if (state === 'error') return <DetailMessage title="Chưa tải được bài kiểm tra" />
 
-  return <main className="assessment-shell assessment-detail-shell">
-    <HomeHeader user={user} onLogout={() => setUser(null)} />
+  return <WorkspacePage className="assessment-shell assessment-detail-shell" user={user} onLogout={() => setUser(null)}>
     <header className="assessment-detail-heading">
       <Link to="/assessments" className="assessment-detail-back">← Quay lại kho bài kiểm tra</Link>
       <p className="assessment-kicker">CHI TIẾT BÀI KIỂM TRA</p>
@@ -119,7 +118,7 @@ export default function AssessmentDetailPage() {
       </article>)}
       {!assessment.questions.length && <p className="assessment-muted">Đề này chưa có câu hỏi.</p>}
     </section>
-  </main>
+  </WorkspacePage>
 }
 
 function DetailMessage({ title }) {

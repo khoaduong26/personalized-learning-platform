@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import HomeHeader from '../../home/components/HomeHeader'
+import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import LessonCurriculumToc from '../components/LessonCurriculumToc'
 import { getAcademicSession, getLesson } from '../services/academicApi'
 import { getLearningPaths } from '../../learningpath/services/learningPathApi'
@@ -49,8 +49,7 @@ export default function StudentLessonPage() {
   if (state === 'error') return <LessonGate title="Không tìm thấy bài học" description="Bài học không tồn tại hoặc em không có quyền xem bài này." />
 
   const sections = parseLearningSections(lesson.learningContent)
-  return <main id="noi-dung" tabIndex={-1} className="student-curriculum-shell">
-    <HomeHeader user={student} onLogout={() => setStudent(null)} />
+  return <WorkspacePage className="student-curriculum-shell" user={student} onLogout={() => setStudent(null)}>
     <div className="student-lesson-layout">
     <LessonCurriculumToc subjectId={lesson.subjectId} subjectName={lesson.subjectName} currentLessonId={lesson.id} lessonPathPrefix="/curriculum/lessons" />
     <article className="student-lesson-page">
@@ -62,7 +61,7 @@ export default function StudentLessonPage() {
       <footer className="student-lesson-actions"><Link to="/curriculum">← Xem các bài học</Link>{exerciseStepId && <Link className="student-lesson-exercise-action" to={`/exercises/steps/${exerciseStepId}`}>Tiếp theo: làm bài tập →</Link>}<Link to="/my-learning-path">Lộ trình của em</Link></footer>
     </article>
     </div>
-  </main>
+  </WorkspacePage>
 }
 
 function LessonImages({ images }) {

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import Field from '../../../shared/components/ui/Field'
+import Modal from '../../../shared/components/ui/Modal'
 import { initials, roleNames } from '../../profile/utils/profile.js'
 
 export default function AccountDialog({ dialog, adminId, pending, onClose, onSubmit }) {
-  const modal = useRef(null)
   const { kind, account } = dialog
   const editing = kind === 'edit'
   const confirming = kind === 'status'
@@ -17,13 +18,6 @@ export default function AccountDialog({ dialog, adminId, pending, onClose, onSub
     password: '',
   }))
   const [error, setError] = useState(null)
-
-  useEffect(() => {
-    const element = modal.current
-    element.showModal()
-    element.querySelector(confirming ? '[data-cancel]' : 'input')?.focus()
-    return () => element.close()
-  }, [confirming])
 
   function change(event) {
     const { name, value } = event.target
@@ -57,71 +51,54 @@ export default function AccountDialog({ dialog, adminId, pending, onClose, onSub
     }
   }
 
-  const field = name => {
-    const message = error?.fieldErrors?.[name]
-    return {
-      id: `account-${name}`,
-      name, value: form[name], onChange: change,
-      'aria-invalid': message ? true : undefined,
-      'aria-describedby': message ? `account-error-${name}` : undefined,
-    }
-  }
-  const errorFor = name => error?.fieldErrors?.[name] && (
-    <span className="accounts-field-error" id={`account-error-${name}`}>{error.fieldErrors[name]}</span>
-  )
+  const field = name => ({
+    id: `account-${name}`,
+    name,
+    value: form[name],
+    onChange: change,
+    error: error?.fieldErrors?.[name],
+  })
 
   return (
-    <dialog ref={modal} className="accounts-dialog" aria-labelledby="account-dialog-title"
-      onCancel={event => { event.preventDefault(); if (!pending) onClose() }}>
+    <Modal labelledBy="account-dialog-title" initialFocus={confirming ? '[data-cancel]' : '#account-fullName'}
+      pending={pending} onClose={onClose}>
       <div className="accounts-dialog-header">
         <h2 id="account-dialog-title">{title}</h2>
-        <button type="button" className="accounts-close" onClick={onClose} disabled={pending} aria-label="Đóng">×</button>
+        <button type="button" className="ui-button ui-button--icon" onClick={onClose} disabled={pending} aria-label="Đóng">×</button>
       </div>
-      <form onSubmit={submit}>
-        {confirming ? (
-          <div className="accounts-dialog-body">
-            <div className="accounts-identity">
-              <span className="accounts-avatar" aria-hidden="true">{initials(account.fullName)}</span>
-              <span><strong>{account.fullName}</strong><small>{account.email}</small></span>
+      <form className="accounts-dialog-form" onSubmit={submit}>
+        <div className="accounts-dialog-content">
+          {confirming ? (
+            <div className="accounts-dialog-body">
+              <div className="accounts-identity">
+                <span className="accounts-avatar" aria-hidden="true">{initials(account.fullName)}</span>
+                <span><strong>{account.fullName}</strong><small>{account.email}</small></span>
+              </div>
+              <p>{locking ? 'Tài khoản sẽ bị đăng xuất và không thể đăng nhập cho đến khi được mở khóa.'
+                : 'Tài khoản sẽ trở về trạng thái trước khi khóa. Nếu còn chờ xác minh email, người dùng cần hoàn tất xác minh để đăng nhập.'}</p>
             </div>
-            <p>{locking ? 'Tài khoản sẽ bị đăng xuất và không thể đăng nhập cho đến khi được mở khóa.'
-              : 'Tài khoản sẽ trở về trạng thái trước khi khóa. Nếu còn chờ xác minh email, người dùng cần hoàn tất xác minh để đăng nhập.'}</p>
-          </div>
-        ) : (
-          <fieldset className="accounts-dialog-body accounts-form" disabled={pending}>
-            <label htmlFor="account-fullName">Họ và tên
-              <input {...field('fullName')} required minLength={2} maxLength={120} autoComplete="off" />
-              {errorFor('fullName')}
-            </label>
-            <label htmlFor="account-email">Email
-              <input {...field('email')} type="email" required maxLength={190} autoComplete="off" />
-              {errorFor('email')}
-            </label>
-            <label htmlFor="account-phone">Số điện thoại
-              <input {...field('phone')} type="tel" maxLength={16} placeholder="Không bắt buộc" autoComplete="off" />
-              {errorFor('phone')}
-            </label>
-            <label htmlFor="account-role">Vai trò
-              <select {...field('role')} disabled={editing && account.id === adminId}>
+          ) : (
+            <fieldset className="accounts-dialog-body accounts-form" disabled={pending}>
+              <Field label="Họ và tên" {...field('fullName')} required minLength={2} maxLength={120} autoComplete="off" />
+              <Field label="Email" {...field('email')} type="email" required maxLength={190} autoComplete="off" />
+              <Field label="Số điện thoại" {...field('phone')} type="tel" maxLength={16} placeholder="Không bắt buộc" autoComplete="off" />
+              <Field label="Vai trò" {...field('role')} disabled={editing && account.id === adminId}>
                 {Object.entries(roleNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-              {errorFor('role')}
-            </label>
-            {!editing && <label htmlFor="account-password">Mật khẩu ban đầu
-              <input {...field('password')} type="password" required minLength={8} maxLength={128} autoComplete="new-password" />
-              <span className="accounts-field-hint">Từ 8 đến 128 ký tự.</span>
-              {errorFor('password')}
-            </label>}
-          </fieldset>
-        )}
-        {error && <p className="accounts-dialog-error" role="alert">{error.message}</p>}
+              </Field>
+              {!editing && <Field label="Mật khẩu ban đầu" hint="Từ 8 đến 128 ký tự." {...field('password')}
+                type="password" required minLength={8} maxLength={128} autoComplete="new-password" />}
+            </fieldset>
+          )}
+          {error && <p className="accounts-dialog-error" role="alert">{error.message}</p>}
+        </div>
         <div className="accounts-dialog-footer">
-          <button type="button" className="accounts-button accounts-secondary" data-cancel disabled={pending} onClick={onClose}>Hủy</button>
-          <button type="submit" className={`accounts-button ${locking ? 'accounts-danger' : 'accounts-primary'}`} disabled={pending}>
+          <button type="button" className="ui-button" data-cancel disabled={pending} onClick={onClose}>Hủy</button>
+          <button type="submit" className={`ui-button ${locking ? 'ui-button--danger' : 'ui-button--primary'}`}
+            disabled={pending} aria-busy={pending || undefined}>
             {pending ? 'Đang lưu…' : confirming ? title : editing ? 'Lưu thay đổi' : 'Tạo tài khoản'}
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   )
 }

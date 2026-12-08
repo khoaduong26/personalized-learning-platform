@@ -25,7 +25,7 @@
 .exercise-edit-form textarea, .exercise-edit-form input, .exercise-edit-form select { box-sizing: border-box; width: 100%; min-height: 40px; padding: 9px 10px; border: 1px solid #e4dfe7; border-radius: 8px; color: #38323f; background: white; font: inherit; font-size: 13px; font-weight: 450; resize: vertical; }
 .exercise-edit-row { display: grid; grid-template-columns: 1fr 150px; gap: 12px; }
 .exercise-primary, .exercise-secondary { display: inline-flex; justify-content: center; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
-.exercise-primary { border: 0; color: white; background: #705788; }
+.exercise-primary { border: 1px solid var(--color-border-control); background: var(--color-primary); color: var(--color-on-primary); }
 .exercise-secondary { border: 1px solid #e5dfea; color: #675574; background: #fff; }
 .exercise-primary:disabled, .exercise-secondary:disabled { opacity: .5; cursor: wait; }
 .exercise-notice { padding: 11px 14px; border: 1px solid #dce8d2; border-radius: 9px; background: #edf3e7; color: #3f5a37; font-size: 13px; }
@@ -63,8 +63,7 @@
 .exercise-review-class-heading { padding: 4px 2px; color: #736e78; }
 .exercise-review-class-heading span { color: #827095; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
 .exercise-review-class-heading h2 { margin: 4px 0 0; color: #302a3c; font-size: 20px; }
-.exercise-page > .home-header { width: 100vw; margin-inline: calc(50% - 50vw); padding-inline: clamp(16px, 5vw, 72px); box-sizing: border-box; }
-.exercise-review-page { box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 0 clamp(16px, 5vw, 72px) 56px; background: #f6f5f1; color: #2c2933; }
+.exercise-review-page { box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 0 clamp(16px, 5vw, 72px) 56px; background: var(--color-bg); color: var(--color-text); }
 .exercise-review-page .exercise-header { min-height: 72px; border-color: #e7e3dc; gap: 12px; }
 .exercise-review-page .exercise-brand { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 9px; color: #302a3c; font-size: 22px; letter-spacing: -.7px; }
 .exercise-review-page .exercise-review-brand-mark { padding: 0; border-radius: 0; background: transparent; color: #9b7bba; font-size: 24px; }

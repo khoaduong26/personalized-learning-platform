@@ -8,6 +8,7 @@ import { createAccount, listAccounts, setAccountLocked, updateAccount } from '..
 import '../styles/accounts.css'
 
 const statuses = { ACTIVE: 'Hoạt động', LOCKED: 'Đã khóa', PENDING_OTP: 'Chờ xác minh' }
+const statusTones = { ACTIVE: 'success', LOCKED: 'danger', PENDING_OTP: 'warning' }
 const defaultFilters = { keyword: '', role: '', status: '', page: 0 }
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
 const loginPath = '/login?returnTo=/admin/accounts'
@@ -100,10 +101,10 @@ export default function AccountsPage() {
             ? 'Đăng nhập bằng tài khoản quản trị viên để tiếp tục.'
             : 'Tài khoản hiện tại không có quyền quản lý người dùng.')}</p>
           <div className="accounts-gate-actions">
-            {session.state === 'signed-out' && <Link className="accounts-button accounts-primary" to={loginPath}>Đăng nhập</Link>}
-            {session.state === 'error' && <button type="button" className="accounts-button accounts-primary"
+            {session.state === 'signed-out' && <Link className="ui-button ui-button--primary" to={loginPath}>Đăng nhập</Link>}
+            {session.state === 'error' && <button type="button" className="ui-button ui-button--primary"
               onClick={() => { setSession({ state: 'loading' }); setSessionRevision(value => value + 1) }}>Thử lại</button>}
-            <Link className="accounts-button accounts-secondary" to="/">Về trang chủ</Link>
+            <Link className="ui-button" to="/">Về trang chủ</Link>
           </div>
         </>}
       </section>
@@ -124,35 +125,39 @@ export default function AccountsPage() {
             <h1>Quản lý tài khoản</h1>
             <p>Cập nhật thông tin người dùng, phân quyền và quản lý trạng thái đăng nhập.</p>
           </div>
-          <button type="button" className="accounts-button accounts-primary" onClick={() => setDialog({ kind: 'create' })}>
+          <button type="button" className="ui-button ui-button--primary" onClick={() => setDialog({ kind: 'create' })}>
             <span aria-hidden="true">＋</span> Thêm tài khoản
           </button>
         </div>
 
         {notice && <p className="accounts-notice" role="status">{notice}</p>}
 
-        <section className="accounts-panel" aria-labelledby="accounts-list-title" aria-busy={!current}>
+        <section className="ui-card accounts-panel" aria-labelledby="accounts-list-title" aria-busy={!current}>
           <div className="accounts-panel-head">
             <h2 id="accounts-list-title">Danh sách tài khoản</h2>
-            {data && <span className="accounts-count">{data.totalElements.toLocaleString('vi-VN')} tài khoản</span>}
+            {data && <span className="ui-badge">{data.totalElements.toLocaleString('vi-VN')} tài khoản</span>}
           </div>
           <div className="accounts-toolbar">
             <form className="accounts-search" onSubmit={search} role="search">
               <label className="accounts-sr-only" htmlFor="accounts-keyword">Tìm theo họ và tên hoặc email</label>
-              <input id="accounts-keyword" type="search" placeholder="Tìm theo họ và tên hoặc email" maxLength={190}
+              <input className="ui-control" id="accounts-keyword" type="search" placeholder="Tên hoặc email" maxLength={190}
                 value={keyword} onChange={event => setKeyword(event.target.value)} />
-              <button type="submit" className="accounts-button accounts-secondary">Tìm</button>
+              <button type="submit" className="ui-button">Tìm</button>
             </form>
             <div className="accounts-filters">
-              <select aria-label="Lọc theo vai trò" value={filters.role}
+              <select className="ui-control accounts-filter" aria-label="Lọc theo vai trò" value={filters.role}
+                data-filtered={filters.role ? '' : undefined}
                 onChange={event => setFilters(previous => ({ ...previous, role: event.target.value, page: 0 }))}>
-                <option value="">Tất cả vai trò</option>
+                <option value="">Mọi vai trò</option>
                 {Object.entries(roleNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
-              <select aria-label="Lọc theo trạng thái" value={filters.status}
+              <select className="ui-control accounts-filter accounts-filter--status" aria-label="Lọc theo trạng thái" value={filters.status}
+                data-filtered={filters.status ? '' : undefined}
                 onChange={event => setFilters(previous => ({ ...previous, status: event.target.value, page: 0 }))}>
-                <option value="">Tất cả trạng thái</option>
-                {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                <option value="">Mọi trạng thái</option>
+                {Object.entries(statuses).map(([value, label]) => (
+                  <option key={value} value={value} data-tone={statusTones[value]}>{label}</option>
+                ))}
               </select>
               {filtered && <button type="button" className="accounts-reset"
                 onClick={() => { setKeyword(''); setFilters(defaultFilters) }}>Xóa bộ lọc</button>}
@@ -162,14 +167,14 @@ export default function AccountsPage() {
           {!current && <p className="accounts-state" role="status">Đang tải danh sách tài khoản…</p>}
           {current?.error && <div className="accounts-state">
             <p role="alert">{current.error}</p>
-            <button type="button" className="accounts-button accounts-secondary" onClick={() => setListRevision(value => value + 1)}>Thử lại</button>
+            <button type="button" className="ui-button" onClick={() => setListRevision(value => value + 1)}>Thử lại</button>
           </div>}
           {data && data.items.length === 0 && <p className="accounts-state" role="status">
             {filtered ? 'Không tìm thấy tài khoản phù hợp.' : 'Chưa có tài khoản.'}
           </p>}
           {data && data.items.length > 0 && <>
-            <div className="accounts-table-wrap" tabIndex={0} role="region" aria-label="Bảng tài khoản">
-              <table className="accounts-table" role="table">
+            <div className="ui-table-region" tabIndex={0} role="region" aria-label="Bảng tài khoản">
+              <table className="ui-table accounts-table" role="table">
                 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Người dùng</th><th scope="col" role="columnheader">Vai trò</th><th scope="col" role="columnheader">Trạng thái</th>
                   <th scope="col" role="columnheader">Ngày tạo</th><th scope="col" role="columnheader">Thao tác</th></tr></thead>
                 <tbody role="rowgroup">
@@ -184,7 +189,7 @@ export default function AccountsPage() {
                         </div>
                       </th>
                       <td role="cell"><span className={`accounts-role accounts-role-${account.role.toLowerCase()}`}>{roleNames[account.role]}</span></td>
-                      <td role="cell" className="accounts-status-cell"><span className={`accounts-status accounts-status-${account.status.toLowerCase()}`}>{statuses[account.status]}</span></td>
+                      <td role="cell" className="accounts-status-cell"><span className="ui-badge" data-tone={statusTones[account.status]}>{statuses[account.status]}</span></td>
                       <td role="cell" className="accounts-date"><span aria-hidden="true">Ngày tạo</span>{account.createdAt ? dateFormat.format(new Date(account.createdAt)) : 'Chưa ghi nhận'}</td>
                       <td role="cell"><div className="accounts-row-actions">
                         <button type="button" onClick={() => setDialog({ kind: 'edit', account })} aria-label={`Sửa tài khoản ${account.fullName}`}>Chỉnh sửa</button>
@@ -199,9 +204,9 @@ export default function AccountsPage() {
             <div className="accounts-pagination">
               <span>{data.page * data.size + 1}–{data.page * data.size + data.items.length} / {data.totalElements.toLocaleString('vi-VN')} tài khoản</span>
               {data.totalPages > 1 && <nav aria-label="Phân trang danh sách tài khoản">
-                <button type="button" className="accounts-button accounts-secondary" disabled={data.page === 0} onClick={() => goToPage(data.page - 1)}>Trang trước</button>
+                <button type="button" className="ui-button" disabled={data.page === 0} onClick={() => goToPage(data.page - 1)}>Trang trước</button>
                 <span>Trang {data.page + 1}/{data.totalPages}</span>
-                <button type="button" className="accounts-button accounts-secondary" disabled={data.page + 1 === data.totalPages} onClick={() => goToPage(data.page + 1)}>Trang sau</button>
+                <button type="button" className="ui-button" disabled={data.page + 1 === data.totalPages} onClick={() => goToPage(data.page + 1)}>Trang sau</button>
               </nav>}
             </div>
           </>}

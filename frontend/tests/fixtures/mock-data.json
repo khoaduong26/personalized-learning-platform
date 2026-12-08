@@ -273,6 +273,7 @@
     {
       "id": 9701,
       "studentId": 9103,
+      "classroomId": 9201,
       "status": "ACTIVE",
       "version": 1,
       "createdAt": "2026-08-23T02:00:00Z",

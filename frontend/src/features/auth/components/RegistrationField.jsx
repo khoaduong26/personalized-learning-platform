@@ -1,9 +1,9 @@
-export default function RegistrationField({ label, name, error, ...props }) {
+import Field from '../../../shared/components/ui/Field'
+
+export default function RegistrationField(props) {
   return (
-    <label className="registration-field" htmlFor={name}>
-      <span>{label}</span>
-      <input id={name} name={name} required aria-invalid={!!error} aria-describedby={error ? `${name}-error` : undefined} {...props} />
-      {error && <small id={`${name}-error`} className="registration-field-error">{error}</small>}
-    </label>
+    <div className="registration-field">
+      <Field required {...props} />
+    </div>
   )
 }
