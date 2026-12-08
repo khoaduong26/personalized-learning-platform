@@ -28,9 +28,6 @@
 .student-curriculum-empty h1, .student-curriculum-empty h2 { margin: 0; color: #3c3345; font-size: 20px; }
 .student-curriculum-empty p { color: #827b87; line-height: 1.65; }
 .student-curriculum-empty-topic { margin: 0; padding: 17px 20px; color: #8a838e; font-size: 12px; }
-.student-curriculum-state { margin: 14vh auto; color: #776f7d; text-align: center; }
-.student-curriculum-error { padding: 12px 15px; border-radius: 9px; background: #fff1ef; color: #984d46; font-size: 12px; overflow-wrap: anywhere; }
-.student-curriculum-retry { min-height: 38px; border: 1px solid #e2d9e9; border-radius: 8px; padding: 0 13px; background: #fff; color: #665078; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
 .student-curriculum-subject-note { margin: 17px 2px; color: #837b88; font-size: 11px; }
 .student-curriculum-subject-note strong { color: #5c4c6e; }
 .student-curriculum-gate { margin-top: 15vh; }

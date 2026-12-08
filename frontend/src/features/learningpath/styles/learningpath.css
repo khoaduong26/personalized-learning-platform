@@ -50,7 +50,7 @@
 .student-learning-kicker { color: #81946d; font-size: 10px; font-weight: 850; letter-spacing: 2px; }
 .student-learning-hero h1 { margin: 8px 0; color: var(--color-text); font-size: clamp(29px, 5vw, 42px); letter-spacing: -1px; }
 .student-learning-hero > p:last-child { color: #778071; font-size: 13px; }
-.student-learning-card { max-width: 760px; margin: 0 auto; padding: clamp(18px, 4vw, 30px); border: 1px solid #e6e9df; border-radius: 18px; background: #fff; box-shadow: 0 12px 35px #4050350a; }
+.student-learning-card { max-width: 760px; margin: 0 auto; --ui-card-padding: clamp(18px, 4vw, 30px); }
 .student-learning-progress-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; }
 .student-learning-progress-heading span { color: #89987b; font-size: 9px; font-weight: 850; letter-spacing: 1.4px; }
 .student-learning-progress-heading h2 { margin: 6px 0 14px; color: #3d5036; font-size: clamp(17px, 3vw, 22px); }
@@ -65,8 +65,6 @@
 .student-learning-steps article { min-width: 0; padding: 16px; border: 1px solid #ebeee6; border-radius: 13px; background: #fff; }
 .student-learning-steps .step-in_progress article { border-color: #d5e1cc; background: #fbfdf9; }
 .student-step-heading { display: flex; justify-content: space-between; gap: 12px; }
-.student-step-heading > div > span { color: #92998b; font-size: 9px; font-weight: 850; letter-spacing: 1px; }
-.step-in_progress .student-step-heading > div > span { color: #6f8d5c; }
 .student-step-heading h3 { margin: 5px 0; color: #3f4b39; font-size: 16px; }
 .student-step-star { color: #e3b84d; font-size: 21px; }
 .student-learning-steps article p { margin: 6px 0 8px; color: #72796d; font-size: 12px; line-height: 1.6; }
@@ -74,11 +72,6 @@
 .student-exercise-link { display: inline-flex; justify-content: center; align-items: center; min-height: 38px; margin: 14px 9px 0 0; padding: 0 13px; border-radius: 9px; background: var(--color-primary); color: var(--color-on-primary); font-size: 12px; font-weight: 750; text-decoration: none; }
 .student-step-completion-note { display: block; margin-top: 8px; color: #778071 !important; font-size: 10px !important; font-weight: 600 !important; }
 .student-learning-message, .student-learning-error { max-width: 760px; margin: 0 auto 14px; }
-.student-learning-complete { text-align: center; padding-block: 44px; }
-.student-learning-complete > span { font-size: 36px; }
-.student-learning-complete h2, .student-learning-complete h1 { color: #44583b; }
-.student-learning-complete p { color: #778071; font-size: 13px; line-height: 1.6; }
-.student-learning-complete a { display: inline-block; margin-top: 12px; color: #688354; font-size: 12px; }
 .student-learning-footer { max-width: 760px; margin: 18px auto; color: #92998b; font-size: 11px; text-align: center; }
 .student-learning-shell .student-learning-topbar {
   height: auto;
@@ -88,15 +81,13 @@
 .student-learning-name { color: #495445; font-size: 14px; overflow-wrap: anywhere; }
 .student-learning-card h2 { color: #384e32; font-size: clamp(18px, 3vw, 23px); font-weight: 800; margin-bottom: 12px; }
 .student-learning-hero > p:last-child,
-.student-learning-steps article p,
-.student-learning-complete p {
+.student-learning-steps article p {
   color: #4d5947;
   font-size: 16px;
   line-height: 1.6;
 }
+.step-locked .ui-badge { background: var(--color-bg); color: var(--color-text-secondary); }
 .student-step-heading h3 { font-size: 19px; font-weight: 800; overflow-wrap: anywhere; }
-.student-step-heading > div > span,
-.step-in_progress .student-step-heading > div > span { color: #4d6245; font-size: 14px; letter-spacing: 0; }
 .student-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .student-step-exercises { margin-top: 14px; padding: 12px; border: 1px solid #e7e1eb; border-radius: 10px; background: #fbf9fc; }
 .student-step-exercises h4 { margin: 0 0 8px; color: #58466a; font-size: 13px; }
@@ -104,30 +95,8 @@
 .student-step-exercises ol { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .student-step-exercises li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; color: #6d5a80; font-size: 12px; }
 .student-step-exercises li p { margin: 0; color: #393340; line-height: 1.45; overflow-wrap: anywhere; }
-.student-learning-action,
-.student-step-actions button,
-.student-learning-back {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 9px 14px;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 750;
-  text-align: center;
-}
-.student-learning-action,
-.student-learning-complete .student-learning-action { background: var(--color-primary); color: var(--color-on-primary); }
-.student-learning-shell .student-learning-action:hover { background: var(--color-primary-hover); }
-.student-step-actions button,
-.student-learning-complete .student-learning-back { margin: 0; color: #426536; background: #eff4eb; }
-.student-learning-complete a { margin: 14px 5px 0; }
-.student-learning-complete .student-learning-back { margin: 14px 5px 0; }
-.student-learning-gate { position: relative; top: 7vh; }
 .student-learning-message, .student-learning-error { font-size: 15px; }
-.student-learning-shell :is(a, button):focus-visible { outline: 3px solid #604773; outline-offset: 2px; }
+.student-learning-shell :is(a, button):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 @media (max-width: 620px) { .learning-path-heading, .learning-path-toolbar { align-items: stretch; flex-direction: column; }.learning-path-toolbar button { align-self: flex-start; }.student-learning-shell { padding-inline: 14px; }.student-learning-sparkle { right: 2%; }.student-learning-topbar > div { gap: 9px; }.student-learning-steps > li { grid-template-columns: 30px minmax(0, 1fr); gap: 9px; }.student-step-marker { width: 30px; height: 30px; }.student-learning-steps article { padding: 13px; } }
 @media (max-width: 480px) {
   .student-step-actions > * { width: 100%; }
@@ -199,12 +168,9 @@
 .teacher-learning-paths-filter select { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid #dfe4da; border-radius: 9px; background: #fff; color: #302b35; padding: 9px 11px; font: inherit; }
 .teacher-learning-paths-filter > p { margin: 0; color: #6e7667; font-size: 13px; }
 .teacher-learning-paths-shell > .learning-path-panel { max-width: 900px; margin: 0 auto; padding: 18px; border: 1px solid #e4e8df; border-radius: 13px; background: #fff; }
-.teacher-learning-paths-state, .teacher-learning-paths-error, .teacher-learning-paths-empty { box-sizing: border-box; max-width: 900px; margin: 18px auto; padding: 20px; border: 1px solid #e4e8df; border-radius: 13px; background: #fff; color: #687162; line-height: 1.6; }
+.teacher-learning-paths-state, .teacher-learning-paths-error { box-sizing: border-box; max-width: 900px; margin: 18px auto; padding: 20px; border: 1px solid #e4e8df; border-radius: 13px; background: #fff; color: #687162; line-height: 1.6; }
 .teacher-learning-paths-error { border-color: #efd6d2; background: #fff7f5; color: #984d45; }
-.teacher-learning-paths-empty h1, .teacher-learning-paths-empty h2 { margin-top: 0; color: #3f5238; }
-.teacher-learning-paths-empty a { color: #5c744e; font-weight: 750; }
 .teacher-learning-paths-shell :is(a, button, select):focus-visible { outline: 3px solid #604773; outline-offset: 2px; }
 @media (max-width: 620px) { .teacher-learning-paths-shell { padding-inline: 14px; }.teacher-learning-paths-heading { padding-top: 28px; }.teacher-learning-paths-filter { align-items: stretch; flex-direction: column; }.teacher-learning-paths-filter label { width: 100%; } }
-.student-learning-class-picker { display: grid; gap: 8px; max-width: 420px; margin: 0 0 10px; color: #625b6b; font-weight: 700; }
-.student-learning-class-picker select { width: 100%; padding: 12px 14px; border: 1px solid #ded8e5; border-radius: 12px; background: #fff; color: #302a3c; font: inherit; }
+.student-learning-class-picker { max-width: 420px; margin: 0 0 10px; }
 .student-learning-class-context { margin: 10px 0 18px; color: #766d80; }

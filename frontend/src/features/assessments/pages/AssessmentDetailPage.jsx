@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
+import SystemPage from '../../../app/layouts/SystemPage'
 import { createAssessmentCopies, deleteAssessmentFromBank, getAssessment, getAssessmentClassrooms, getAssessments, getAssessmentSession } from '../services/assessmentApi'
 import '../styles/assessments.css'
 
@@ -36,7 +37,7 @@ export default function AssessmentDetailPage() {
           setState('ready')
         }
       } catch (error) {
-        if (active) setState(error.status === 404 ? 'not-found' : 'error')
+        if (active) setState(error.status === 404 ? 'not-found' : error.status === 403 ? 'forbidden' : error.status === 401 ? 'signed-out' : 'error')
       }
     }).catch(error => {
       if (active) setState(error.status === 401 ? 'signed-out' : 'error')
@@ -67,15 +68,15 @@ export default function AssessmentDetailPage() {
     finally { setBusy(false) }
   }
 
-  if (state === 'loading') return <main className="assessment-shell"><p role="status">Đang tải bài kiểm tra…</p></main>
-  if (state === 'signed-out') return <DetailMessage title="Đăng nhập để xem bài kiểm tra" />
-  if (state === 'forbidden') return <DetailMessage title="Trang dành cho giáo viên" />
-  if (state === 'not-found') return <DetailMessage title="Không tìm thấy bài kiểm tra" />
-  if (state === 'error') return <DetailMessage title="Chưa tải được bài kiểm tra" />
+  if (state === 'loading') return <SystemPage variant="loading" title="Đang tải bài kiểm tra…" />
+  if (state === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để xem bài kiểm tra" description="Dùng tài khoản giáo viên để mở nội dung đề." returnTo="/assessments" />
+  if (state === 'forbidden') return <SystemPage variant="forbidden" title="Bạn không có quyền xem đề này" description="Chỉ giáo viên có quyền với đề mới mở được trang chi tiết." backTo="/assessments" backLabel="Về trang Kiểm tra" />
+  if (state === 'not-found') return <SystemPage variant="not-found" title="Không tìm thấy bài kiểm tra" description="Đề có thể đã được xóa. Bạn có thể mở kho để chọn đề khác." backTo="/assessments" backLabel="Về kho bài kiểm tra" />
+  if (state === 'error') return <SystemPage variant="error" title="Chưa tải được bài kiểm tra" description="Hãy thử tải lại để mở đề." retry={() => window.location.reload()} backTo="/assessments" backLabel="Về kho bài kiểm tra" />
 
-  return <WorkspacePage className="assessment-shell assessment-detail-shell" user={user} onLogout={() => setUser(null)}>
+  return <WorkspacePage className="assessment-shell assessment-detail-shell" user={user} onLogout={() => setUser(null)}
+    backTo="/assessments" backLabel="Về kho bài kiểm tra">
     <header className="assessment-detail-heading">
-      <Link to="/assessments" className="assessment-detail-back">← Quay lại kho bài kiểm tra</Link>
       <p className="assessment-kicker">CHI TIẾT BÀI KIỂM TRA</p>
       <h1>{assessment.title}</h1>
       <p>{types[assessment.type] || assessment.type} · {assessment.questions.length} câu{assessment.durationMinutes ? ` · ${assessment.durationMinutes} phút` : ''}{assessment.maxAttempts ? ` · Tối đa ${assessment.maxAttempts} lượt` : ''}</p>
@@ -119,8 +120,4 @@ export default function AssessmentDetailPage() {
       {!assessment.questions.length && <p className="assessment-muted">Đề này chưa có câu hỏi.</p>}
     </section>
   </WorkspacePage>
-}
-
-function DetailMessage({ title }) {
-  return <main className="assessment-shell"><section className="assessment-gate"><h1>{title}</h1><Link to="/assessments">Quay lại bài kiểm tra</Link></section></main>
 }

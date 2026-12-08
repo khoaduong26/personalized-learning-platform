@@ -15,15 +15,12 @@
 }
 
 .not-found-content {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-4);
   width: min(100%, 37rem);
-  padding: clamp(20px, 5vw, 48px);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
+.not-found-content .system-state { padding: clamp(20px, 5vw, 48px); }
 
 .not-found .not-found-code {
   color: var(--color-on-primary);
@@ -34,84 +31,11 @@
   line-height: .94;
 }
 
-.not-found h1 {
+.not-found-code > span {
+  color: #765692;
+}
+
+.not-found .system-state .system-state-copy > h1 {
   font-size: clamp(1.5rem, 4vw, 2.5rem);
   line-height: 1.2;
-}
-
-.not-found-description {
-  max-width: 43ch;
-  color: var(--color-text-secondary);
-}
-
-.not-found .not-found-path {
-  width: min(100%, 30rem);
-  min-width: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-  color: var(--color-on-primary);
-  font-size: var(--text-sm);
-}
-
-.not-found-path > summary {
-  min-height: var(--control-height);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-}
-
-.not-found-path summary > code {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.not-found-path[open] summary > code {
-  display: none;
-}
-
-.not-found-path-full {
-  display: block;
-  padding: 0 var(--space-3) var(--space-2);
-  overflow-wrap: anywhere;
-}
-
-.not-found-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-2);
-}
-
-.not-found .not-found-actions a {
-  display: inline-grid;
-  place-items: center;
-  min-height: var(--control-height);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  font-weight: 600;
-}
-
-.not-found .not-found-home {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.not-found .not-found-home:hover {
-  background: var(--color-primary-hover);
-}
-
-.not-found .not-found-practice {
-  color: var(--color-on-primary);
-}
-
-.not-found .not-found-practice:hover {
-  background: var(--color-primary-soft);
-}
-
-.not-found :is(.not-found-actions a, .not-found-path summary):focus-visible {
-  outline: 2px solid var(--color-on-primary);
-  outline-offset: 2px;
 }

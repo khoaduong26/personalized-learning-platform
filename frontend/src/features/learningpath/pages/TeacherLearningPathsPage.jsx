@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
+import SystemPage from '../../../app/layouts/SystemPage'
+import SystemState from '../../../shared/components/ui/SystemState'
 import { getClassroomStudents, getClassrooms } from '../../classrooms/services/classroomApi'
 import LearningPathPanel from '../components/LearningPathPanel'
 import { getMySession } from '../services/learningPathApi'
@@ -34,7 +36,7 @@ export default function TeacherLearningPathsPage() {
         if (active) { setError(loadError.message); setAccess('error') }
       }
     }).catch(loadError => {
-      if (active) setAccess(loadError.status === 401 ? 'signed-out' : 'error')
+      if (active) setAccess(loadError.status === 401 ? 'signed-out' : loadError.status === 403 ? 'forbidden' : 'error')
     })
     return () => { active = false }
   }, [])
@@ -58,10 +60,11 @@ export default function TeacherLearningPathsPage() {
     setError('')
   }
 
-  if (access === 'loading') return <main className="teacher-learning-paths-shell"><p role="status">Đang mở trang quản lý lộ trình…</p></main>
-  if (access === 'signed-out') return <PathGate title="Đăng nhập để quản lý lộ trình" signedOut />
-  if (access === 'forbidden') return <PathGate title="Trang dành cho giáo viên" description="Chỉ giáo viên mới có thể quản lý lộ trình học sinh." />
-  if (access === 'error' && !classrooms.length) return <PathGate title="Chưa tải được danh sách lớp" description={error} />
+  if (access === 'loading') return <SystemPage variant="loading" title="Đang mở trang quản lý lộ trình…" />
+  if (access === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để quản lý lộ trình" description="Dùng tài khoản giáo viên để xem lộ trình theo lớp và học sinh." returnTo="/learning-paths" />
+  if (access === 'forbidden') return <SystemPage variant="forbidden" title="Trang dành cho giáo viên" description="Tài khoản hiện tại không có quyền quản lý lộ trình học sinh." />
+  if (access === 'error' && !classrooms.length) return <SystemPage variant="error" title="Chưa tải được danh sách lớp"
+    description={error || 'Hãy thử tải lại để mở danh sách lớp.'} retry={() => window.location.reload()} />
 
   const selectedClassroom = classrooms.find(item => String(item.id) === classroomId)
   return <WorkspacePage className="teacher-learning-paths-shell" user={teacher} onLogout={() => setTeacher(null)}>
@@ -83,14 +86,7 @@ export default function TeacherLearningPathsPage() {
       {rosterState === 'loading' ? <p className="teacher-learning-paths-state" role="status">Đang tải danh sách học sinh…</p>
         : rosterState === 'ready' ? <LearningPathPanel key={classroomId} students={students} classroomId={classroomId} classroomName={selectedClassroom?.name || ''} />
           : null}
-    </> : <section className="teacher-learning-paths-empty"><h2>Chưa có lớp học</h2><p>Tạo lớp hoặc tham gia quản lý một lớp để xem lộ trình học sinh.</p><Link to="/classrooms">Mở trang lớp học</Link></section>}
+    </> : <SystemState variant="empty" title="Chưa có lớp học" description="Tạo lớp hoặc tham gia quản lý một lớp để xem lộ trình học sinh."
+      actions={<Link className="ui-button ui-button--primary" to="/classrooms">Mở trang lớp học</Link>} />}
   </WorkspacePage>
-}
-
-function PathGate({ title, description, signedOut }) {
-  return <main className="teacher-learning-paths-shell"><section className="teacher-learning-paths-empty">
-    <h1>{title}</h1><p>{description || 'Đăng nhập bằng tài khoản giáo viên để xem lộ trình theo từng lớp và học sinh.'}</p>
-    {signedOut && <Link to="/login?returnTo=/learning-paths">Đăng nhập</Link>}
-    <Link to="/classrooms">Mở trang lớp học</Link>
-  </section></main>
 }

@@ -1,8 +1,6 @@
 .academic-lesson-shell { max-width: 1240px; margin: 0 auto; }
-.academic-lesson-back { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 20px 2px 14px; color: #89838e; font-size: 12px; }
-.academic-lesson-back a { color: #705788; font-weight: 750; text-decoration: none; }
-.academic-lesson-back span { overflow-wrap: anywhere; }
-.academic-lesson-back b { padding: 0 6px; color: #b2a9b8; }
+.academic-lesson-context { padding: 0 2px 14px; color: var(--color-text-secondary); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.academic-lesson-context b { padding: 0 6px; }
 .academic-lesson-card { max-width: 1240px; margin: 0 auto; padding: clamp(18px, 3vw, 30px); border: 1px solid #e8e3e9; border-radius: 16px; background: #fff; box-shadow: 0 8px 26px #44394d08; }
 .academic-lesson-layout { display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); align-items: start; gap: clamp(20px, 3vw, 38px); }
 .academic-lesson-layout.is-editing { grid-template-columns: minmax(0, 1fr); }

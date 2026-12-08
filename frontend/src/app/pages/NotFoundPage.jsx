@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import PageBack from '../../shared/components/navigation/PageBack'
+import SystemState from '../../shared/components/ui/SystemState'
 import './not-found.css'
 
 export default function NotFoundPage() {
-  const { pathname } = useLocation()
-
   useEffect(() => {
     const previousTitle = document.title
     document.title = 'Không tìm thấy trang · EduLearn'
@@ -12,21 +12,16 @@ export default function NotFoundPage() {
   }, [])
 
   return (
-    <main id="noi-dung" tabIndex={-1} className="not-found" aria-labelledby="not-found-title">
+    <main id="noi-dung" tabIndex={-1} className="not-found">
       <div className="not-found-content">
-        <p className="not-found-code">404</p>
-        <h1 id="not-found-title">Không tìm thấy trang</h1>
-        <p className="not-found-description">
-          Có thể đường dẫn đã thay đổi hoặc địa chỉ bị nhập sai. Bạn có thể quay về trang chủ hoặc thử một bài Toán lớp 2.
-        </p>
-        <div className="not-found-actions">
-          <Link className="not-found-home" to="/">Về trang chủ</Link>
-          <Link className="not-found-practice" to="/#thu-suc">Thử bài Toán</Link>
-        </div>
-        <details className="not-found-path">
-          <summary>Địa chỉ đã mở <code aria-hidden="true">{pathname}</code></summary>
-          <code className="not-found-path-full">{pathname}</code>
-        </details>
+        <SystemState page variant="not-found" title="Không tìm thấy trang"
+          description="Đường dẫn có thể đã thay đổi. Bạn có thể quay về trang chủ để tiếp tục."
+          mark={<p className="not-found-code">4<span>0</span>4</p>}
+          actions={<>
+            <Link className="ui-button ui-button--primary" to="/">Về trang chủ</Link>
+            <PageBack />
+            <Link className="ui-button" to="/#thu-suc">Thử bài Toán</Link>
+          </>} />
       </div>
     </main>
   )

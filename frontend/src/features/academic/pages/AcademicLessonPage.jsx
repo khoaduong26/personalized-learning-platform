@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
+import SystemPage from '../../../app/layouts/SystemPage'
 import LessonSectionsEditor from '../components/LessonSectionsEditor'
 import LessonCurriculumToc from '../components/LessonCurriculumToc'
 import { getAcademicSession, getLesson, getSubjects, updateLesson, uploadLessonImage } from '../services/academicApi'
@@ -37,7 +38,7 @@ export default function AcademicLessonPage() {
       setForm(toForm(item))
       document.title = `${item.name} · EduLearn`
       setState('ready')
-    }).catch(error => { if (active) setState(error.status === 401 ? 'signed-out' : error.status === 403 ? 'forbidden' : 'error') })
+    }).catch(error => { if (active) setState(error.status === 401 ? 'signed-out' : error.status === 403 ? 'forbidden' : error.status === 404 ? 'not-found' : 'error') })
     return () => { active = false }
   }, [lessonId])
 
@@ -76,14 +77,18 @@ export default function AcademicLessonPage() {
     }
   }
 
-  if (state === 'loading') return <main className="academic-shell"><p className="academic-state">Đang mở bài học…</p></main>
-  if (state !== 'ready') return <Gate state={state} />
+  if (state === 'loading') return <SystemPage variant="loading" title="Đang mở bài học…" />
+  if (state === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để mở bài học" returnTo="/academic" />
+  if (state === 'forbidden') return <SystemPage variant="forbidden" title="Bạn không có quyền xem bài học" description="Dùng tài khoản có quyền quản lý chương trình để tiếp tục." />
+  if (state === 'not-found') return <SystemPage variant="not-found" title="Không tìm thấy bài học" backTo="/academic" backLabel="Về chương trình học" />
+  if (state === 'error') return <SystemPage variant="error" title="Chưa tải được bài học" retry={() => window.location.reload()} backTo="/academic" backLabel="Về chương trình học" />
 
   const beforeImages = editing ? form.images.filter(image => image.placement === 'BEFORE_CONTENT') : (lesson.images || []).filter(image => image.placement === 'BEFORE_CONTENT')
   const afterImages = editing ? form.images.filter(image => image.placement === 'AFTER_CONTENT') : (lesson.images || []).filter(image => image.placement === 'AFTER_CONTENT')
   const sections = parseLearningSections(lesson.learningContent)
-  return <WorkspacePage className="academic-shell academic-lesson-shell" user={user} onLogout={() => setUser(null)}>
-    <div className="academic-lesson-back"><Link to="/academic">← Quay lại chương trình học</Link><span>{lesson.subjectName} <b>›</b> {lesson.topicName}</span></div>
+  return <WorkspacePage className="academic-shell academic-lesson-shell" user={user} onLogout={() => setUser(null)}
+    backTo="/academic" backLabel="Về chương trình học">
+    <div className="academic-lesson-context">{lesson.subjectName} <b>›</b> {lesson.topicName}</div>
     {notice && <div className="academic-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Đóng">×</button></div>}
     <article className="academic-lesson-card">
       <div className={`academic-lesson-layout${editing ? ' is-editing' : ''}`}>
@@ -159,10 +164,4 @@ function LessonImages({ id, title, images }) {
   return <section id={id} className="academic-lesson-image-section"><h2>{title}</h2><div className="academic-lesson-images">{images.map((image, index) => <figure key={`${image.url}-${index}`} className={`is-${image.alignment.toLowerCase()} is-${image.displaySize.toLowerCase()}`}>
     <img src={image.url} alt={image.altText || image.caption || 'Hình minh họa bài học'} loading="lazy" />{image.caption && <figcaption>{image.caption}</figcaption>}
   </figure>)}</div></section>
-}
-
-function Gate({ state }) {
-  const signedOut = state === 'signed-out'
-  const title = signedOut ? 'Đăng nhập để xem bài học' : state === 'forbidden' ? 'Trang dành cho giáo viên và quản trị viên' : 'Không tìm thấy bài học'
-  return <main className="academic-shell"><section className="academic-gate"><h1>{title}</h1><p>{state === 'error' ? 'Bài học không tồn tại hoặc tài khoản không có quyền xem.' : 'Đăng nhập bằng tài khoản giáo viên hoặc quản trị viên để tiếp tục.'}</p>{signedOut && <Link className="academic-primary" to="/login?returnTo=/academic">Đăng nhập</Link>}<Link className="academic-back" to="/academic">Quay lại chương trình học</Link></section></main>
 }

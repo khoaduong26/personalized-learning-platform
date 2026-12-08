@@ -1,7 +1,5 @@
 .profile-page { padding-top: 30px; padding-bottom: 80px; min-height: 75vh; }
-.profile-back { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: var(--muted) !important; }
 .profile-icon { width: 20px; height: 20px; flex-shrink: 0; }
-.profile-back:hover { color: var(--purple) !important; }
 .profile-heading { margin: 27px 0 32px; }
 .profile-heading h1 { font-size: clamp(30px, 3vw, 40px); letter-spacing: -1.2px; margin: 10px 0 12px; }
 .profile-heading h1 > span { color: var(--purple); }
@@ -117,9 +115,6 @@
 .profile-google-info h3 { font-size: 19px; margin: 15px 0 12px; }
 .profile-google-info p { color: var(--muted); font-size: 14px; margin-bottom: 23px; }
 .profile-security-symbol { display: grid; place-items: center; width: 55px; height: 55px; border-radius: 17px; color: #5d7648; background: #edf3e5; }
-.profile-loading, .profile-empty { padding: 70px 25px; text-align: center; background: #fffefa; border: 1px solid #e6dfd5; border-radius: 22px; font-size: 14px; color: var(--muted); }
-.profile-empty .profile-button { margin-top: 20px; }
-.profile-loading-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--purple); margin-right: 12px; }
 .home-account-menu { position: relative; z-index: 5; }
 .home-account-menu summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; padding: 6px 12px 6px 6px; border: 1px solid #e3dbeb; background: #fffefa; border-radius: 30px; font-size: 13px; font-weight: 600; transition: border-color .15s, background .15s; }
 .home-account-menu summary:hover, .home-account-menu[open] summary { background: #f6f1fa; border-color: #c5b3d6; }
