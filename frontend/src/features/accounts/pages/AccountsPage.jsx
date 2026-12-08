@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import Toast from '../../../shared/components/ui/Toast'
 import HomeHeader from '../../home/components/HomeHeader'
 import { getCurrentUser } from '../../auth/services/authApi.js'
 import { initials, roleNames } from '../../profile/utils/profile.js'
@@ -130,7 +131,7 @@ export default function AccountsPage() {
           </button>
         </div>
 
-        {notice && <p className="accounts-notice" role="status">{notice}</p>}
+        <Toast title={notice} tone="success" placement="bottom" onDismiss={() => setNotice('')} />
 
         <section className="ui-card accounts-panel" aria-labelledby="accounts-list-title" aria-busy={!current}>
           <div className="accounts-panel-head">

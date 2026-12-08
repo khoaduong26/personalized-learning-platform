@@ -149,7 +149,6 @@
 .accounts-state p { margin: 0; }
 .accounts-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 13px 22px; border-top: 1px solid var(--accounts-border); color: var(--accounts-muted); font-size: 12px; }
 .accounts-pagination nav { display: flex; align-items: center; gap: 8px; }
-.accounts-notice { margin: 0 0 14px; border: 1px solid #dce9df; border-radius: 8px; background: #edf6ee; color: #315b41; padding: 11px 14px; font-size: 13px; }
 
 .accounts-dialog-header, .accounts-dialog-footer { display: flex; align-items: center; gap: 10px; padding: 14px 20px; }
 .accounts-dialog-header, .accounts-dialog-footer { flex: none; }
