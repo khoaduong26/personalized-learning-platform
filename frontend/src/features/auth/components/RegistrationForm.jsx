@@ -22,10 +22,10 @@ export default function RegistrationForm({ form, busy, fieldErrors, googleEnable
           <RegistrationField label="Nhập lại mật khẩu" name="confirmPassword" type="password" value={form.confirmPassword} onChange={update} autoComplete="new-password" minLength={8} maxLength={128} error={fieldErrors.confirmPassword} />
         </div>
         <p className="registration-hint">Mật khẩu từ 8 đến 128 ký tự. Với học sinh nhỏ tuổi, hãy nhờ phụ huynh hỗ trợ đăng ký.</p>
-        <button className="registration-primary" type="submit">{busy ? 'Đang gửi mã xác minh…' : 'Đăng ký bằng email →'}</button>
+        <button className="ui-button ui-button--primary" type="submit" aria-busy={busy || undefined}>{busy ? 'Đang gửi mã xác minh…' : 'Đăng ký bằng email →'}</button>
       </fieldset>
       <div className="registration-divider"><span>hoặc</span></div>
-      <button className="registration-google" type="button" disabled={busy || !googleEnabled}
+      <button className="ui-button" type="button" disabled={busy || !googleEnabled}
         onClick={() => window.location.assign(`/api/auth/google?role=${form.role}`)}>
         Tiếp tục với Google
       </button>

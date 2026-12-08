@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import HomeHeader from '../../home/components/HomeHeader'
+import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import { getAssessmentSession } from '../../assessments/services/assessmentApi'
 import { getClassrooms } from '../../classrooms/services/classroomApi'
 import {
@@ -153,8 +153,7 @@ function ExerciseWorkspace({ stepId }) {
     {access === 'missing-step' ? <Link to="/my-learning-path">Về lộ trình của em</Link> : <Link to="/">Về trang chủ</Link>}
   </section></main>
 
-  return <main id="noi-dung" tabIndex={-1} className={stepId ? 'exercise-page exercise-student' : 'exercise-page exercise-review-page'}>
-    <HomeHeader user={user} onLogout={() => setUser(null)} />
+  return <WorkspacePage className={stepId ? 'exercise-page exercise-student' : 'exercise-page exercise-review-page'} user={user} onLogout={() => setUser(null)}>
     <section className="exercise-heading">
       {!stepId && <p className="exercise-kicker">KHO BÀI TẬP · DUYỆT NỘI DUNG</p>}
       <h1>{stepId ? 'Bài luyện tập của em' : 'Duyệt bài tập'}</h1>
@@ -261,5 +260,5 @@ function ExerciseWorkspace({ stepId }) {
       </article>
       <Link className="exercise-primary" to="/my-learning-path">Về lộ trình của em</Link>
     </section>}
-  </main>
+  </WorkspacePage>
 }

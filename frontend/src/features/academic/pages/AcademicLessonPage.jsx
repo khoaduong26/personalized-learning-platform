@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import HomeHeader from '../../home/components/HomeHeader'
+import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import LessonSectionsEditor from '../components/LessonSectionsEditor'
 import LessonCurriculumToc from '../components/LessonCurriculumToc'
 import { getAcademicSession, getLesson, getSubjects, updateLesson, uploadLessonImage } from '../services/academicApi'
@@ -82,8 +82,7 @@ export default function AcademicLessonPage() {
   const beforeImages = editing ? form.images.filter(image => image.placement === 'BEFORE_CONTENT') : (lesson.images || []).filter(image => image.placement === 'BEFORE_CONTENT')
   const afterImages = editing ? form.images.filter(image => image.placement === 'AFTER_CONTENT') : (lesson.images || []).filter(image => image.placement === 'AFTER_CONTENT')
   const sections = parseLearningSections(lesson.learningContent)
-  return <main id="noi-dung" tabIndex={-1} className="academic-shell academic-lesson-shell">
-    <HomeHeader user={user} onLogout={() => setUser(null)} />
+  return <WorkspacePage className="academic-shell academic-lesson-shell" user={user} onLogout={() => setUser(null)}>
     <div className="academic-lesson-back"><Link to="/academic">← Quay lại chương trình học</Link><span>{lesson.subjectName} <b>›</b> {lesson.topicName}</span></div>
     {notice && <div className="academic-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Đóng">×</button></div>}
     <article className="academic-lesson-card">
@@ -109,7 +108,7 @@ export default function AcademicLessonPage() {
       </div>
       </div>
     </article>
-  </main>
+  </WorkspacePage>
 }
 
 function toForm(lesson) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import HomeHeader from '../../home/components/HomeHeader'
+import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import { getClassroomStudents, getClassrooms } from '../../classrooms/services/classroomApi'
 import LearningPathPanel from '../components/LearningPathPanel'
 import { getMySession } from '../services/learningPathApi'
@@ -64,8 +64,7 @@ export default function TeacherLearningPathsPage() {
   if (access === 'error' && !classrooms.length) return <PathGate title="Chưa tải được danh sách lớp" description={error} />
 
   const selectedClassroom = classrooms.find(item => String(item.id) === classroomId)
-  return <main className="teacher-learning-paths-shell">
-    <HomeHeader user={teacher} onLogout={() => setTeacher(null)} />
+  return <WorkspacePage className="teacher-learning-paths-shell" user={teacher} onLogout={() => setTeacher(null)}>
     <section className="teacher-learning-paths-heading">
       <p className="teacher-learning-paths-kicker">QUẢN LÝ LỚP HỌC</p>
       <h1>Lộ trình học sinh</h1>
@@ -85,7 +84,7 @@ export default function TeacherLearningPathsPage() {
         : rosterState === 'ready' ? <LearningPathPanel key={classroomId} students={students} classroomId={classroomId} classroomName={selectedClassroom?.name || ''} />
           : null}
     </> : <section className="teacher-learning-paths-empty"><h2>Chưa có lớp học</h2><p>Tạo lớp hoặc tham gia quản lý một lớp để xem lộ trình học sinh.</p><Link to="/classrooms">Mở trang lớp học</Link></section>}
-  </main>
+  </WorkspacePage>
 }
 
 function PathGate({ title, description, signedOut }) {

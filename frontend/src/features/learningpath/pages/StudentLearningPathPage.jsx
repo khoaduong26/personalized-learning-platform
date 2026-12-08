@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import HomeHeader from '../../home/components/HomeHeader'
+import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import { getLearningPaths, getMySession, getStudentClassrooms } from '../services/learningPathApi'
 import { getStepExercises } from '../../exercises/services/exerciseApi'
 import { groupStepsByTopic } from '../utils/groupStepsByTopic'
@@ -53,8 +53,7 @@ export default function StudentLearningPathPage() {
   const completedPath = classPaths.some(path => path.status === 'COMPLETED')
   const topicGroups = groupStepsByTopic(currentPath?.steps)
   const selectedClassroom = classrooms.find(item => String(item.id) === selectedClassroomId)
-  return <main id="noi-dung" tabIndex={-1} className="student-learning-shell">
-    <HomeHeader user={student} onLogout={() => setStudent(null)} />
+  return <WorkspacePage className="student-learning-shell" user={student} onLogout={() => setStudent(null)}>
     <section className="student-learning-hero"><h1>Lộ trình của em</h1><p>Xem bước đang học và mở bài luyện tập của em.</p></section>
     {classrooms.length > 0 && <label className="student-learning-class-picker">Lớp học
       <select aria-label="Chọn lớp xem lộ trình" value={selectedClassroomId} onChange={event => setSelectedClassroomId(event.target.value)}>
@@ -111,7 +110,7 @@ export default function StudentLearningPathPage() {
       <p>{completedPath ? 'Em có thể xem bài kiểm tra thầy cô đã giao.' : `Khi thầy cô tạo lộ trình cho em ở lớp ${selectedClassroom?.name || 'này'}, các bước học sẽ hiện ở đây.`}</p>
       <Link className="student-learning-action" to="/assessments">Xem bài kiểm tra</Link>
     </section>}
-  </main>
+  </WorkspacePage>
 }
 
 function Gate({ title, description, signedOut }) {

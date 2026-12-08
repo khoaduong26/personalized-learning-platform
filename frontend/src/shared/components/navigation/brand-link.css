@@ -1,0 +1,36 @@
+.brand-link { gap: var(--space-2); }
+
+.brand-link-mark {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: normal;
+}
+
+.brand-link-mark > span {
+  display: grid;
+  place-items: center;
+  height: 19px;
+  border: 1px solid currentColor;
+  border-radius: 3px 3px 0 3px;
+  background: var(--color-surface);
+  transform: skewY(9deg);
+}
+
+.brand-link-mark > span + span {
+  border-inline-start: 0;
+  border-radius: 3px 3px 3px 0;
+  background: var(--color-accent-soft);
+  transform: skewY(-9deg);
+}

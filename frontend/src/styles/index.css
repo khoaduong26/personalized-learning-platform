@@ -1,1 +1,65 @@
 @import "tailwindcss";
+@import "../shared/components/ui/primitives.css";
+
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/fonts/be-vietnam-pro/BeVietnamPro-Variable.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/fonts/be-vietnam-pro/BeVietnamPro-Italic-Variable.ttf') format('truetype');
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --color-primary: #DED0F5;
+  --color-primary-hover: #D1BDEB;
+  --color-primary-soft: #EEE5FA;
+  --color-on-primary: #3F285C;
+  --color-accent-soft: #FFF0C2;
+  --color-on-accent: #553B16;
+  --color-bg: #FAF8FD;
+  --color-surface: #FFFFFF;
+  --color-text: #3F285C;
+  --color-text-secondary: #58496A;
+  --color-border: #D8CBE8;
+  --color-border-control: #877398;
+  --color-focus: #3F285C;
+  --color-frame: #E8DCF7;
+  --color-danger: #B42318;
+  --color-danger-soft: #FDECE9;
+  --color-success: #166534;
+  --color-success-soft: #E8F5E9;
+  --color-warning: #92400E;
+  --color-warning-soft: #FFF4D9;
+  --font-body: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+  --text-sm: .875rem;
+  --text-lg: 1.125rem;
+  --text-2xl: 1.5rem;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-md: 0 8px 24px rgba(32, 45, 43, .10);
+  --header-height: 64px;
+  --control-height: 44px;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  line-height: 1.6;
+}

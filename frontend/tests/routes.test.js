@@ -20,11 +20,11 @@ before(async () => {
 after(async () => { await server?.close() })
 
 const routes = [
-  ['/', 'Cùng thử một bài toán', 'home-header'],
+  ['/', 'Cùng em học Toán lớp 2', 'home-header'],
   ['/register', 'Bắt đầu hành trình mới', 'registration-roles'],
   ['/register?google=exists', 'Email Google này đã có tài khoản', 'role="alert"'],
   ['/register?google=error', 'Chưa đăng ký được bằng Google', 'role="alert"'],
-  ['/register?google=success', 'Đang kiểm tra tài khoản', 'ĐĂNG KÝ VỚI GOOGLE'],
+  ['/register?google=success', 'Đang kiểm tra tài khoản', 'id="auth-title"'],
   ['/register/complete', 'Tài khoản đã sẵn sàng!', 'Đến trang đăng nhập'],
   ['/login', 'Đăng nhập', 'Đăng nhập với Google'],
   ['/forgot-password', 'Quên mật khẩu', 'Gửi mã xác thực'],
@@ -42,9 +42,10 @@ for (const [url, heading, content] of routes) {
     const html = renderToString(createElement(MemoryRouter, { initialEntries: [url] }, createElement(AppRoutes)))
     assert.ok(html.includes(heading), `Expected ${heading}`)
     assert.ok(html.includes(content), `Expected ${content}`)
+    if (url === '/') assert.ok(html.includes('id="thu-suc"'))
     if (url.startsWith('/register') || url === '/login') assert.ok(!html.includes('home-header'))
     if (url === '/login') assert.ok(html.includes('href="/forgot-password"'))
-    if (url === '/does-not-exist') assert.ok(!html.includes('home-hero-copy'))
+    if (url === '/does-not-exist') assert.ok(!html.includes('id="thu-suc"'))
   })
 }
 
