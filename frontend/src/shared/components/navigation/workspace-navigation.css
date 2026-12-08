@@ -20,7 +20,7 @@
 }
 
 .site-header:not(.public-header) > .home-header-inner {
-  padding-inline: var(--space-3);
+  padding-inline: var(--site-header-gutter, var(--space-3));
 }
 
 .site-header .home-brand {

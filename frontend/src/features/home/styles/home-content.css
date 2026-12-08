@@ -3,8 +3,7 @@
   font-family: var(--font-body);
 }
 
-.home-study,
-.home-staff {
+.home-study {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
   align-items: start;
@@ -45,26 +44,10 @@
   font-size: clamp(1rem, 1.7vw, 1.25rem);
 }
 
-.home-intro-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-  margin-top: var(--space-6);
-}
-
 .home-main .home-intro > .home-trial-note {
   margin-top: var(--space-3);
   font-size: 1rem;
   font-weight: 600;
-}
-
-.learning-home .home-intro-actions .home-button-outline {
-  background: var(--color-surface);
-}
-
-.learning-home .home-intro-actions .home-button-outline:hover {
-  background: var(--color-primary-soft);
 }
 
 .home-study-art {
@@ -288,40 +271,185 @@
   font-size: var(--text-sm);
 }
 
-.home-staff {
-  align-items: center;
+.home-role-home { background: var(--color-bg); }
+
+.home-role-hero {
+  padding-block: clamp(1.75rem, 5vw, 4.5rem);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-primary-soft);
   scroll-margin-top: var(--space-4);
 }
 
-.home-main .home-staff .home-intro h1 {
-  max-width: 22ch;
-  font-size: clamp(1.75rem, 3.2vw, 3rem);
+.home-role-home[data-role="ADMIN"] .home-role-hero {
+  background-color: var(--color-bg);
+  background-image: radial-gradient(var(--color-border) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
-.home-staff-links {
+.home-role-hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .9fr);
+  align-items: center;
+  gap: clamp(1.25rem, 5vw, 4.5rem);
+}
+
+.home-role-home :is(.home-role-hero-inner, .home-role-groups, .home-staff-practice) { max-width: 77rem; }
+.home-role-home .home-intro { min-width: 0; }
+.home-main.home-role-home .home-intro h1 {
+  max-width: 19ch;
+  font-size: clamp(1.875rem, 3.7vw, 3.625rem);
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+
+.home-role-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 66px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.home-role-link:hover { background-color: var(--color-primary-soft); }
+.home-role-home .home-role-link:focus-visible,
+.home-role-home .home-staff-practice > summary:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.home-role-link-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary);
+}
+
+.home-role-link-icon svg { width: 22px; height: 22px; }
+.home-role-link-copy { display: grid; gap: 4px; min-width: 0; line-height: 1.45; }
+.home-role-link-copy strong { font-weight: 750; }
+.home-role-link-copy > span { color: var(--color-text-secondary); font-size: var(--text-sm); }
+.home-role-link-arrow { width: 20px; height: 20px; color: var(--color-on-primary); }
+
+.home-role-featured .home-role-link {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "icon copy copy" ". action arrow";
+  align-items: start;
+  gap: var(--space-4);
+  padding: clamp(1rem, 2.5vw, 2rem);
+  border: 1px solid var(--color-border);
+  border-inline-start: 5px solid var(--color-border-control);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.home-role-home[data-role="ADMIN"] .home-role-featured .home-role-link { background-color: var(--color-primary-soft); }
+.home-role-featured .home-role-link:hover,
+.home-role-home[data-role="ADMIN"] .home-role-featured .home-role-link:hover {
+  border-color: var(--color-focus);
+  background-color: var(--color-surface);
+}
+.home-role-featured .home-role-link-icon {
+  grid-area: icon;
+  width: 52px;
+  height: 52px;
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent);
+}
+.home-role-home[data-role="ADMIN"] .home-role-featured .home-role-link-icon {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.home-role-featured .home-role-link-icon svg { width: 27px; height: 27px; }
+.home-role-featured .home-role-link-copy { grid-area: copy; }
+.home-role-featured .home-role-link-copy strong { font-size: clamp(1.125rem, 2.2vw, 1.5rem); }
+.home-role-featured .home-role-link-action {
+  grid-area: action;
+  color: var(--color-on-primary);
+  font-size: var(--text-sm);
+  font-weight: 750;
+}
+.home-role-featured .home-role-link-arrow { grid-area: arrow; }
+
+.home-role-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.25rem, 4vw, 3rem);
+  padding-block: clamp(1.5rem, 4vw, 3rem);
+}
+
+.home-role-home .home-role-group h2 {
+  margin-bottom: var(--space-3);
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+}
+
+.home-role-group ul,
+.home-student-links {
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--color-border);
   list-style: none;
 }
 
-.home-staff-links li {
-  border-bottom: 1px solid var(--color-border);
+.home-role-group ul {
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.home-role-group li + li { border-top: 1px solid var(--color-border); }
+
+.home-role-home[data-role="STUDENT"] .home-role-hero {
+  background-color: var(--color-bg);
+  background-image: linear-gradient(var(--color-primary-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-primary-soft) 1px, transparent 1px);
+  background-size: var(--space-6) var(--space-6);
 }
 
-.home-staff-links a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-4);
+.home-role-home[data-role="STUDENT"] .home-intro h1 {
+  max-width: none;
+  font-size: clamp(1.75rem, 3.5vw, 3.125rem);
 }
 
-.home-staff-links a:hover { background: var(--color-primary-soft); }
-.home-staff-links a > svg { flex-shrink: 0; }
-.home-staff-links a > span { display: grid; gap: 4px; }
-.home-staff-links strong { font-size: var(--text-lg); }
-.home-staff-links a span span { color: var(--color-text-secondary); }
+.home-student-links {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 34rem;
+  margin-top: var(--space-5);
+}
+.home-student-links .home-role-link {
+  border: 1px solid var(--color-border-control);
+  background-color: var(--color-surface);
+}
+.home-student-links .home-role-link-copy strong { font-size: var(--text-lg); }
+.home-student-links li:first-child .home-role-link { background: var(--color-primary); }
+.home-student-links .home-role-link:hover { background: var(--color-primary-soft); }
+.home-student-links li:first-child .home-role-link:hover { background: var(--color-primary-hover); }
+
+.home-student-art {
+  justify-self: center;
+  width: min(100%, 27rem);
+  margin: 0;
+  text-align: center;
+}
+.home-student-art figcaption {
+  display: inline-block;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent);
+  font-weight: 650;
+}
+
+.home-student-practice {
+  max-width: 54rem;
+  padding-block: clamp(1.5rem, 4vw, 3.5rem);
+}
 
 .home-staff-practice {
   margin-bottom: var(--space-12);
@@ -349,7 +477,8 @@
 
 @media (max-width: 767px) {
   .home-study,
-  .home-staff {
+  .home-role-hero-inner,
+  .home-role-groups {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -362,7 +491,5 @@
     justify-self: center;
   }
 
-  .home-intro-actions {
-    margin-top: var(--space-4);
-  }
+  .home-student-art { width: min(100%, 15rem); }
 }
