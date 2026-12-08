@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import SystemPage from '../../../app/layouts/SystemPage'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
 import { getLessons, getSubjects, getTopics } from '../../academic/services/academicApi'
 import { getClassroomStudents } from '../../classrooms/services/classroomApi'
@@ -153,7 +154,7 @@ export default function AssessmentsPage() {
             : String(classItems.find(item => String(item.id) === requestedClassroomId)?.id ?? classItems[0]?.id ?? ''))
         } else setHistory(await getAttemptHistory(session.id))
       } catch (error) { if (active) setNotice(error.message) }
-    }).catch(error => { if (active) setAccess(error.status === 403 ? 'forbidden' : 'signed-out') })
+    }).catch(error => { if (active) setAccess(error.status === 401 ? 'signed-out' : error.status === 403 ? 'forbidden' : 'error') })
     return () => { active = false }
   }, [requestedClassroomId])
 
@@ -296,8 +297,10 @@ export default function AssessmentsPage() {
   const openResult = id => safeAction(async () => { setResult(await getAttemptResult(id)); setActiveAttempt(null) })
   const selectedCount = useMemo(() => selectedQuestions.length, [selectedQuestions])
 
-  if (access === 'loading') return <main className="assessment-shell"><p className="assessment-state">Đang kiểm tra phiên đăng nhập…</p></main>
-  if (access !== 'allowed') return <main className="assessment-shell"><div className="assessment-gate"><span className="assessment-kicker">KIỂM TRA VÀ ĐÁNH GIÁ</span><h1>{access === 'signed-out' ? 'Đăng nhập để tiếp tục' : 'Khu vực dành cho thành viên'}</h1><p>{access === 'signed-out' ? 'Đăng nhập để xem bài kiểm tra, lưu câu trả lời và theo dõi kết quả.' : 'Tài khoản này chưa có quyền truy cập nội dung đánh giá.'}</p>{access === 'signed-out' && <Link className="assessment-primary" to="/login?returnTo=/assessments">Đi đến đăng nhập</Link>}<Link className="assessment-back" to="/">Về trang chủ</Link></div></main>
+  if (access === 'loading') return <SystemPage variant="loading" title="Đang mở trang kiểm tra…" />
+  if (access === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để mở trang kiểm tra" description="Đăng nhập để xem bài kiểm tra và theo dõi kết quả." returnTo="/assessments" />
+  if (access === 'forbidden') return <SystemPage variant="forbidden" title="Bạn không có quyền mở trang kiểm tra" description="Hãy quay về trang chủ để xem các mục dành cho tài khoản của bạn." />
+  if (access === 'error') return <SystemPage variant="error" title="Chưa mở được trang kiểm tra" description="Hãy thử tải lại trang." retry={() => window.location.reload()} />
 
   return <WorkspacePage className={`${isStudent ? 'assessment-shell assessment-student' : 'assessment-shell'}${user?.role === 'ADMIN' ? ' assessment-admin-bank' : ''}`} user={user} onLogout={() => setUser(null)}>
     <section className="assessment-heading">
