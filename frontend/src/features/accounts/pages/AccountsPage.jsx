@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import Toast from '../../../shared/components/ui/Toast'
+import SystemState from '../../../shared/components/ui/SystemState'
+import SystemPage from '../../../app/layouts/SystemPage'
 import HomeHeader from '../../home/components/HomeHeader'
+import PageBack from '../../../shared/components/navigation/PageBack'
 import { getCurrentUser } from '../../auth/services/authApi.js'
 import { initials, roleNames } from '../../profile/utils/profile.js'
 import AccountDialog from '../components/AccountDialog.jsx'
@@ -12,7 +14,6 @@ const statuses = { ACTIVE: 'Hoạt động', LOCKED: 'Đã khóa', PENDING_OTP: 
 const statusTones = { ACTIVE: 'success', LOCKED: 'danger', PENDING_OTP: 'warning' }
 const defaultFilters = { keyword: '', role: '', status: '', page: 0 }
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
-const loginPath = '/login?returnTo=/admin/accounts'
 
 export default function AccountsPage() {
   const [session, setSession] = useState({ state: 'loading' })
@@ -92,35 +93,34 @@ export default function AccountsPage() {
   }
 
   if (!allowed) {
-    return <main className="accounts-shell accounts-gate-shell">
-      <section className="accounts-gate">
-        {session.state === 'loading' ? <p role="status">Đang kiểm tra phiên đăng nhập…</p> : <>
-          <h1>{session.state === 'signed-out' ? 'Đăng nhập để quản lý tài khoản'
-            : session.state === 'forbidden' ? 'Trang dành cho quản trị viên' : 'Chưa kết nối được'}</h1>
-          {notice && <p role="status">{notice}</p>}
-          <p>{session.message || (session.state === 'signed-out'
-            ? 'Đăng nhập bằng tài khoản quản trị viên để tiếp tục.'
-            : 'Tài khoản hiện tại không có quyền quản lý người dùng.')}</p>
-          <div className="accounts-gate-actions">
-            {session.state === 'signed-out' && <Link className="ui-button ui-button--primary" to={loginPath}>Đăng nhập</Link>}
-            {session.state === 'error' && <button type="button" className="ui-button ui-button--primary"
-              onClick={() => { setSession({ state: 'loading' }); setSessionRevision(value => value + 1) }}>Thử lại</button>}
-            <Link className="ui-button" to="/">Về trang chủ</Link>
-          </div>
-        </>}
-      </section>
-    </main>
+    const messages = {
+      loading: ['Đang kiểm tra phiên đăng nhập…'],
+      'signed-out': ['Đăng nhập để quản lý tài khoản', 'Dùng tài khoản quản trị viên để tiếp tục.'],
+      forbidden: ['Trang dành cho quản trị viên', 'Tài khoản hiện tại không có quyền quản lý người dùng.'],
+      error: ['Chưa kết nối được', 'Hãy thử tải lại để mở trang quản lý tài khoản.'],
+    }
+    const [title, description] = messages[session.state]
+    return <SystemPage variant={session.state} title={title} description={description}
+      returnTo={session.state === 'signed-out' ? '/admin/accounts' : undefined}
+      retry={session.state === 'error' ? () => {
+        setSession({ state: 'loading' })
+        setSessionRevision(value => value + 1)
+      } : undefined}>
+      {notice && <p role="status">{notice}</p>}
+    </SystemPage>
   }
 
   const admin = session.user
   const data = current?.data
   const filtered = Boolean(filters.keyword || filters.role || filters.status)
   const goToPage = page => setFilters(previous => ({ ...previous, page }))
+  const resetFilters = () => { setKeyword(''); setFilters(defaultFilters) }
   return (
     <div className="accounts-shell">
       <HomeHeader user={admin} onLogout={() => setSession({ state: 'signed-out' })} />
 
       <main id="noi-dung" tabIndex={-1} className="accounts-content">
+        <PageBack to="/admin" label="Về tổng quan quản trị" className="page-back--quiet page-back--content" />
         <div className="accounts-heading">
           <div>
             <h1>Quản lý tài khoản</h1>
@@ -161,18 +161,22 @@ export default function AccountsPage() {
                 ))}
               </select>
               {filtered && <button type="button" className="accounts-reset"
-                onClick={() => { setKeyword(''); setFilters(defaultFilters) }}>Xóa bộ lọc</button>}
+                onClick={resetFilters}>Xóa bộ lọc</button>}
             </div>
           </div>
 
-          {!current && <p className="accounts-state" role="status">Đang tải danh sách tài khoản…</p>}
+          {!current && <div className="accounts-state"><SystemState variant="loading" title="Đang tải danh sách tài khoản…" /></div>}
           {current?.error && <div className="accounts-state">
-            <p role="alert">{current.error}</p>
-            <button type="button" className="ui-button" onClick={() => setListRevision(value => value + 1)}>Thử lại</button>
+            <SystemState variant="error" title="Chưa tải được danh sách tài khoản" description="Hãy thử tải lại để cập nhật danh sách."
+              actions={<button type="button" className="ui-button ui-button--primary" onClick={() => setListRevision(value => value + 1)}>Thử tải lại</button>} />
           </div>}
-          {data && data.items.length === 0 && <p className="accounts-state" role="status">
-            {filtered ? 'Không tìm thấy tài khoản phù hợp.' : 'Chưa có tài khoản.'}
-          </p>}
+          {data && data.items.length === 0 && <div className="accounts-state">
+            <SystemState variant="empty" title={filtered ? 'Không tìm thấy tài khoản phù hợp' : 'Chưa có tài khoản'}
+              description={filtered ? 'Thử tìm theo tên khác hoặc xóa bộ lọc để xem toàn bộ danh sách.' : 'Bạn có thể tạo tài khoản đầu tiên từ nút bên dưới.'}
+              actions={filtered
+                ? <button type="button" className="ui-button" onClick={resetFilters}>Xóa bộ lọc</button>
+                : <button type="button" className="ui-button ui-button--primary" onClick={() => setDialog({ kind: 'create' })}>Thêm tài khoản</button>} />
+          </div>}
           {data && data.items.length > 0 && <>
             <div className="ui-table-region" tabIndex={0} role="region" aria-label="Bảng tài khoản">
               <table className="ui-table accounts-table" role="table">
