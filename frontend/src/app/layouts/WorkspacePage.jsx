@@ -2,7 +2,7 @@ import HomeHeader from '../../features/home/components/HomeHeader'
 import PageBack from '../../shared/components/navigation/PageBack'
 import './workspace-page.css'
 
-export default function WorkspacePage({ user, onLogout, className, backTo, backLabel, children }) {
+export default function WorkspacePage({ user, onLogout, className, backTo, backLabel, children, footer }) {
   return (
     <div className="workspace-page">
       <HomeHeader user={user} onLogout={onLogout} />
@@ -10,6 +10,7 @@ export default function WorkspacePage({ user, onLogout, className, backTo, backL
         <PageBack to={backTo} label={backLabel} className="page-back--quiet page-back--content" />
         {children}
       </main>
+      {footer}
     </div>
   )
 }

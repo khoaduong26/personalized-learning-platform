@@ -1,0 +1,89 @@
+.assessment-shell.student-assessment-overview {
+  min-height: 0;
+  padding-inline: var(--site-header-gutter);
+}
+
+.student-assessment-heading,
+.student-assessment-layout {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+}
+
+.student-assessment-heading {
+  gap: var(--space-3);
+  padding-block: clamp(var(--space-5), 4vw, var(--space-8));
+}
+
+.student-assessment-heading h1 { color: var(--color-text); line-height: 1.2; }
+.student-assessment-heading .assessment-heading-mark {
+  margin: 0;
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent);
+}
+.student-assessment-heading .assessment-heading-mark svg { width: 1.625rem; height: 1.625rem; }
+
+.student-assessment-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.student-assessment-panel {
+  --ui-card-padding: clamp(var(--space-4), 2.5vw, var(--space-6));
+}
+
+.student-assessment-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--color-border);
+}
+.student-assessment-panel-heading h2 { margin: 0; flex: 1; font-size: var(--text-lg); }
+.student-assessment-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary);
+}
+.student-assessment-icon svg { width: 1.375rem; height: 1.375rem; }
+.student-assessment-count { color: var(--color-text-secondary); font-size: var(--text-sm); font-weight: 700; }
+
+.student-assessment-items { margin: 0; padding: 0; list-style: none; }
+.student-assessment-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+.student-assessment-row + .student-assessment-row { border-block-start: 1px solid var(--color-border); }
+.student-assessment-row:last-child { padding-block-end: 0; }
+.student-assessment-row-copy { display: grid; min-width: 0; gap: var(--space-1); overflow-wrap: anywhere; }
+.student-assessment-row-copy h3 { margin: 0; color: var(--color-text); font-size: var(--text-base); }
+.student-assessment-row-copy p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-sm); }
+.student-assessment-row-copy .ui-badge { margin-block-start: var(--space-1); }
+.student-assessment-row .ui-button { min-height: 3rem; }
+
+.student-assessment-footer {
+  padding: var(--space-3) var(--site-header-gutter);
+  border-block-start: 1px solid var(--color-border);
+  background: var(--color-frame);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+.student-assessment-footer p { width: min(100%, 80rem); margin: 0 auto; }
+
+@media (max-width: 860px) {
+  .student-assessment-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .student-assessment-row { grid-template-columns: minmax(0, 1fr); }
+  .student-assessment-row .ui-button { width: 100%; }
+}
