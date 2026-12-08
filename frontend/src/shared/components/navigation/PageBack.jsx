@@ -5,7 +5,7 @@ import './page-back.css'
 export default function PageBack({ to, label = 'Về trang chủ', className = '' }) {
   const navigate = useNavigate()
   // BrowserRouter starts at index zero when the link is opened directly.
-  const hasPreviousPage = window.history.state?.idx > 0
+  const hasPreviousPage = typeof window !== 'undefined' && window.history.state?.idx > 0
   const classes = `ui-button page-back ${className}`.trim()
   const arrow = <Icon name="arrow" className="page-back-arrow" />
 

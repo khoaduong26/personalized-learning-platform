@@ -12,6 +12,9 @@ import LearningPathPanel from '../../learningpath/components/LearningPathPanel'
 import { getSubjects } from '../../academic/services/academicApi'
 import Tabs from '../../../shared/components/ui/Tabs'
 import Icon from '../../../shared/components/ui/Icon'
+import Field from '../../../shared/components/ui/Field'
+import Modal from '../../../shared/components/ui/Modal'
+import SystemState from '../../../shared/components/ui/SystemState'
 
 const emptyClassForm = () => ({ name: '', schoolYear: currentSchoolYear(), teacherId: '', subjectIds: [] })
 const classroomTabs = [
@@ -35,15 +38,17 @@ export default function ClassroomsPage() {
   const [selectedId, setSelectedId] = useState(null)
   const [classroomTab, setClassroomTab] = useState('roster')
   const [students, setStudents] = useState([])
+  const [rosterRevision, setRosterRevision] = useState(0)
   const [roster, setRoster] = useState({ key: '', state: 'idle', error: '' })
   const [classForm, setClassForm] = useState(emptyClassForm)
-  const [editingClass, setEditingClass] = useState(false)
+  const [classEditor, setClassEditor] = useState(null)
+  const [classError, setClassError] = useState('')
+  const [searchDraft, setSearchDraft] = useState('')
   const [studentSearch, setStudentSearch] = useState('')
-  const [candidateEmail, setCandidateEmail] = useState('')
-  const [candidates, setCandidates] = useState([])
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const rosterKey = `${selectedId ?? ''}:${studentSearch}`
+  const editingClass = classEditor === 'edit'
+  const rosterKey = `${selectedId ?? ''}:${rosterRevision}:${studentSearch}`
 
   const loadClasses = useCallback(async preferredId => {
     const items = await getClassrooms()
@@ -60,9 +65,10 @@ export default function ClassroomsPage() {
       if (!active) return
       setUser(session)
       if (!['ADMIN', 'TEACHER'].includes(session?.role)) { setAccess('forbidden'); return }
+      await loadClasses()
+      if (!active) return
       setAccess('allowed')
       try {
-        await loadClasses()
         if (session.role === 'ADMIN') setTeachers(await getClassroomTeachers())
         if (session.role === 'TEACHER') setPrivatePrograms((await getSubjects()).filter(subject => !subject.shared))
       } catch (error) { if (active) setNotice(error.message) }
@@ -92,42 +98,58 @@ export default function ClassroomsPage() {
     return () => { active = false }
   }, [access, refreshStudents, rosterKey, selectedId])
 
-  const retryStudents = async () => {
-    setRoster({ key: rosterKey, state: 'loading', error: '' })
-    try {
-      const items = await refreshStudents()
-      setStudents(items)
-      setRoster({ key: rosterKey, state: 'ready', error: '' })
-    } catch (error) {
-      setStudents([])
-      setRoster({ key: rosterKey, state: 'error', error: error.message })
-    }
-  }
+  const retryStudents = () => setRosterRevision(current => current + 1)
 
   const mutate = async (action, message, preferredClassId) => {
     setBusy(true); setNotice('')
-    try { const result = await action(); await loadClasses(preferredClassId ?? result?.id); setNotice(message) }
-    catch (error) { setNotice(error.message) }
+    try {
+      await action()
+      setNotice(message)
+      try { await loadClasses(preferredClassId) }
+      catch { setNotice(`${message} Hãy tải lại trang để cập nhật danh sách lớp.`) }
+      return true
+    }
+    catch (error) { setNotice(error.message); return false }
     finally { setBusy(false) }
   }
 
-  const saveClass = event => {
+  const saveClass = async event => {
     event.preventDefault()
+    setBusy(true)
+    setNotice('')
+    setClassError('')
     const body = { name: classForm.name, schoolYear: classForm.schoolYear,
       ...(user?.role === 'ADMIN' ? { teacherId: Number(classForm.teacherId) } : { subjectIds: classForm.subjectIds }) }
-    mutate(async () => {
+    try {
       const result = editingClass && selectedId ? await updateClassroom(selectedId, body) : await createClassroom(body)
-      if (!editingClass) setClassroomTab('roster')
-      setClassForm(emptyClassForm())
-      setEditingClass(false)
-      return result
-    }, editingClass ? 'Đã cập nhật thông tin lớp.' : 'Đã tạo lớp học.', editingClass ? selectedId : undefined)
+      if (!editingClass) {
+        setClassroomTab('roster')
+        clearStudentSearch()
+      }
+      setNotice(editingClass ? 'Đã cập nhật thông tin lớp.' : 'Đã tạo lớp học.')
+      try { await loadClasses(result?.id ?? selectedId) }
+      catch { setNotice('Đã lưu lớp học. Hãy tải lại trang để cập nhật danh sách.') }
+      setClassEditor(null)
+    } catch (error) { setClassError(error.message) }
+    finally { setBusy(false) }
   }
 
-  const editClass = item => {
-    setSelectedId(item.id)
-    setClassForm({ name: item.name, schoolYear: item.schoolYear, teacherId: item.teacherId || '', subjectIds: item.subjectIds || [] })
-    setEditingClass(true)
+  const openClassEditor = item => {
+    setClassError('')
+    setClassForm(item ? { name: item.name, schoolYear: item.schoolYear, teacherId: item.teacherId || '', subjectIds: item.subjectIds || [] } : emptyClassForm())
+    setClassEditor(item ? 'edit' : 'create')
+  }
+
+  function clearStudentSearch() {
+    setSearchDraft('')
+    setStudentSearch('')
+  }
+
+  function selectClass(id) {
+    if (id === selectedId) return
+    setSelectedId(id)
+    setClassroomTab('roster')
+    clearStudentSearch()
   }
 
   const dropClass = item => {
@@ -137,33 +159,22 @@ export default function ClassroomsPage() {
     if (!confirmed) return
     mutate(async () => {
       await deleteClassroom(item.id)
-      setEditingClass(false)
-      setClassForm(emptyClassForm())
-      setCandidates([])
-      setCandidateEmail('')
+      clearStudentSearch()
+      setClassroomTab('roster')
     }, `Đã xóa lớp “${item.name}”. Đề gốc và lịch sử học tập được giữ trong hệ thống.`)
-  }
-
-  const searchCandidate = async event => {
-    event.preventDefault(); setNotice(''); setCandidates([])
-    try { setCandidates(await findStudentCandidate(candidateEmail.trim())) }
-    catch (error) { setNotice(error.message) }
   }
 
   const addStudent = student => mutate(async () => {
     await enrollStudent(selectedId, student.id)
-    setCandidates(current => current.filter(item => item.id !== student.id))
-    setCandidateEmail('')
-    setStudents(await refreshStudents())
-    setRoster({ key: rosterKey, state: 'ready', error: '' })
+    clearStudentSearch()
+    retryStudents()
   }, `Đã thêm ${student.fullName} vào lớp.`, selectedId)
 
   const dropStudent = student => {
     if (!window.confirm(`Gỡ ${student.fullName} khỏi lớp?`)) return
     mutate(async () => {
       await removeStudent(selectedId, student.id)
-      setStudents(await refreshStudents())
-      setRoster({ key: rosterKey, state: 'ready', error: '' })
+      retryStudents()
     }, 'Đã gỡ học sinh khỏi lớp.', selectedId)
   }
 
@@ -171,8 +182,7 @@ export default function ClassroomsPage() {
     setBusy(true)
     try {
       await updateStudent(studentId, body)
-      setStudents(await refreshStudents())
-      setRoster({ key: rosterKey, state: 'ready', error: '' })
+      retryStudents()
       setNotice('Đã cập nhật hồ sơ học sinh.')
     } catch (error) { setNotice(error.message); throw error }
     finally { setBusy(false) }
@@ -188,100 +198,253 @@ export default function ClassroomsPage() {
   }
   if (access === 'error') return <SystemPage variant="error" title="Chưa mở được lớp học" description="Hãy thử tải lại trang." retry={() => window.location.reload()} />
 
-  
   const selected = classes.find(item => item.id === selectedId)
   const rosterState = roster.key === rosterKey ? roster.state : 'loading'
-  const visibleStudents = rosterState === 'ready' ? students : []
-  const studentTotal = classes.reduce((total, item) => total + (item.studentCount || 0), 0)
+  const rosterFeedback = rosterState === 'error'
+    ? <SystemState variant="error" title="Chưa tải được danh sách học sinh" description={roster.error}
+        actions={<button type="button" className="ui-button" onClick={retryStudents}>Thử tải lại</button>} />
+    : <SystemState variant="loading" title="Đang tải danh sách học sinh…" />
 
-  return <div className="classrooms-shell">
-    <HomeHeader user={user} onLogout={() => setUser(null)} />
-    <main id="noi-dung" tabIndex={-1} className="classrooms-content">
-      <PageBack className="page-back--quiet page-back--content" />
-      <section className="classrooms-heading">
-        <div>
-          <p className="classrooms-kicker">GÓC DÀNH CHO THẦY CÔ</p>
-          <h1>Lớp học và học sinh</h1>
-          <p>Tổ chức lớp, thêm học sinh và theo dõi tiến độ học tập.</p>
+  return (
+    <div className="classrooms-shell">
+      <HomeHeader user={user} onLogout={() => setUser(null)} />
+      <main id="noi-dung" tabIndex={-1} className="classrooms-content">
+        <PageBack className="page-back--quiet page-back--content" />
+        <header className="classrooms-heading">
+          <div>
+            <h1>Lớp học và học sinh</h1>
+            <p>Chọn lớp để xem danh sách học sinh và theo dõi tiến độ.</p>
+          </div>
+          <button type="button" className="ui-button ui-button--primary" disabled={busy} onClick={() => openClassEditor()}>
+            <span aria-hidden="true">＋</span> Tạo lớp
+          </button>
+        </header>
+        {notice && <div className="classrooms-notice">
+          <span role="status">{notice}</span>
+          <button type="button" className="ui-button ui-button--icon" onClick={() => setNotice('')} aria-label="Đóng thông báo">×</button>
+        </div>}
+
+        <div className="classrooms-grid">
+          <aside className="ui-card classrooms-list-panel" aria-labelledby="classrooms-list-title">
+            <div className="classrooms-list-heading">
+              <h2 id="classrooms-list-title">{user?.role === 'ADMIN' ? 'Danh sách lớp' : 'Lớp của tôi'}</h2>
+              <span className="ui-badge">{classes.length} lớp</span>
+            </div>
+            {classes.length > 0 ? <ul className="classrooms-class-list">
+              {classes.map(item => (
+                <li key={item.id}>
+                  <button type="button" className="classrooms-class-card" aria-pressed={selectedId === item.id}
+                    aria-controls="classrooms-detail" disabled={busy} onClick={() => selectClass(item.id)}>
+                    <span className="classrooms-class-icon"><Icon name="classroom" /></span>
+                    <span className="classrooms-class-copy">
+                      <strong>{item.name}</strong>
+                      <small>{item.schoolYear} · {item.studentCount ?? 0} học sinh</small>
+                    </span>
+                    {selectedId === item.id && <Icon name="check" className="classrooms-selected-icon" />}
+                  </button>
+                </li>
+              ))}
+            </ul> : <p className="classrooms-muted">Chưa có lớp học.</p>}
+          </aside>
+
+          <section id="classrooms-detail" className="ui-card classrooms-roster-panel" aria-label="Chi tiết lớp học">
+            {selected ? <>
+              <header className="classrooms-detail-heading">
+                <div>
+                  <h2>{selected.name}</h2>
+                  <p>{selected.schoolYear}{selected.teacherName && ` · Giáo viên phụ trách: ${selected.teacherName}`}</p>
+                </div>
+                <div className="classrooms-class-actions">
+                  <button type="button" className="ui-button" disabled={busy} onClick={() => openClassEditor(selected)}>Sửa lớp</button>
+                  <button type="button" className="ui-button classrooms-danger" disabled={busy} onClick={() => dropClass(selected)}>Xóa lớp</button>
+                </div>
+              </header>
+              <Tabs idPrefix="class" label={`Thông tin lớp ${selected.name}`} items={classroomTabs}
+                value={classroomTab} onChange={setClassroomTab} />
+              <div id="class-panel-roster" role="tabpanel" aria-labelledby="class-tab-roster" hidden={classroomTab !== 'roster'}>
+                <>
+                  <div className="classrooms-roster-toolbar">
+                    <div className="classrooms-roster-summary">
+                      <Icon name="students" />
+                      <strong>{selected.studentCount ?? 0} học sinh trong lớp</strong>
+                    </div>
+                    <details key={selected.id} className="classrooms-enrollment">
+                      <summary className="ui-button">Thêm học sinh</summary>
+                      <EnrollmentForm busy={busy} onAdd={addStudent} />
+                    </details>
+                    <form className="classrooms-search" onSubmit={event => {
+                      event.preventDefault()
+                      const keyword = searchDraft.trim()
+                      if (keyword === studentSearch) retryStudents()
+                      else setStudentSearch(keyword)
+                    }}>
+                      <Field label="Tìm học sinh trong lớp" id="classrooms-student-search" name="search" type="search"
+                        value={searchDraft} onChange={event => setSearchDraft(event.target.value)} placeholder="Tên hoặc email" disabled={busy} />
+                      <button className="ui-button" type="submit" disabled={busy}>Tìm</button>
+                      {studentSearch && <button className="ui-button" type="button" disabled={busy} onClick={clearStudentSearch}>Xóa tìm kiếm</button>}
+                    </form>
+                  </div>
+                  {rosterState !== 'ready' ? rosterFeedback
+                    : students.length > 0 ? <ul className="classrooms-students" aria-label="Học sinh trong lớp">
+                      {students.map(student => <StudentRow key={student.id} student={student} canEditProfile={user?.role === 'ADMIN'}
+                        busy={busy} onSave={saveStudent} onRemove={() => dropStudent(student)} />)}
+                    </ul>
+                    : studentSearch
+                      ? <SystemState variant="empty" title="Không tìm thấy học sinh"
+                          description="Hãy thử tên hoặc email khác, hoặc xóa tìm kiếm để xem cả lớp." />
+                      : <SystemState variant="empty" title="Lớp chưa có học sinh"
+                          description="Chọn Thêm học sinh và tìm tài khoản bằng email." />}
+                </>
+              </div>
+              <div id="class-panel-progress" role="tabpanel" aria-labelledby="class-tab-progress" hidden={classroomTab !== 'progress'}>
+                {rosterState === 'ready' ? <MasteryPanel students={students} classroomId={selectedId} /> : rosterFeedback}
+              </div>
+              <div id="class-panel-plan" role="tabpanel" aria-labelledby="class-tab-plan" hidden={classroomTab !== 'plan'}>
+                {rosterState === 'ready' ? <LearningPathPanel students={students} classroomId={selectedId} classroomName={selected.name} /> : rosterFeedback}
+              </div>
+            </> : <SystemState variant="empty" title="Chưa có lớp để xem"
+              description="Tạo lớp đầu tiên để quản lý danh sách học sinh." />}
+          </section>
         </div>
-        <span className="classrooms-heading-icon"><Icon name="graduation" /></span>
-      </section>
-      {notice && <div className="classrooms-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Đóng">×</button></div>}
+      </main>
+      <footer className="classrooms-footer">
+        <p>Hồ sơ học sinh chỉ hiển thị cho giáo viên phụ trách lớp và quản trị viên có quyền.</p>
+      </footer>
 
-      <section className="classrooms-overview" aria-label="Tổng quan lớp học">
-        <article>
-          <span className="classrooms-overview-icon is-violet"><Icon name="classroom" /></span>
-          <div><small>LỚP ĐƯỢC PHÂN QUYỀN</small><strong>{classes.length}</strong><span>lớp học</span></div>
-        </article>
-        <article>
-          <span className="classrooms-overview-icon is-green"><Icon name="students" /></span>
-          <div><small>HỌC SINH TRONG CÁC LỚP</small><strong>{studentTotal}</strong><span>đang được quản lý</span></div>
-        </article>
-        <article className="classrooms-overview-current">
-          <span className="classrooms-overview-icon is-amber"><Icon name="openDoor" /></span>
-          <div><small>LỚP ĐANG MỞ</small><strong>{selected?.name || 'Chưa chọn lớp'}</strong><span>{selected ? `${selected.schoolYear} · ${selected.teacherName}` : 'Chọn lớp ở danh sách bên dưới'}</span></div>
-        </article>
-      </section>
+      {classEditor && <Modal labelledBy="classrooms-editor-title" initialFocus="#classrooms-name" pending={busy}
+        onClose={() => setClassEditor(null)}>
+        <form className="classrooms-form" onSubmit={saveClass}>
+          <h2 id="classrooms-editor-title">{editingClass ? 'Sửa thông tin lớp' : 'Tạo lớp mới'}</h2>
+          {classError && <p className="classrooms-form-error" role="alert">{classError}</p>}
+          <Field label="Tên lớp" id="classrooms-name" name="name" required maxLength={100} placeholder="Ví dụ: Lớp 2A1"
+            value={classForm.name} onChange={event => setClassForm({ ...classForm, name: event.target.value })} disabled={busy} />
+          <Field label="Năm học" id="classrooms-year" name="schoolYear" required pattern="\d{4}-\d{4}" hint="Ví dụ: 2026-2027"
+            value={classForm.schoolYear} onChange={event => setClassForm({ ...classForm, schoolYear: event.target.value })} disabled={busy} />
+          {user?.role === 'ADMIN' && !editingClass && <Field label="Giáo viên phụ trách" id="classrooms-teacher" name="teacherId" required
+            value={classForm.teacherId} onChange={event => setClassForm({ ...classForm, teacherId: event.target.value })} disabled={busy}>
+            <option value="">Chọn giáo viên</option>
+            {teachers.map(teacher => <option key={teacher.id} value={teacher.id}>{teacher.fullName} · {teacher.email}</option>)}
+          </Field>}
+          {user?.role === 'TEACHER' && <fieldset className="classrooms-program-picker" disabled={busy}>
+            <legend>Chương trình riêng cho lớp</legend>
+            {privatePrograms.length > 0 ? <>
+              <p>Học sinh sẽ thấy các chương trình được chọn ở trang Học lại chương trình.</p>
+              <div>{privatePrograms.map(program => (
+                <label key={program.id}>
+                  <input type="checkbox" checked={classForm.subjectIds.includes(program.id)} onChange={event => {
+                    const checked = event.target.checked
+                    setClassForm(current => ({
+                      ...current,
+                      subjectIds: checked ? [...current.subjectIds, program.id] : current.subjectIds.filter(id => id !== program.id),
+                    }))
+                  }} />
+                  <span>{program.name}</span>
+                </label>
+              ))}</div>
+            </> : <p>Chưa có chương trình riêng. Bạn có thể lưu một bản từ chương trình chung.</p>}
+          </fieldset>}
+          <div className="classrooms-form-actions">
+            <button type="button" className="ui-button" disabled={busy} onClick={() => setClassEditor(null)}>Hủy</button>
+            <button type="submit" className="ui-button ui-button--primary" disabled={busy} aria-busy={busy || undefined}>
+              {busy ? 'Đang lưu…' : editingClass ? 'Lưu thay đổi' : 'Tạo lớp'}
+            </button>
+          </div>
+        </form>
+      </Modal>}
+    </div>
+  )
+}
 
-      <div className="classrooms-grid">
-        <aside className="classrooms-panel classrooms-list-panel">
-          <div className="classrooms-panel-heading"><div><h2>{user?.role === 'ADMIN' ? 'Danh sách lớp' : 'Lớp của tôi'}</h2><p>{classes.length} lớp học</p></div><span>{String(classes.length).padStart(2, '0')}</span></div>
-          <form className="classrooms-form" onSubmit={saveClass}>
-            <div className="classrooms-form-title"><span>{editingClass ? 'Chỉnh sửa thông tin lớp' : 'Tạo lớp mới'}</span><small>{editingClass ? 'Cập nhật tên hoặc năm học' : 'Bắt đầu quản lý một nhóm học sinh'}</small></div>
-            <label>Tên lớp<input required maxLength="100" value={classForm.name} onChange={event => setClassForm({ ...classForm, name: event.target.value })} placeholder="Ví dụ: Lớp 2A1" /></label>
-            <label>Năm học<input required pattern="\d{4}-\d{4}" title="Nhập theo dạng 2026-2027" value={classForm.schoolYear} onChange={event => setClassForm({ ...classForm, schoolYear: event.target.value })} placeholder="2026-2027" /></label>
-            {user?.role === 'ADMIN' && !editingClass && <label>Giáo viên phụ trách<select required value={classForm.teacherId} onChange={event => setClassForm({ ...classForm, teacherId: event.target.value })}><option value="">Chọn giáo viên</option>{teachers.map(teacher => <option key={teacher.id} value={teacher.id}>{teacher.fullName} · {teacher.email}</option>)}</select></label>}
-            {user?.role === 'TEACHER' && <fieldset className="classrooms-program-picker"><legend>Chương trình riêng cho lớp</legend><p>Học sinh trong lớp sẽ thấy những chương trình được chọn tại trang học lại.</p>
-              {privatePrograms.length ? <div>{privatePrograms.map(program => <label key={program.id}><input type="checkbox" checked={classForm.subjectIds.includes(program.id)} disabled={busy} onChange={() => setClassForm(current => ({ ...current, subjectIds: current.subjectIds.includes(program.id) ? current.subjectIds.filter(id => id !== program.id) : [...current.subjectIds, program.id] }))} /><span>{program.name}</span></label>)}</div> : <small>Chưa có chương trình riêng. Hãy lưu một bản từ chương trình chung trước.</small>}
-            </fieldset>}
-            <div className="classrooms-form-actions"><button className="classrooms-primary" disabled={busy}>{editingClass ? 'Lưu thay đổi' : '+ Tạo lớp'}</button>{editingClass && <button type="button" className="classrooms-secondary" onClick={() => { setEditingClass(false); setClassForm(emptyClassForm()) }}>Hủy</button>}</div>
-          </form>
-          <div className="classrooms-class-list">{classes.map(item => <button type="button" key={item.id} className={`classrooms-class-card${selectedId === item.id ? ' is-active' : ''}`} onClick={() => { setSelectedId(item.id); setClassroomTab('roster'); setEditingClass(false); setClassForm(emptyClassForm()) }}><span className="classrooms-class-icon">▦</span><span className="classrooms-class-copy"><strong>{item.name}</strong><small>{item.schoolYear} · {item.studentCount} học sinh</small></span><span aria-hidden="true">›</span></button>)}</div>
-          {!classes.length && <p className="classrooms-empty">Chưa có lớp học. Tạo lớp đầu tiên để bắt đầu.</p>}
-        </aside>
+function EnrollmentForm({ onAdd, busy }) {
+  const [email, setEmail] = useState('')
+  const [lookup, setLookup] = useState({ state: 'idle' })
 
-        <section className="classrooms-panel classrooms-roster-panel">
-          {selected ? <>
-            <div className="classrooms-panel-heading roster-heading"><div><span className="classrooms-kicker">CHI TIẾT LỚP HỌC</span><h2>{selected.name}</h2><p>{selected.schoolYear} · Giáo viên phụ trách: {selected.teacherName}</p></div><div className="classrooms-class-actions"><button type="button" className="classrooms-edit-class" disabled={busy} onClick={() => editClass(selected)}>✎ <span>Sửa lớp</span></button><button type="button" className="classrooms-delete-class" disabled={busy} onClick={() => dropClass(selected)}>Xóa lớp</button></div></div>
-            <Tabs idPrefix="class" label={`Thông tin lớp ${selected.name}`} items={classroomTabs}
-              value={classroomTab} onChange={setClassroomTab} />
-            <div id="class-panel-roster" role="tabpanel" aria-labelledby="class-tab-roster" hidden={classroomTab !== 'roster'}>
-              <section className="classrooms-add-student"><div><span className="classrooms-section-step">01</span><div><h3>Thêm học sinh</h3><p>Tìm tài khoản học sinh bằng email để thêm vào lớp.</p></div></div><form onSubmit={searchCandidate}><label className="classrooms-sr-only" htmlFor="student-email">Email học sinh</label><input id="student-email" type="email" required value={candidateEmail} onChange={event => setCandidateEmail(event.target.value)} placeholder="hoc.sinh@email.com" /><button className="classrooms-secondary">Tìm học sinh</button></form>
-                {candidates.map(student => <div key={student.id} className="classrooms-candidate"><div><strong>{student.fullName}</strong><span>{student.email}</span></div><button type="button" disabled={busy} onClick={() => addStudent(student)}>+ Thêm vào lớp</button></div>)}
-                {candidateEmail && !candidates.length && <span className="classrooms-search-hint">Không tìm thấy tài khoản học sinh đang hoạt động với email này.</span>}
-              </section>
-              <div className="classrooms-roster-toolbar"><div><span className="classrooms-section-step">02</span><div><h3>Danh sách học sinh</h3><small>{selected.studentCount || 0} học sinh trong lớp</small></div></div><form onSubmit={event => { event.preventDefault(); retryStudents() }}><input value={studentSearch} onChange={event => setStudentSearch(event.target.value)} placeholder="Tìm theo tên hoặc email" aria-label="Tìm học sinh trong lớp" /><button className="classrooms-secondary">Tìm</button></form></div>
-              {rosterState === 'loading' ? <p className="classrooms-empty classrooms-roster-empty" role="status">Đang tải danh sách học sinh…</p>
-                : rosterState === 'error' ? <div className="classrooms-notice" role="alert"><span>{roster.error}</span><button type="button" onClick={retryStudents}>Thử tải lại</button></div>
-                  : visibleStudents.length ? <div className="classrooms-students">{visibleStudents.map(student => <StudentRow key={student.id} student={student} canEditProfile={user?.role === 'ADMIN'} busy={busy} onSave={saveStudent} onRemove={() => dropStudent(student)} />)}</div>
-                    : <p className="classrooms-empty classrooms-roster-empty">Lớp chưa có học sinh. Tra cứu email ở phía trên để thêm thành viên.</p>}
-            </div>
-            <div id="class-panel-progress" role="tabpanel" aria-labelledby="class-tab-progress" hidden={classroomTab !== 'progress'}>
-              {rosterState === 'ready' ? <MasteryPanel students={visibleStudents} classroomId={selectedId} />
-                : <p className="classrooms-empty" role={rosterState === 'error' ? 'alert' : 'status'}>{rosterState === 'error' ? roster.error : 'Đang tải danh sách học sinh…'}</p>}
-            </div>
-            <div id="class-panel-plan" role="tabpanel" aria-labelledby="class-tab-plan" hidden={classroomTab !== 'plan'}>
-              {rosterState === 'ready' ? <LearningPathPanel students={visibleStudents} classroomId={selectedId} classroomName={selected.name} />
-                : <p className="classrooms-empty" role={rosterState === 'error' ? 'alert' : 'status'}>{rosterState === 'error' ? roster.error : 'Đang tải danh sách học sinh…'}</p>}
-            </div>
-          </> : <div className="classrooms-no-selection"><span>▦</span><h2>Chọn một lớp học</h2><p>Tạo lớp mới hoặc chọn lớp ở cột bên trái để quản lý danh sách học sinh.</p></div>}
-        </section>
-      </div>
-      <footer className="classrooms-footer">Hồ sơ học sinh chỉ hiển thị cho giáo viên phụ trách lớp và quản trị viên có quyền.</footer>
-    </main>
-  </div>
+  async function search(event) {
+    event.preventDefault()
+    setLookup({ state: 'loading' })
+    try {
+      const items = await findStudentCandidate(email.trim())
+      setLookup({ state: 'ready', items })
+    } catch (error) {
+      setLookup({ state: 'error', message: error.message })
+    }
+  }
+
+  async function enroll(student) {
+    if (await onAdd(student)) {
+      setEmail('')
+      setLookup({ state: 'idle' })
+    }
+  }
+
+  const searching = lookup.state === 'loading'
+
+  return (
+    <div className="classrooms-add-student">
+      <form className="classrooms-search" onSubmit={search}>
+        <Field label="Email học sinh" id="classrooms-enrollment-email" name="email" type="email" required disabled={busy || searching}
+          value={email} onChange={event => { setEmail(event.target.value); setLookup({ state: 'idle' }) }} placeholder="hoc.sinh@email.com" />
+        <button type="submit" className="ui-button" disabled={busy || searching} aria-busy={searching || undefined}>
+          {searching ? 'Đang tìm…' : 'Tìm tài khoản'}
+        </button>
+      </form>
+      {lookup.state === 'error' && <p className="classrooms-form-error" role="alert">{lookup.message}</p>}
+      {lookup.state === 'ready' && (lookup.items.length > 0
+        ? <ul className="classrooms-candidates">{lookup.items.map(student => (
+          <li key={student.id}>
+            <div className="classrooms-student-copy"><strong>{student.fullName}</strong><span>{student.email}</span></div>
+            <button type="button" className="ui-button ui-button--primary" disabled={busy} onClick={() => enroll(student)}>Thêm vào lớp</button>
+          </li>
+        ))}</ul>
+        : <p className="classrooms-muted" role="status">Không tìm thấy tài khoản có thể thêm bằng email này.</p>)}
+    </div>
+  )
 }
 
 function StudentRow({ student, canEditProfile, busy, onSave, onRemove }) {
   const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState({ fullName: student.fullName, sex: student.sex || '', dateOfBirth: student.dateOfBirth || '' })
-  const submit = async event => {
+  const [form, setForm] = useState(null)
+  const birthDate = student.dateOfBirth?.split('-').reverse().join('/')
+  const sex = student.sex === 'MALE' ? 'Nam' : student.sex === 'FEMALE' ? 'Nữ' : student.sex
+
+  async function submit(event) {
     event.preventDefault()
-    try { await onSave(student.id, { ...form, dateOfBirth: form.dateOfBirth || null }); setEditing(false) }
-    catch { /* Parent displays the request error. */ }
+    try {
+      await onSave(student.id, { ...form, dateOfBirth: form.dateOfBirth || null })
+      setEditing(false)
+    } catch { /* Parent displays the request error. */ }
   }
-  return <article className="classrooms-student-row"><div className="classrooms-avatar" aria-hidden="true">{student.fullName.trim().charAt(0).toUpperCase()}</div>
-    {editing ? <form className="classrooms-student-edit" onSubmit={submit}><input aria-label="Họ và tên" required maxLength="120" value={form.fullName} onChange={event => setForm({ ...form, fullName: event.target.value })} /><div><input aria-label="Giới tính" maxLength="30" value={form.sex} onChange={event => setForm({ ...form, sex: event.target.value })} placeholder="Giới tính" /><input aria-label="Ngày sinh" type="date" value={form.dateOfBirth} onChange={event => setForm({ ...form, dateOfBirth: event.target.value })} /></div><button className="classrooms-primary" disabled={busy}>Lưu hồ sơ</button><button type="button" className="classrooms-secondary" onClick={() => setEditing(false)}>Hủy</button></form>
-      : <><div className="classrooms-student-copy"><strong>{student.fullName}</strong><span>{student.email}</span><small>{student.dateOfBirth || 'Chưa có ngày sinh'}{student.sex ? ` · ${student.sex}` : ''}</small></div><div className="classrooms-student-actions">{canEditProfile && <button type="button" onClick={() => { setForm({ fullName: student.fullName, sex: student.sex || '', dateOfBirth: student.dateOfBirth || '' }); setEditing(true) }}>Sửa hồ sơ</button>}<button type="button" className="classrooms-remove" onClick={onRemove}>Gỡ khỏi lớp</button></div></>}
-  </article>
+
+  function editProfile() {
+    setForm({ fullName: student.fullName, sex: student.sex || '', dateOfBirth: student.dateOfBirth || '' })
+    setEditing(true)
+  }
+
+  return (
+    <li className="classrooms-student-row">
+      <span className="classrooms-avatar" aria-hidden="true">{student.fullName.trim().charAt(0).toUpperCase()}</span>
+      {editing ? <form className="classrooms-student-edit" onSubmit={submit}>
+        <Field label="Họ và tên" id={`student-name-${student.id}`} name="fullName" required maxLength={120}
+          value={form.fullName} onChange={event => setForm({ ...form, fullName: event.target.value })} disabled={busy} />
+        <Field label="Giới tính" id={`student-sex-${student.id}`} name="sex" maxLength={30}
+          value={form.sex} onChange={event => setForm({ ...form, sex: event.target.value })} disabled={busy} />
+        <Field label="Ngày sinh" id={`student-birth-${student.id}`} name="dateOfBirth" type="date"
+          value={form.dateOfBirth} onChange={event => setForm({ ...form, dateOfBirth: event.target.value })} disabled={busy} />
+        <div className="classrooms-form-actions">
+          <button type="button" className="ui-button" disabled={busy} onClick={() => setEditing(false)}>Hủy</button>
+          <button type="submit" className="ui-button ui-button--primary" disabled={busy}>Lưu hồ sơ</button>
+        </div>
+      </form> : <>
+        <div className="classrooms-student-copy">
+          <strong>{student.fullName}</strong>
+          <span>{student.email}</span>
+          {(birthDate || sex) && <small>{[birthDate, sex].filter(Boolean).join(' · ')}</small>}
+        </div>
+        <div className="classrooms-student-actions">
+          {canEditProfile && <button type="button" className="ui-button" disabled={busy} onClick={editProfile}>Sửa hồ sơ</button>}
+          <button type="button" className="ui-button classrooms-danger" disabled={busy} onClick={onRemove}>Gỡ khỏi lớp</button>
+        </div>
+      </>}
+    </li>
+  )
 }
