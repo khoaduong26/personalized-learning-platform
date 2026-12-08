@@ -8,6 +8,7 @@ import {
 import '../styles/academic.css'
 import '../styles/academic-lesson.css'
 import WorkspacePage from '../../../app/layouts/WorkspacePage'
+import SystemPage from '../../../app/layouts/SystemPage'
 import Tabs from '../../../shared/components/ui/Tabs'
 import LessonSectionsEditor from '../components/LessonSectionsEditor'
 import { parseLearningSections, serializeLearningSections } from '../utils/lessonContent'
@@ -72,7 +73,7 @@ export default function AcademicPage() {
       setAccess('allowed')
       loadSubjects().catch(loadError => { if (active) setNotice(loadError.message) })
     }).catch(error => {
-      if (active) setAccess(error.status === 403 ? 'forbidden' : 'signed-out')
+      if (active) setAccess(error.status === 401 ? 'signed-out' : error.status === 403 ? 'forbidden' : 'error')
     })
     return () => { active = false }
   }, [loadSubjects])
@@ -216,9 +217,10 @@ export default function AcademicPage() {
     setEditing(null)
   }
 
-  if (access === 'loading') return <main className="academic-shell"><p className="academic-state">Đang kiểm tra phiên đăng nhập…</p></main>
-  if (access === 'signed-out') return <main className="academic-shell"><div className="academic-gate"><span className="academic-kicker">KHU VỰC GIÁO VIÊN</span><h1>Đăng nhập để quản lý chương trình học</h1><p>Trang này dành cho tài khoản giáo viên hoặc quản trị viên.</p><Link className="academic-primary" to="/login?returnTo=/academic">Đi đến đăng nhập</Link><Link className="academic-back" to="/">Về trang chủ</Link></div></main>
-  if (access === 'forbidden') return <main className="academic-shell"><div className="academic-gate"><span className="academic-kicker">CHƯA ĐƯỢC CẤP QUYỀN</span><h1>Trang này dành cho giáo viên và quản trị viên</h1><p>{user?.fullName ? `Xin chào ${user.fullName}, ` : ''}tài khoản hiện tại không thể quản lý chương trình học.</p><Link className="academic-back" to="/">Về trang chủ</Link></div></main>
+  if (access === 'loading') return <SystemPage variant="loading" title="Đang mở chương trình học…" />
+  if (access === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để quản lý chương trình học" description="Dùng tài khoản giáo viên hoặc quản trị viên để tiếp tục." returnTo="/academic" />
+  if (access === 'forbidden') return <SystemPage variant="forbidden" title="Trang dành cho giáo viên và quản trị viên" description="Tài khoản hiện tại không có quyền quản lý chương trình học." />
+  if (access === 'error') return <SystemPage variant="error" title="Chưa mở được chương trình học" description="Hãy thử tải lại trang." retry={() => window.location.reload()} />
 
   const collectionContent = <>
     {isTeacher && collection === 'shared' && <div className="academic-collection-hint"><strong>Chỉ xem</strong><span>Lưu một bản riêng để chỉnh sửa và giao cho lớp mà không ảnh hưởng giáo viên khác.</span></div>}
