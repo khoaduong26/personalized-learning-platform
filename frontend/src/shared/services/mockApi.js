@@ -106,12 +106,16 @@ function topicView(topic) {
 
 function lessonView(lesson) {
   const topic = state.academic.topics.find(item => item.id === lesson.topicId)
-  return { ...lesson, topicName: topic?.name || '' }
+  return { ...lesson, topicName: topic?.name || '', subjectName: topic ? topicView(topic).subjectName : '' }
 }
 
 function requireVisibleMockSubject(subjectId, current) {
   const subject = state.academic.subjects.find(item => item.id === Number(subjectId))
-  if (!subject || (current.role !== 'ADMIN' && subject.ownerId != null && subject.ownerId !== current.id)) {
+  const assignedToStudent = subject?.ownerId != null && state.classrooms.some(
+    item => item.studentIds.includes(current.id) && item.subjectIds?.includes(subject.id)
+  )
+  if (!subject || (current.role === 'STUDENT' ? !assignedToStudent :
+    current.role !== 'ADMIN' && subject.ownerId != null && subject.ownerId !== current.id)) {
     fail(404, 'Không tìm thấy chương trình học.')
   }
   return subject
@@ -472,15 +476,22 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
   if (route === '/api/classrooms' && method === 'POST') {
     const user = requireActor(['ADMIN', 'TEACHER'])
     const teacherId = user.role === 'ADMIN' ? Number(body.teacherId) : user.id
-    const newClass = { id: nextId++, name: body.name, schoolYear: body.schoolYear, teacherId, teacherName: state.actors.find(item => item.id === teacherId)?.fullName || user.fullName, studentIds: [], studentCount: 0 }
+    const newClass = { id: nextId++, name: body.name, schoolYear: body.schoolYear, teacherId, teacherName: state.actors.find(item => item.id === teacherId)?.fullName || user.fullName, studentIds: [], studentCount: 0, subjectIds: body.subjectIds || [] }
     state.classrooms.push(newClass)
     return clone(newClass)
   }
   let match = route.match(/^\/api\/classrooms\/(\d+)$/)
-  if (match && method === 'PUT') {
+  if (match && (method === 'PUT' || method === 'DELETE')) {
     const user = requireActor(['ADMIN', 'TEACHER'])
     const classroom = state.classrooms.find(item => item.id === Number(match[1]) && teacherClassroomIds(user).includes(item.id))
     if (!classroom) fail(404, 'Không tìm thấy lớp học.')
+    if (method === 'DELETE') {
+      state.classrooms = state.classrooms.filter(item => item.id !== classroom.id)
+      for (const student of state.students) {
+        if (student.classroomId === classroom.id) student.classroomId = null
+      }
+      return null
+    }
     Object.assign(classroom, body)
     return { ...classroom, studentCount: classroom.studentIds.length }
   }
@@ -532,6 +543,32 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     const item = { id: nextId++, name: body.name, ownerId: current.role === 'ADMIN' ? null : current.id }
     state.academic.subjects.push(item)
     return subjectView(item)
+  }
+  if (route === '/api/subjects/student/classrooms' && method === 'GET') {
+    const student = requireActor(['STUDENT'])
+    return state.classrooms.filter(item => item.studentIds.includes(student.id)).map(item => ({
+      classroomId: item.id, classroomName: item.name, schoolYear: item.schoolYear,
+      programs: state.academic.subjects.filter(subject => subject.ownerId != null && item.subjectIds?.includes(subject.id)).map(subjectView),
+    }))
+  }
+  match = route.match(/^\/api\/subjects\/(\d+)\/classrooms$/)
+  if (match && ['GET', 'PUT'].includes(method)) {
+    const teacher = requireActor(['TEACHER'])
+    const id = Number(match[1])
+    const subject = state.academic.subjects.find(item => item.id === id && item.ownerId === teacher.id)
+    if (!subject) fail(404, 'Không tìm thấy chương trình riêng.')
+    const owned = state.classrooms.filter(item => item.teacherId === teacher.id)
+    if (method === 'PUT') {
+      const ids = new Set(body.classroomIds)
+      if ([...ids].some(classroomId => !owned.some(item => item.id === classroomId))) fail(404, 'Không tìm thấy lớp đã chọn.')
+      for (const classroom of owned) {
+        classroom.subjectIds = (classroom.subjectIds || []).filter(value => value !== id)
+        if (ids.has(classroom.id)) classroom.subjectIds.push(id)
+      }
+    }
+    return owned.map(item => ({
+      classroomId: item.id, classroomName: item.name, schoolYear: item.schoolYear, assigned: Boolean(item.subjectIds?.includes(id)),
+    }))
   }
   match = route.match(/^\/api\/subjects\/(\d+)\/copy$/)
   if (match && method === 'POST') {
@@ -600,17 +637,39 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     const targetTopic = state.academic.topics.find(item => item.id === Number(body.topicId))
     if (!targetTopic) fail(404, 'Không tìm thấy chủ đề.')
     requireEditableMockSubject(targetTopic.subjectId, current)
-    const item = { id: nextId++, name: body.name, description: body.description || '', topicId: Number(body.topicId), subjectId: state.academic.topics.find(topic => topic.id === Number(body.topicId))?.subjectId }
+    const item = {
+      id: nextId++,
+      name: body.name,
+      description: body.description || '',
+      learningContent: body.learningContent || '',
+      images: body.images || [],
+      topicId: Number(body.topicId),
+      subjectId: state.academic.topics.find(topic => topic.id === Number(body.topicId))?.subjectId,
+    }
     state.academic.lessons.push(item)
     return lessonView(item)
   }
+  match = route.match(/^\/api\/lessons\/(\d+)\/images$/)
+  if (match && method === 'POST') {
+    const current = requireActor(['ADMIN', 'TEACHER'])
+    const item = state.academic.lessons.find(value => value.id === Number(match[1]))
+    if (!item) fail(404, 'Không tìm thấy bài học.')
+    const topic = state.academic.topics.find(value => value.id === item.topicId)
+    if (!topic) fail(404, 'Không tìm thấy chủ đề.')
+    requireEditableMockSubject(topic.subjectId, current)
+    return { url: '/math-bunny.svg' }
+  }
   match = route.match(/^\/api\/lessons\/(\d+)$/)
   if (match) {
-    const current = requireActor(['ADMIN', 'TEACHER'])
+    const current = method === 'GET' ? requireActor() : requireActor(['ADMIN', 'TEACHER'])
     const item = state.academic.lessons.find(value => value.id === Number(match[1]))
     if (!item) fail(404, 'Không tìm thấy bài học.')
     const oldTopic = state.academic.topics.find(value => value.id === item.topicId)
     if (!oldTopic) fail(404, 'Không tìm thấy chủ đề.')
+    if (method === 'GET') {
+      requireVisibleMockSubject(oldTopic.subjectId, current)
+      return lessonView(item)
+    }
     requireEditableMockSubject(oldTopic.subjectId, current)
     if (method === 'PUT') {
       const newTopic = state.academic.topics.find(value => value.id === Number(body.topicId))
