@@ -85,6 +85,44 @@
 .academic-lesson-images figure.is-large { width: 100%; }
 .academic-lesson-images img { display: block; width: 100%; max-height: 620px; object-fit: contain; border-radius: 7px; }
 .academic-lesson-images figcaption { margin-top: 9px; color: #817a86; font-size: 12px; line-height: 1.55; text-align: center; }
+.academic-lesson-toc [hidden] { display: none; }
+.academic-lesson-toc { background: var(--color-surface-subtle); }
+.academic-lesson-toc button.academic-lesson-toc-topic,
+.academic-lesson-toc a.academic-lesson-toc-lesson { min-height: var(--control-height); font-size: var(--text-sm); }
+.academic-lesson-toc :is(a, button):focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; }
+.academic-lesson-toc-program,
+.academic-lesson-toc-state,
+.academic-lesson-toc-topic-meta,
+.academic-lesson-heading > div > p:last-child,
+.academic-lesson-empty p,
+.academic-lesson-images figcaption,
+.academic-lesson-sections-editor > header p,
+.academic-lesson-image-editor > div:first-child p,
+.academic-lesson-file-input small {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+.academic-lesson-card { border-color: var(--color-border); }
+.academic-lesson-reading > section { border-color: var(--color-border); }
+.academic-lesson-reading > section h2 { color: var(--color-on-primary); }
+.academic-lesson-content { max-width: 70ch; color: var(--color-text); font-size: var(--text-base); }
+.academic-lesson-editor { margin: 0; padding-inline: 0; border: 0; min-width: 0; }
+.academic-lesson-editor > label,
+.academic-lesson-section-editor > label,
+.academic-lesson-image-fields label { color: var(--color-text); font-size: var(--text-sm); }
+.academic-lesson-editor input:not([type="file"]),
+.academic-lesson-editor select,
+.academic-lesson-section-editor input,
+.academic-lesson-image-fields input,
+.academic-lesson-image-fields select {
+  min-height: var(--control-height);
+  border-color: var(--color-border-control);
+  font-size: var(--text-sm);
+}
+.academic-lesson-editor :is(input, select, textarea, button):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.academic-lesson-sections-editor > header > button,
+.academic-lesson-section-actions button,
+.academic-lesson-editor .academic-lesson-image-actions button { min-height: var(--control-height); font-size: var(--text-sm); }
 @media (max-width: 650px) {
   .academic-lesson-layout { grid-template-columns: minmax(0, 1fr); gap: 15px; }
   .academic-lesson-toc { position: static; max-height: none; }

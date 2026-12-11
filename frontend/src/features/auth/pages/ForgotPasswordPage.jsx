@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
 import RegistrationField from '../components/RegistrationField'
@@ -9,6 +9,8 @@ import { notifyAccountChanged } from '../../../shared/services/accountEvents'
 export default function ForgotPasswordPage() {
   const navigate = useNavigate()
   const [step, setStep] = useState('email')
+  const heading = useRef(null)
+  const previousStep = useRef(step)
   const [email, setEmail] = useState('')
   const [otp, setOtp] = useState('')
   const [grant, setGrant] = useState(null)
@@ -22,6 +24,10 @@ export default function ForgotPasswordPage() {
   const { remaining, expired } = useOtpCountdown(resendAt, grant ? Date.parse(grant.expiresAt) : 0)
 
   useEffect(() => { document.title = 'Quên mật khẩu | EduLearn' }, [])
+  useEffect(() => {
+    if (previousStep.current !== step) heading.current?.focus()
+    previousStep.current = step
+  }, [step])
 
   async function submit(event, action) {
     event?.preventDefault()
@@ -88,7 +94,7 @@ export default function ForgotPasswordPage() {
 
   const title = { email: 'Quên mật khẩu', otp: 'Nhập mã xác thực', password: 'Đặt mật khẩu mới' }[step]
   return <AuthLayout>
-    <h1 id="auth-title">{title}</h1>
+    <h1 id="auth-title" ref={heading} tabIndex={-1}>{title}</h1>
     {message && <p className="registration-notice success" role="status">{message}</p>}
     {error && <p className="registration-notice error" role="alert">{error}</p>}
     {step === 'email' && <form onSubmit={event => submit(event, sendCode)}>

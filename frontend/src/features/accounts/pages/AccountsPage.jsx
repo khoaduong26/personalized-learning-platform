@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Toast from '../../../shared/components/ui/Toast'
 import SystemState from '../../../shared/components/ui/SystemState'
-import SystemPage from '../../../app/layouts/SystemPage'
 import HomeHeader from '../../home/components/HomeHeader'
 import PageBack from '../../../shared/components/navigation/PageBack'
 import { getCurrentUser } from '../../auth/services/authApi.js'
@@ -15,22 +15,28 @@ const statusTones = { ACTIVE: 'success', LOCKED: 'danger', PENDING_OTP: 'warning
 const defaultFilters = { keyword: '', role: '', status: '', page: 0 }
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
 
-export default function AccountsPage() {
+export default function AccountsPage({ SystemPage }) {
+  const [params] = useSearchParams()
   const [session, setSession] = useState({ state: 'loading' })
   const [sessionRevision, setSessionRevision] = useState(0)
   const [keyword, setKeyword] = useState('')
-  const [filters, setFilters] = useState(defaultFilters)
+  const [filters, setFilters] = useState(() => ({
+    ...defaultFilters,
+    role: Object.hasOwn(roleNames, params.get('role')) ? params.get('role') : '',
+    status: Object.hasOwn(statuses, params.get('status')) ? params.get('status') : '',
+  }))
   const [listRevision, setListRevision] = useState(0)
   const [result, setResult] = useState(null)
   const [dialog, setDialog] = useState(null)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
+  const accountsListHeading = useRef(null)
   const allowed = session.state === 'allowed'
   const listKey = JSON.stringify([filters, listRevision])
   const current = result?.key === listKey ? result : null
 
   useEffect(() => {
-    document.title = 'Quản lý tài khoản · TLCN'
+    document.title = 'Quản lý tài khoản · EduLearn'
     const controller = new AbortController()
     getCurrentUser(controller.signal).then(user => {
       if (!controller.signal.aborted) setSession({ state: user?.role === 'ADMIN' ? 'allowed' : 'forbidden', user })
@@ -135,7 +141,7 @@ export default function AccountsPage() {
 
         <section className="ui-card accounts-panel" aria-labelledby="accounts-list-title" aria-busy={!current}>
           <div className="accounts-panel-head">
-            <h2 id="accounts-list-title">Danh sách tài khoản</h2>
+            <h2 id="accounts-list-title" ref={accountsListHeading} tabIndex={-1}>Danh sách tài khoản</h2>
             {data && <span className="ui-badge">{data.totalElements.toLocaleString('vi-VN')} tài khoản</span>}
           </div>
           <div className="accounts-toolbar">
@@ -217,7 +223,8 @@ export default function AccountsPage() {
           </>}
         </section>
       </main>
-      {dialog && <AccountDialog dialog={dialog} adminId={admin.id} pending={pending} onClose={() => setDialog(null)} onSubmit={save} />}
+      {dialog && <AccountDialog dialog={dialog} adminId={admin.id} pending={pending} returnFocusRef={accountsListHeading}
+        onClose={() => setDialog(null)} onSubmit={save} />}
     </div>
   )
 }
