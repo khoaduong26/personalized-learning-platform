@@ -79,10 +79,25 @@
 .exercise-student-tabs button { display: grid; flex: 0 0 auto; gap: 4px; min-width: 145px; border: 1px solid #e8e2eb; border-radius: 10px; padding: 10px 12px; background: #fff; color: #554b5e; text-align: left; cursor: pointer; }
 .exercise-student-tabs button span { font-size: 12px; font-weight: 800; }
 .exercise-student-tabs button small { color: #89818f; font-size: 10px; }
-.exercise-student-tabs button.is-active { border-color: #b6a2c5; background: #faf7fc; box-shadow: inset 3px 0 #876b9c; color: #604b73; }
+.exercise-student-tabs button[aria-selected="true"] { border-color: #b6a2c5; background: #faf7fc; box-shadow: inset 3px 0 #876b9c; color: #604b73; }
 .exercise-student-tabs button:focus-visible { outline: 3px solid #604773; outline-offset: 2px; }
 .exercise-student-queue-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 4px; }
 .exercise-student-queue-heading > div > span { color: #8a6ea0; font-size: 9px; font-weight: 850; letter-spacing: 1.3px; }
 .exercise-student-queue-heading h2 { margin: 4px 0 0; font-size: 20px; }
 .exercise-student-queue-heading > small { color: #817987; font-size: 11px; }
 @media (max-width: 640px) { .exercise-student-tabs button { min-width: 130px; }.exercise-student-queue-heading { align-items: flex-start; flex-direction: column; } }
+.exercise-result-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border-radius: 12px;
+  color: var(--color-text);
+  background: var(--color-primary-soft);
+}
+.exercise-result-score h2 { margin: 0; }
+.exercise-result-score strong { font-size: clamp(1.1rem, 3vw, 1.6rem); }
+.exercise-page .exercise-actions { flex-wrap: wrap; }
