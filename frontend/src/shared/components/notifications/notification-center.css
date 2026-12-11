@@ -16,4 +16,7 @@
 .notification-popover li span, .notification-empty { color: #716a78; font-size: 12px; line-height: 1.5; }
 .notification-popover li time { color: #928b98; font-size: 10px; }
 .notification-empty { margin: 0; padding: 20px 16px; text-align: center; }
+.notification-popover li :is(strong, span) { overflow-wrap: anywhere; }
+.notification-popover :is(a, button):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.notification-popover > header button { min-width: 44px; min-height: 44px; }
 @media (max-width: 760px) { .notification-center { margin-left: auto; } .notification-popover { right: -6px; } }

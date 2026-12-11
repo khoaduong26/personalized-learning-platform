@@ -5,6 +5,7 @@ const MODE_KEY = 'edulearn.mock.enabled'
 const ACTOR_KEY = 'edulearn.mock.actor'
 const clone = value => value == null ? value : structuredClone(value)
 const state = clone(fixture)
+const questionBank = new Map(state.assessments.flatMap(item => item.questions).map(question => [question.id, question]))
 for (const exercise of state.generatedExercises) exercise.kind ??= 'MULTIPLE_CHOICE'
 let nextId = 9900
 
@@ -403,7 +404,36 @@ function mockQuestion(input) {
   }
 }
 
+function requireQuestionLesson(lessonId, user) {
+  const lesson = lessonById(lessonId)
+  if (!lesson) fail(404, 'Không tìm thấy bài học.')
+  const topic = state.academic.topics.find(item => item.id === lesson.topicId)
+  const subject = state.academic.subjects.find(item => item.id === topic?.subjectId)
+  const allowed = subject && (user.role === 'ADMIN' ? subject.ownerId == null : subject.ownerId === user.id)
+  if (!allowed) fail(403, 'Bạn không có quyền quản lý câu hỏi của bài học này.')
+}
+
+function addAssessmentCopy(master, classroomId) {
+  const copy = { ...master, id: nextId++, sourceAssessmentId: master.id, classroomIds: [classroomId], published: false }
+  state.assessments.unshift(copy)
+  return assessmentView(copy)
+}
+
+function assessmentClassroomIds(ids, user) {
+  const selected = [...new Set(ids || [])]
+  const allowed = teacherClassroomIds(user)
+  if (selected.some(id => !allowed.includes(id))) fail(403, 'Bạn không có quyền giao đề cho lớp đã chọn.')
+  return selected
+}
+
+function attemptClassroomIds(attempt) {
+  if (attempt.assessmentId != null) return state.assessments.find(item => item.id === attempt.assessmentId)?.classroomIds || []
+  const path = state.learningPaths.find(item => item.steps.some(step => step.id === attempt.learningStepId))
+  return path?.classroomId == null ? [] : [path.classroomId]
+}
+
 function exerciseView(item) {
+  const path = state.learningPaths.find(path => path.steps.some(step => step.id === item.learningStepId))
   return {
     id: item.questionId,
     questionId: item.questionId,
@@ -418,10 +448,24 @@ function exerciseView(item) {
     blankCount: item.blankCount || 0,
     expectedAnswers: clone(item.expectedAnswers || []),
     explanation: item.explanation || '',
-    isAiGenerated: true,
+    studentId: path?.studentId,
+    studentName: state.students.find(student => student.id === path?.studentId)?.fullName,
+    classroomId: path?.classroomId,
+    classroomName: state.classrooms.find(classroom => classroom.id === path?.classroomId)?.name,
+    isAiGenerated: item.isAiGenerated ?? true,
+    aiGenerated: item.isAiGenerated ?? true,
     approvalStatus: item.approvalStatus,
     status: item.approvalStatus,
   }
+}
+
+function getMockExerciseStep(stepId, user) {
+  const path = state.learningPaths.find(item => !item.deleted && item.steps.some(step => step.id === stepId))
+  const step = path?.steps.find(item => item.id === stepId)
+  if (!step) fail(404, 'Không tìm thấy bước học.')
+  if (user.role === 'STUDENT' && path.studentId !== user.id
+    || user.role === 'TEACHER' && !teacherClassroomIds(user).includes(path.classroomId)) fail(403, 'Bạn không có quyền mở bước học này.')
+  return step
 }
 
 export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
@@ -685,15 +729,42 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     return state.classrooms.filter(item => teacherClassroomIds(user).includes(item.id)).map(({ id, name, schoolYear }) => ({ id, name, schoolYear }))
   }
   if (route === '/api/assessments/questions' && method === 'GET') {
-    requireActor(['ADMIN', 'TEACHER'])
-    return state.assessments.flatMap(item => item.questions).filter(question => question.lessonId === Number(url.searchParams.get('lessonId'))).map(questionView)
+    const user = requireActor(['ADMIN', 'TEACHER'])
+    const lessonId = Number(url.searchParams.get('lessonId'))
+    requireQuestionLesson(lessonId, user)
+    return [...questionBank.values()].filter(question => question.lessonId === lessonId).map(questionView)
   }
   if (route === '/api/assessments/questions' && method === 'POST') {
-    requireActor(['ADMIN', 'TEACHER'])
+    const user = requireActor(['ADMIN', 'TEACHER'])
+    requireQuestionLesson(body.lessonId, user)
     const item = mockQuestion(body)
-    const target = state.assessments[0]
-    if (target) target.questions.push(item)
+    questionBank.set(item.id, item)
     return questionView(item)
+  }
+  match = route.match(/^\/api\/assessments\/questions\/(\d+)(\/editor)?$/)
+  if (match) {
+    const user = requireActor(['ADMIN', 'TEACHER'])
+    const item = questionBank.get(Number(match[1]))
+    if (!item) fail(404, 'Không tìm thấy câu hỏi.')
+    requireQuestionLesson(item.lessonId, user)
+    if (method === 'GET' && match[2]) return {
+      ...questionView(item),
+      options: item.options.map(option => ({ name: option.name, displayOrder: option.displayOrder, correct: option.correct ?? item.correctOptionIds?.includes(option.id) ?? false })),
+      blanks: item.blanks || [],
+      correctAnswer: item.correctAnswer || '',
+      caseSensitive: Boolean(item.caseSensitive),
+      explanation: item.explanation || '',
+    }
+    if (method === 'PUT') {
+      requireQuestionLesson(body.lessonId, user)
+      const updated = mockQuestion(body)
+      const used = state.assessments.some(assessment => assessment.questions.some(question => question.id === item.id))
+      if (used || item.kind !== updated.kind) questionBank.delete(item.id)
+      else updated.id = item.id
+      questionBank.set(updated.id, updated)
+      return questionView(updated)
+    }
+    if (method === 'DELETE') { questionBank.delete(item.id); return null }
   }
   if (route === '/api/assessments' && method === 'GET') {
     const user = requireActor()
@@ -702,20 +773,49 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
       : state.assessments.filter(item => user.role === 'ADMIN' || item.teacherId === user.id)
     return allowed.map(assessmentView)
   }
-  if (route === '/api/assessments' && method === 'POST') {
+  if (['/api/assessments', '/api/assessments/bank'].includes(route) && method === 'POST') {
     const user = requireActor(['ADMIN', 'TEACHER'])
-    const item = { id: nextId++, title: body.title, type: body.type, durationMinutes: body.durationMinutes, published: false, teacherId: user.id, createdAt: new Date().toISOString(), classroomIds: body.classroomIds || [], questions: (body.questionIds || []).flatMap(id => state.assessments.flatMap(test => test.questions).filter(question => question.id === id)) }
+    const classrooms = assessmentClassroomIds(body.classroomIds, user)
+    const questions = [...new Set(body.questionIds || [])].map(id => {
+      const question = questionBank.get(id)
+      if (!question) fail(404, 'Không tìm thấy câu hỏi.')
+      requireQuestionLesson(question.lessonId, user)
+      return question
+    })
+    if (!questions.length) fail(400, 'Chọn ít nhất một câu hỏi để lưu đề.')
+    const inBank = route.endsWith('/bank')
+    const item = { id: nextId++, title: body.title, type: body.type, durationMinutes: body.durationMinutes, maxAttempts: body.maxAttempts ?? null, published: false, teacherId: user.id, createdAt: new Date().toISOString(), classroomIds: inBank ? [] : classrooms, questions }
     state.assessments.unshift(item)
+    if (inBank) return { master: assessmentView(item), assignments: classrooms.map(id => addAssessmentCopy(item, id)) }
     return assessmentView(item)
   }
-  match = route.match(/^\/api\/assessments\/(\d+)(?:\/(publish))?$/)
+  match = route.match(/^\/api\/assessments\/(\d+)(?:\/(publish|copies))?$/)
   if (match) {
     const user = requireActor()
     const item = state.assessments.find(value => value.id === Number(match[1]))
     if (!item) fail(404, 'Không tìm thấy bài kiểm tra.')
     if (user.role === 'STUDENT' && (!item.published || !item.classroomIds.includes(user.classroomId))) fail(403, 'Bài kiểm tra này chưa được giao cho em.')
     if (user.role === 'TEACHER' && item.teacherId !== user.id) fail(403, 'Bạn không có quyền với bài kiểm tra này.')
-    if (method === 'POST' && match[2] === 'publish') { item.published = true; return assessmentView(item) }
+    if (method !== 'GET') requireActor(['ADMIN', 'TEACHER'])
+    if (method === 'POST' && match[2] === 'publish') {
+      if (!item.classroomIds.length || !item.questions.length) fail(400, 'Chọn lớp và thêm câu hỏi trước khi công bố.')
+      item.published = true
+      return assessmentView(item)
+    }
+    if (method === 'POST' && match[2] === 'copies') {
+      const ids = assessmentClassroomIds(body.classroomIds, user)
+      if (!ids.length) fail(400, 'Hãy chọn ít nhất một lớp để tạo bản giao.')
+      if (item.sourceAssessmentId || ids.some(id => state.assessments.some(copy => copy.sourceAssessmentId === item.id && copy.classroomIds.includes(id)))) {
+        fail(409, 'Không thể tạo bản giao trùng cho lớp đã chọn.')
+      }
+      return ids.map(id => addAssessmentCopy(item, id))
+    }
+    if (method === 'DELETE') {
+      if (item.sourceAssessmentId || item.classroomIds.length) fail(409, 'Chỉ có thể xóa đề gốc không gắn lớp khỏi kho.')
+      for (const copy of state.assessments) if (copy.sourceAssessmentId === item.id) copy.sourceAssessmentId = null
+      state.assessments = state.assessments.filter(assessment => assessment.id !== item.id)
+      return null
+    }
     if (method === 'GET') return assessmentView(item)
   }
 
@@ -763,15 +863,28 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
       .sort((first, second) => first.name.localeCompare(second.name, 'vi'))
   }
 
-  match = route.match(/^\/api\/students\/(\d+)\/learning-paths(?:\/(\d+)\/steps\/(\d+))?(?:\/(generate))?$/)
+  match = route.match(/^\/api\/students\/(\d+)\/learning-paths(?:\/(\d+)(?:\/steps\/(\d+))?|\/(generate))?$/)
   if (match) {
     const studentId = Number(match[1])
+    const requestedClass = url.searchParams.get('classroomId')
+    const belongsToStudent = item => item.studentId === studentId
+    const matchesClass = item => requestedClass == null || item.classroomId === Number(requestedClass)
+    const visiblePaths = state.learningPaths.filter(item => belongsToStudent(item) && matchesClass(item) && !item.deleted)
     if (current.role === 'STUDENT' && current.id !== studentId) fail(403, 'Bạn chỉ có thể xem lộ trình của mình.')
-    if (current.role === 'TEACHER' && !state.classrooms.some(item => item.teacherId === current.id && item.studentIds.includes(studentId))) fail(403, 'Bạn không có quyền xem lộ trình này.')
+    if (current.role === 'TEACHER' && !state.classrooms.some(item => item.teacherId === current.id && item.studentIds.includes(studentId)
+      && (requestedClass == null || item.id === Number(requestedClass)))) fail(403, 'Bạn không có quyền xem lộ trình này.')
+    if (method === 'DELETE' && match[2] && !match[3]) {
+      requireActor(['ADMIN', 'TEACHER'])
+      const path = visiblePaths.find(item => item.id === Number(match[2]))
+      if (!path) fail(404, 'Không tìm thấy lộ trình.')
+      if (current.role === 'TEACHER' && !teacherClassroomIds(current).includes(path.classroomId)) fail(403, 'Bạn không có quyền xóa lộ trình này.')
+      path.deleted = true
+      return null
+    }
     if (match[4] && method === 'POST') {
       requireActor(['ADMIN', 'TEACHER'])
       const gaps = state.knowledgeGaps.filter(item => item.studentId === studentId && item.status !== 'RESOLVED')
-      const activePath = state.learningPaths.find(item => item.studentId === studentId && item.status === 'ACTIVE')
+      const activePath = visiblePaths.find(item => item.status === 'ACTIVE')
       if (!gaps.length) {
         if (activePath) return pathView(activePath)
         fail(409, 'Học sinh hiện không có khoảng trống cần ôn.')
@@ -782,10 +895,11 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
         && activeLessonIds.every((id, index) => id === currentLessonIds[index])) {
         return pathView(activePath)
       }
-      state.learningPaths.filter(item => item.studentId === studentId && item.status === 'ACTIVE')
+      visiblePaths.filter(item => item.status === 'ACTIVE')
         .forEach(item => { item.status = 'ARCHIVED'; item.updatedAt = new Date().toISOString() })
       const version = Math.max(0, ...state.learningPaths.filter(item => item.studentId === studentId).map(item => Number(item.version) || 0)) + 1
-      const classroomId = state.classrooms.find(item => item.studentIds.includes(studentId))?.id ?? null
+      const classroomId = state.classrooms.find(item => item.studentIds.includes(studentId)
+        && (requestedClass == null || item.id === Number(requestedClass)))?.id ?? null
       const pathItem = { id: nextId++, studentId, classroomId, status: 'ACTIVE', version, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), steps: gaps.map((gap, index) => ({ id: nextId++, stepOrder: index + 1, status: index === 0 ? 'IN_PROGRESS' : 'LOCKED', targetScore: 70, lessonId: gap.lessonId, lessonName: lessonById(gap.lessonId)?.name || '' })) }
       state.learningPaths.unshift(pathItem)
       gaps.forEach(item => { item.status = 'IN_REMEDIATION' })
@@ -793,35 +907,51 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     }
     if (match[2] && match[3] && method === 'PATCH') {
       if (current.role !== 'STUDENT') fail(403, 'Chỉ học sinh mới có thể cập nhật tiến độ của mình.')
-      const pathItem = state.learningPaths.find(item => item.id === Number(match[2]) && item.studentId === studentId)
+      const pathItem = visiblePaths.find(item => item.id === Number(match[2]))
       const step = pathItem?.steps.find(item => item.id === Number(match[3]))
       if (!step) fail(404, 'Không tìm thấy bước học.')
       if (body.status === 'COMPLETED') fail(409, 'Bước chỉ hoàn thành sau khi nộp bài và đạt mục tiêu.')
       if (step.status !== 'IN_PROGRESS' || body.status !== 'IN_PROGRESS') fail(409, 'Bước học này chưa được mở.')
       return pathView(pathItem)
     }
-    return state.learningPaths.filter(item => item.studentId === studentId).map(pathView)
+    return visiblePaths.map(pathView)
   }
 
   if (route === '/api/exercises/pending-review') {
-    requireActor(['ADMIN', 'TEACHER'])
+    const user = requireActor(['ADMIN', 'TEACHER'])
     return state.generatedExercises.filter(item => item.approvalStatus === 'PENDING').map(exerciseView)
+      .filter(item => user.role === 'ADMIN' || teacherClassroomIds(user).includes(item.classroomId))
   }
-  match = route.match(/^\/api\/exercises\/steps\/(\d+)$/)
+  match = route.match(/^\/api\/exercises\/steps\/(\d+)(?:\/(manual|generate))?$/)
   if (match) {
-    requireActor(['ADMIN', 'TEACHER', 'STUDENT'])
-    const approvedOnly = current.role === 'STUDENT'
+    const user = requireActor(method === 'POST' ? ['ADMIN', 'TEACHER'] : undefined)
+    const step = getMockExerciseStep(Number(match[1]), user)
+    if (method === 'POST' && match[2] === 'generate') fail(503, 'Bản demo chưa kết nối dịch vụ AI.')
+    if (method === 'POST' && match[2] === 'manual') {
+      const question = mockQuestion({ ...body, lessonId: step.lessonId })
+      const item = { ...question, questionId: question.id, learningStepId: step.id, approvalStatus: 'APPROVED' }
+      state.generatedExercises.push(item)
+      return exerciseView(item)
+    }
+    const approvedOnly = user.role === 'STUDENT'
+    if (approvedOnly && step.status !== 'IN_PROGRESS') return []
     return state.generatedExercises
       .filter(item => item.learningStepId === Number(match[1]) && (!approvedOnly || item.approvalStatus === 'APPROVED'))
       .map(item => approvedOnly ? questionView({ ...item, id: item.questionId }) : exerciseView(item))
   }
   match = route.match(/^\/api\/exercises\/questions\/(\d+)(?:\/(review))?$/)
   if (match) {
-    requireActor(['ADMIN', 'TEACHER'])
+    const user = requireActor(['ADMIN', 'TEACHER'])
     const item = state.generatedExercises.find(value => value.questionId === Number(match[1]))
     if (!item) fail(404, 'Không tìm thấy bài tập.')
+    getMockExerciseStep(item.learningStepId, user)
+    if (item.approvalStatus !== 'PENDING') fail(409, 'Bài tập đã được xử lý.')
     if (match[2] && method === 'PATCH') { item.approvalStatus = body.status; return exerciseView(item) }
-    if (method === 'PATCH') { Object.assign(item, body); return exerciseView(item) }
+    if (method === 'PATCH') {
+      const updated = mockQuestion({ ...body, lessonId: item.lessonId })
+      Object.assign(item, { ...updated, id: item.questionId, isAiGenerated: item.isAiGenerated ?? true, approvalStatus: 'PENDING' })
+      return exerciseView(item)
+    }
   }
 
   match = route.match(/^\/api\/(?:assessments\/(\d+)\/attempts|exercises\/steps\/(\d+)\/attempts)$/)
@@ -840,6 +970,12 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     const assessmentId = isExercise ? null : Number(match[1])
     const assessment = state.assessments.find(item => item.id === assessmentId)
     if (!isExercise && (!assessment?.published || !assessment.classroomIds.includes(user.classroomId))) fail(403, 'Bài kiểm tra chưa được giao cho em.')
+    if (!isExercise) {
+      const attempts = state.attempts.filter(item => item.assessmentId === assessmentId && item.studentId === user.id)
+      const draft = attempts.find(item => item.status === 'IN_PROGRESS')
+      if (draft) return attemptSummary(draft)
+      if (assessment.maxAttempts != null && attempts.length >= assessment.maxAttempts) fail(409, 'Em đã dùng hết lượt làm bài.')
+    }
     const created = { id: nextId++, assessmentId, learningStepId: isExercise ? Number(match[2]) : null, exerciseQuestionIds: isExercise ? exerciseIds : [], studentId: user.id, status: 'IN_PROGRESS', startedAt: new Date().toISOString(), submittedAt: null, totalScore: 0, answers: [] }
     state.attempts.unshift(created)
     return attemptSummary(created)
@@ -848,13 +984,23 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
   if (match) {
     const studentId = Number(match[1])
     if (current.role === 'STUDENT' && current.id !== studentId) fail(403, 'Bạn không có quyền xem lịch sử này.')
-    return state.attempts.filter(item => item.studentId === studentId).map(attemptSummary)
+    const classroomId = url.searchParams.get('classroomId')
+    const restrictToClass = current.role === 'TEACHER' || (current.role === 'ADMIN' && classroomId != null)
+    const classrooms = state.classrooms.filter(item => teacherClassroomIds(current).includes(item.id)
+      && item.studentIds.includes(studentId) && (classroomId == null || item.id === Number(classroomId)))
+    if (restrictToClass && !classrooms.length) fail(403, 'Bạn không có quyền xem lịch sử này.')
+    return state.attempts.filter(item => item.studentId === studentId && (!restrictToClass
+      || classrooms.some(classroom => attemptClassroomIds(item).includes(classroom.id)))).map(attemptSummary)
   }
   match = route.match(/^\/api\/attempts\/(\d+)(?:\/(draft|submit|result))?(\/answers)?$/)
   if (match) {
     const attempt = state.attempts.find(item => item.id === Number(match[1]))
     if (!attempt) fail(404, 'Không tìm thấy lượt làm bài.')
     if (current.role === 'STUDENT' && current.id !== attempt.studentId) fail(403, 'Bạn không có quyền xem lượt làm này.')
+    if (current.role === 'TEACHER' && !teacherClassroomIds(current).some(id => attemptClassroomIds(attempt).includes(id))) {
+      fail(403, 'Bạn không có quyền xem lượt làm này.')
+    }
+    if (method !== 'GET') requireActor(['STUDENT'])
     if (match[2] === 'draft' && method === 'GET') return attempt.answers.map(answerDraftView)
     if (match[2] === 'result' && method === 'GET') {
       if (attempt.status !== 'SUBMITTED') fail(409, 'Kết quả sẽ hiển thị sau khi nộp bài.')

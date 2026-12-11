@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Toast from '../../../shared/components/ui/Toast'
 import SystemState from '../../../shared/components/ui/SystemState'
@@ -30,6 +30,7 @@ export default function AccountsPage({ SystemPage }) {
   const [dialog, setDialog] = useState(null)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
+  const accountsListHeading = useRef(null)
   const allowed = session.state === 'allowed'
   const listKey = JSON.stringify([filters, listRevision])
   const current = result?.key === listKey ? result : null
@@ -140,7 +141,7 @@ export default function AccountsPage({ SystemPage }) {
 
         <section className="ui-card accounts-panel" aria-labelledby="accounts-list-title" aria-busy={!current}>
           <div className="accounts-panel-head">
-            <h2 id="accounts-list-title">Danh sách tài khoản</h2>
+            <h2 id="accounts-list-title" ref={accountsListHeading} tabIndex={-1}>Danh sách tài khoản</h2>
             {data && <span className="ui-badge">{data.totalElements.toLocaleString('vi-VN')} tài khoản</span>}
           </div>
           <div className="accounts-toolbar">
@@ -222,7 +223,8 @@ export default function AccountsPage({ SystemPage }) {
           </>}
         </section>
       </main>
-      {dialog && <AccountDialog dialog={dialog} adminId={admin.id} pending={pending} onClose={() => setDialog(null)} onSubmit={save} />}
+      {dialog && <AccountDialog dialog={dialog} adminId={admin.id} pending={pending} returnFocusRef={accountsListHeading}
+        onClose={() => setDialog(null)} onSubmit={save} />}
     </div>
   )
 }
