@@ -36,6 +36,7 @@ function MasteryHistory({ mastery }) {
 
 function ClassroomDashboard({ classroomId }) {
   const [result, setResult] = useState({ classroomId: null, items: [], error: '' })
+  const [revision, setRevision] = useState(0)
 
   useEffect(() => {
     if (!classroomId) return undefined
@@ -44,7 +45,7 @@ function ClassroomDashboard({ classroomId }) {
       .then(items => { if (active) setResult({ classroomId, items, error: '' }) })
       .catch(error => { if (active) setResult({ classroomId, items: [], error: error.message }) })
     return () => { active = false }
-  }, [classroomId])
+  }, [classroomId, revision])
 
   const state = !classroomId ? 'empty' : result.classroomId !== classroomId ? 'loading' : result.error ? 'error' : 'ready'
   const items = result.classroomId === classroomId ? result.items : []
@@ -55,10 +56,11 @@ function ClassroomDashboard({ classroomId }) {
       <span className="mastery-threshold-note">Cần xem lại: dưới 70/100</span>
     </div>
     {state === 'loading' && <p className="mastery-empty" role="status">Đang tải thống kê lớp…</p>}
-    {state === 'error' && <p className="mastery-error" role="alert">{result.error}</p>}
+    {state === 'error' && <><p className="mastery-error" role="alert">{result.error}</p>
+      <button className="mastery-retry" type="button" onClick={() => { setResult({ classroomId: null, items: [], error: '' }); setRevision(value => value + 1) }}>Thử tải lại thống kê</button></>}
     {(state === 'empty' || (state === 'ready' && !items.length)) && <p className="mastery-empty">Chưa có dữ liệu năng lực để tổng hợp cho lớp này.</p>}
     {state === 'ready' && items.length > 0 && <ul className="mastery-dashboard-list">
-      {items.map(item => {
+      {[...items].sort((a, b) => b.studentsNeedingReview - a.studentsNeedingReview || b.studentsTracked - a.studentsTracked).map(item => {
         const average = Math.round(Number(item.averageMastery) || 0)
         const reviewShare = item.studentsTracked ? Math.round(100 * item.studentsNeedingReview / item.studentsTracked) : 0
         return <li key={item.lessonId}>
@@ -86,6 +88,7 @@ export default function MasteryPanel({ students, classroomId }) {
   const [state, setState] = useState('idle')
   const [message, setMessage] = useState('')
   const [loadedStudentId, setLoadedStudentId] = useState('')
+  const [revision, setRevision] = useState(0)
 
   const selectedStudentId = students.some(student => String(student.id) === studentId)
     ? studentId
@@ -115,7 +118,7 @@ export default function MasteryPanel({ students, classroomId }) {
         setLoadedStudentId(selectedStudentId)
       })
     return () => controller.abort()
-  }, [selectedStudentId])
+  }, [selectedStudentId, revision])
 
   const selected = students.find(student => String(student.id) === selectedStudentId)
   const isLoading = Boolean(selectedStudentId) && (loadedStudentId !== selectedStudentId || state === 'loading')
@@ -126,7 +129,7 @@ export default function MasteryPanel({ students, classroomId }) {
 
   return <section className="mastery-panel" aria-labelledby="mastery-title">
     <div className="mastery-panel-heading">
-      <div><span className="classrooms-kicker">THEO DÕI TIẾN BỘ</span><h3 id="mastery-title">Hồ sơ năng lực</h3><p>Mức độ thành thạo, lịch sử tiến bộ, kiến thức cần ôn và dạng lỗi đã ghi nhận.</p></div>
+      <div><h3 id="mastery-title">Hồ sơ năng lực</h3><p>Xem bài học cần ôn, mức thành thạo và các lần cập nhật.</p></div>
       {students.length > 0 && <label>Chọn học sinh<select aria-label="Chọn học sinh xem hồ sơ năng lực" value={selectedStudentId} onChange={event => setStudentId(event.target.value)}>
         {students.map(student => <option key={student.id} value={student.id}>{student.fullName}</option>)}
       </select></label>}
@@ -134,7 +137,8 @@ export default function MasteryPanel({ students, classroomId }) {
     <ClassroomDashboard classroomId={classroomId} />
     {!students.length ? <p className="mastery-empty">Thêm học sinh vào lớp để bắt đầu theo dõi năng lực.</p>
       : isLoading ? <p className="mastery-empty" role="status">Đang tải hồ sơ của {selected?.fullName}…</p>
-        : state === 'error' ? <p className="mastery-error" role="alert">{message}</p>
+        : state === 'error' ? <><p className="mastery-error" role="alert">{message}</p>
+          <button className="mastery-retry" type="button" onClick={() => { setState('loading'); setRevision(value => value + 1) }}>Thử tải lại hồ sơ</button></>
           : <>
             <div className="mastery-summary">
               <div><strong>{average}<small>/100</small></strong><span>Điểm trung bình các kiến thức</span></div>
