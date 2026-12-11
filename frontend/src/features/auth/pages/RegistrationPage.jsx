@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
 import RegistrationForm from '../components/RegistrationForm'
@@ -9,6 +10,12 @@ import useRegistration from '../hooks/useRegistration'
 function RegistrationFlow({ googleResult }) {
   const registration = useRegistration()
   const { step, error, message } = registration
+  const heading = useRef(null)
+  const previousStep = useRef(step)
+  useEffect(() => {
+    if (previousStep.current !== step) heading.current?.focus()
+    previousStep.current = step
+  }, [step])
   const googleError = googleResult === 'exists'
     ? 'Email Google này đã có tài khoản. Hãy chuyển sang đăng nhập hoặc xác minh email đang chờ.'
     : googleResult === 'error' ? 'Chưa đăng ký được bằng Google. Bạn có thể thử lại hoặc dùng email.' : ''
@@ -19,7 +26,7 @@ function RegistrationFlow({ googleResult }) {
         <li aria-current={step === 'register' ? 'step' : undefined} className={step !== 'register' ? 'is-complete' : ''}><span aria-hidden="true">{step === 'register' ? '1' : '✓'}</span>Tạo tài khoản</li>
         <li aria-current={step !== 'register' ? 'step' : undefined}><span aria-hidden="true">2</span>Xác minh email</li>
       </ol>
-      <h1 id="auth-title">{step === 'register' ? 'Bắt đầu hành trình mới' : step === 'recover' ? 'Gửi lại mã xác minh' : 'Kiểm tra hộp thư nhé!'}</h1>
+      <h1 id="auth-title" ref={heading} tabIndex={-1}>{step === 'register' ? 'Bắt đầu hành trình mới' : step === 'recover' ? 'Gửi lại mã xác minh' : 'Xác minh email'}</h1>
       <p className="registration-description">{step === 'register' ? 'Chọn vai trò và điền thông tin để tham gia EduLearn.' : step === 'recover' ? 'Điền email đã đăng ký để nhận mã xác minh mới.' : 'Nhập mã gồm 6 chữ số được gửi đến email đăng ký. Mã có hiệu lực trong 5 phút.'}</p>
       {(error || googleError) && <div role="alert" className="registration-notice error">{error || googleError}</div>}
       {message && <div role="status" className="registration-notice success">{message}</div>}

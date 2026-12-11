@@ -92,7 +92,7 @@ export default function ProfilePage({ teacherOnly = false }) {
   return <main id="noi-dung" tabIndex={-1} className="profile-page home-container">
     <PageBack to="/" className="page-back--quiet" />
     <div className="profile-heading"><p className="home-eyebrow"><span className="eyebrow-dot" />{teacherOnly ? 'TÀI KHOẢN GIÁO VIÊN' : 'GÓC NHỎ CỦA BẠN'}</p>
-      <h1>{teacherOnly ? 'Hồ sơ giáo viên' : 'Tài khoản của bạn'}<span>.</span></h1>
+      <h1>{teacherOnly ? 'Hồ sơ giáo viên' : 'Tài khoản của bạn'}</h1>
       <p>{teacherOnly ? 'Cập nhật thông tin liên hệ và quản lý bảo mật tài khoản của thầy cô.' : 'Quản lý thông tin cá nhân và giữ tài khoản luôn an toàn.'}</p>
     </div>
     {notice && <div className={`profile-notice ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>

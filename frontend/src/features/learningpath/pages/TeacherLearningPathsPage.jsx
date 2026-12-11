@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import WorkspacePage from '../../../app/layouts/WorkspacePage'
-import SystemPage from '../../../app/layouts/SystemPage'
 import SystemState from '../../../shared/components/ui/SystemState'
 import { getClassroomStudents, getClassrooms } from '../../classrooms/services/classroomApi'
 import LearningPathPanel from '../components/LearningPathPanel'
 import { getMySession } from '../services/learningPathApi'
 import '../styles/learningpath.css'
 
-export default function TeacherLearningPathsPage() {
+export default function TeacherLearningPathsPage({ WorkspacePage, SystemPage }) {
   const [teacher, setTeacher] = useState(null)
   const [classrooms, setClassrooms] = useState([])
   const [classroomId, setClassroomId] = useState('')
@@ -16,6 +14,7 @@ export default function TeacherLearningPathsPage() {
   const [access, setAccess] = useState('loading')
   const [rosterState, setRosterState] = useState('idle')
   const [error, setError] = useState('')
+  const [rosterRevision, setRosterRevision] = useState(0)
 
   useEffect(() => {
     document.title = 'Lộ trình học sinh · EduLearn'
@@ -50,7 +49,7 @@ export default function TeacherLearningPathsPage() {
       if (active) { setError(loadError.message); setRosterState('error') }
     })
     return () => { active = false }
-  }, [classroomId, access])
+  }, [classroomId, access, rosterRevision])
 
   function changeClassroom(nextClassroomId) {
     if (nextClassroomId === classroomId) return
@@ -69,9 +68,8 @@ export default function TeacherLearningPathsPage() {
   const selectedClassroom = classrooms.find(item => String(item.id) === classroomId)
   return <WorkspacePage className="teacher-learning-paths-shell" user={teacher} onLogout={() => setTeacher(null)}>
     <section className="teacher-learning-paths-heading">
-      <p className="teacher-learning-paths-kicker">QUẢN LÝ LỚP HỌC</p>
       <h1>Lộ trình học sinh</h1>
-      <p>Chọn lớp và học sinh để xem lộ trình đang học, các phiên bản trước và quản lý việc xóa.</p>
+      <p>Chọn lớp và học sinh để xem các bước củng cố và tiến độ.</p>
     </section>
     {classrooms.length > 0 ? <>
       <section className="teacher-learning-paths-filter">
@@ -80,9 +78,10 @@ export default function TeacherLearningPathsPage() {
             {classrooms.map(classroom => <option key={classroom.id} value={classroom.id}>{classroom.name} · {classroom.schoolYear}</option>)}
           </select>
         </label>
-        {selectedClassroom && <p>{students.length} học sinh trong lớp <strong>{selectedClassroom.name}</strong></p>}
+        {selectedClassroom && rosterState === 'ready' && <p>{students.length} học sinh trong lớp <strong>{selectedClassroom.name}</strong></p>}
       </section>
-      {error && <p className="teacher-learning-paths-error" role="alert">{error}</p>}
+      {rosterState === 'error' && <SystemState variant="error" title="Chưa tải được danh sách học sinh" description={error}
+        actions={<button type="button" className="ui-button" onClick={() => { setRosterState('loading'); setRosterRevision(value => value + 1) }}>Thử tải lại</button>} />}
       {rosterState === 'loading' ? <p className="teacher-learning-paths-state" role="status">Đang tải danh sách học sinh…</p>
         : rosterState === 'ready' ? <LearningPathPanel key={classroomId} students={students} classroomId={classroomId} classroomName={selectedClassroom?.name || ''} />
           : null}

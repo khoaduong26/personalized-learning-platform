@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import SystemPage from '../../../app/layouts/SystemPage'
-import WorkspacePage from '../../../app/layouts/WorkspacePage'
-import { getAssessmentSession } from '../../assessments/services/assessmentApi'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import Tabs from '../../../shared/components/ui/Tabs'
+import { getAssessmentSession, getAttemptDraft, getAttemptHistory } from '../../assessments/services/assessmentApi'
 import { getClassrooms } from '../../classrooms/services/classroomApi'
 import {
   getExerciseResult, getPendingExercises, getStepExercises, reviewExercise, saveExerciseAnswer,
   startExerciseAttempt, submitExerciseAttempt, updateExercise,
 } from '../services/exerciseApi'
 import { createExerciseDraft, toExerciseUpdate, validateExerciseUpdate } from '../services/exerciseDraft'
-import { toExerciseAnswerPayload } from '../services/exerciseAttempt'
+import { restoreExerciseAnswers, toExerciseAnswerPayload } from '../services/exerciseAttempt'
 import '../styles/exercises.css'
 
 const kindName = { MULTIPLE_CHOICE: 'Trắc nghiệm', FILL_BLANK: 'Điền khuyết', SHORT_ANSWER: 'Trả lời ngắn' }
 const blankAnswers = question => question.blankCount ? Array(question.blankCount).fill('') : ['']
 
-export default function ExercisesPage() {
+export default function ExercisesPage({ WorkspacePage, SystemPage }) {
   const { stepId } = useParams()
-  return <ExerciseWorkspace key={stepId ?? 'review'} stepId={stepId} />
+  return <ExerciseWorkspace key={stepId ?? 'review'} stepId={stepId} WorkspacePage={WorkspacePage} SystemPage={SystemPage} />
 }
 
-function ExerciseWorkspace({ stepId }) {
+function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
+  const navigate = useNavigate()
   const [user, setUser] = useState(null)
   const [access, setAccess] = useState('loading')
   const [questions, setQuestions] = useState([])
@@ -30,11 +30,13 @@ function ExerciseWorkspace({ stepId }) {
   const [pendingClassroomId, setPendingClassroomId] = useState(null)
   const [answers, setAnswers] = useState({})
   const [attempt, setAttempt] = useState(null)
+  const [draftAttempt, setDraftAttempt] = useState(null)
   const [submittedId, setSubmittedId] = useState(null)
   const [result, setResult] = useState(null)
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
+  const pendingAction = useRef(false)
   const [questionIndex, setQuestionIndex] = useState(0)
   const [loadError, setLoadError] = useState('')
   const [editingId, setEditingId] = useState(null)
@@ -64,6 +66,22 @@ function ExerciseWorkspace({ stepId }) {
   }, {})).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
   const activePendingStudent = pendingByStudent.find(group => group.id === pendingStudentId) || pendingByStudent[0]
 
+  function changeReviewClassroom(id) {
+    if (id === activePendingClassroom?.id) return
+    const firstStudentId = pendingByClassroom.find(group => group.id === id)?.items[0]?.studentId
+    setPendingClassroomId(id)
+    setPendingStudentId(firstStudentId == null ? null : String(firstStudentId))
+    setEditingId(null)
+    setDraft(null)
+  }
+
+  function changeReviewStudent(id) {
+    if (id === activePendingStudent?.id) return
+    setPendingStudentId(id)
+    setEditingId(null)
+    setDraft(null)
+  }
+
   useEffect(() => {
     document.title = stepId ? 'Bài luyện tập · EduLearn' : 'Duyệt bài tập · EduLearn'
     let active = true
@@ -76,7 +94,12 @@ function ExerciseWorkspace({ stepId }) {
       try {
         const items = await (stepId ? getStepExercises(stepId) : getPendingExercises())
         if (!active) return
-        if (stepId) setQuestions(items)
+        if (stepId) {
+          const history = await getAttemptHistory(session.id)
+          if (!active) return
+          setQuestions(items)
+          setDraftAttempt(history.find(item => String(item.learningStepId) === stepId && item.status === 'IN_PROGRESS') ?? null)
+        }
         else {
           const classes = await getClassrooms().catch(() => [])
           if (!active) return
@@ -101,20 +124,27 @@ function ExerciseWorkspace({ stepId }) {
   }, [attempt, questionIndex, result])
 
   const run = async action => {
+    if (pendingAction.current) return
+    pendingAction.current = true
     setBusy(true); setNotice(''); setActionError('')
-    try { await action() } catch (error) { setActionError(error.message) } finally { setBusy(false) }
+    try { await action() } catch (error) { setActionError(error.message) } finally { pendingAction.current = false; setBusy(false) }
   }
 
   const change = (id, update) => setAnswers(current => ({ ...current, [id]: { ...current[id], ...update } }))
   const start = () => run(async () => {
-    const active = await startExerciseAttempt(stepId)
-    setAttempt(active); setResult(null); setAnswers({}); setQuestionIndex(0)
+    const active = draftAttempt ?? await startExerciseAttempt(stepId)
+    setDraftAttempt(active)
+    const saved = draftAttempt ? restoreExerciseAnswers(await getAttemptDraft(active.id)) : {}
+    setAttempt(active); setResult(null); setAnswers(saved); setQuestionIndex(0)
   })
-  const submit = () => run(async () => {
+  const saveDraft = async () => {
     for (const question of questions) {
       const answer = answers[question.id] || {}
       await saveExerciseAnswer(attempt.id, toExerciseAnswerPayload(question, answer))
     }
+  }
+  const submit = () => run(async () => {
+    await saveDraft()
     const submitted = await submitExerciseAttempt(attempt.id)
     setSubmittedId(submitted.id)
     setAttempt(null)
@@ -141,7 +171,12 @@ function ExerciseWorkspace({ stepId }) {
   })
 
   const review = (questionId, status) => run(async () => {
-    const updated = await reviewExercise(questionId, status)
+    let updated
+    try { updated = await reviewExercise(questionId, status) }
+    catch (error) {
+      if ([404, 409].includes(error.status)) setPending(await getPendingExercises())
+      throw error
+    }
     setPending(items => items.filter(item => item.questionId !== questionId))
     if (editingId === questionId) { setEditingId(null); setDraft(null) }
     setNotice(updated.status === 'APPROVED' ? 'Đã duyệt bài tập.' : 'Đã từ chối bài tập.')
@@ -156,38 +191,25 @@ function ExerciseWorkspace({ stepId }) {
   return <WorkspacePage className={stepId ? 'exercise-page exercise-student' : 'exercise-page exercise-review-page'} user={user} onLogout={() => setUser(null)}
     backTo={stepId ? '/my-learning-path' : undefined} backLabel="Về lộ trình của em">
     <section className="exercise-heading">
-      {!stepId && <p className="exercise-kicker">KHO BÀI TẬP · DUYỆT NỘI DUNG</p>}
       <h1>{stepId ? 'Bài luyện tập của em' : 'Duyệt bài tập'}</h1>
       <p>{stepId ? 'Em làm từng câu rồi nộp bài để xem kết quả nhé.' : 'Xem bài tập AI tạo hoặc giáo viên tự soạn, chỉnh sửa rồi duyệt trước khi giao cho học sinh.'}</p>
     </section>
     {notice && <p className="exercise-notice" role="status">{notice}</p>}
     {actionError && <p className="exercise-error" role="alert">{actionError}</p>}
-    {loadError && <p className="exercise-error" role="alert">{loadError}</p>}
+    {loadError && <><p className="exercise-error" role="alert">{loadError}</p><button type="button" className="ui-button" onClick={() => window.location.reload()}>Thử tải lại</button></>}
 
     {isTeacher && !loadError && <section className="exercise-review-workspace" aria-label="Duyệt bài tập theo lớp và học sinh">
       {pending.length === 0 && reviewClassrooms.length === 0 ? <p className="exercise-empty">Không có bài tập nào đang chờ duyệt.</p> : <>
-        {pendingByClassroom.length > 0 && <div className="exercise-student-tabs" role="tablist" aria-label="Lớp có bài tập chờ duyệt">
-          {pendingByClassroom.map(group => <button key={group.id} type="button" role="tab"
-            id={`exercise-class-tab-${group.id}`} aria-controls={`exercise-class-panel-${group.id}`}
-            aria-selected={activePendingClassroom?.id === group.id}
-            className={activePendingClassroom?.id === group.id ? 'is-active' : ''}
-            onClick={() => { setPendingClassroomId(group.id); setPendingStudentId(group.items[0]?.studentId == null ? null : String(group.items[0].studentId)); setEditingId(null); setDraft(null) }}>
-            <span>{group.name}</span><small>{group.items.length} bài tập</small>
-          </button>)}
-        </div>}
+        {pendingByClassroom.length > 0 && <Tabs className="exercise-student-tabs" label="Lớp có bài tập chờ duyệt"
+          idPrefix="exercise-class" value={activePendingClassroom?.id} onChange={changeReviewClassroom}
+          items={pendingByClassroom.map(group => ({ id: group.id, label: <><span>{group.name}</span><small>{group.items.length} bài tập</small></> }))} />}
         {activePendingClassroom && <div id={`exercise-class-panel-${activePendingClassroom.id}`} role="tabpanel"
-          aria-labelledby={`exercise-class-tab-${activePendingClassroom.id}`}>
+          aria-labelledby={`exercise-class-tab-${activePendingClassroom.id}`} tabIndex={0}>
         <div className="exercise-review-class-heading"><span>LỚP ĐANG DUYỆT</span><h2>{activePendingClassroom.name}</h2></div>
         {classroomPending.length === 0 ? <p className="exercise-empty">Lớp này hiện không có bài tập chờ duyệt.</p> : <>
-        <div className="exercise-student-tabs" role="tablist" aria-label="Học sinh có bài tập chờ duyệt trong lớp">
-          {pendingByStudent.map(group => <button key={group.id} type="button" role="tab"
-            id={`exercise-student-tab-${group.id}`} aria-controls={`exercise-student-panel-${group.id}`}
-            aria-selected={activePendingStudent?.id === group.id}
-            className={activePendingStudent?.id === group.id ? 'is-active' : ''}
-            onClick={() => { setPendingStudentId(group.id); setEditingId(null); setDraft(null) }}>
-            <span>{group.name}</span><small>{group.items.length} chờ duyệt</small>
-          </button>)}
-        </div>
+        <Tabs className="exercise-student-tabs" label="Học sinh có bài tập chờ duyệt trong lớp"
+          idPrefix="exercise-student" value={activePendingStudent?.id} onChange={changeReviewStudent}
+          items={pendingByStudent.map(group => ({ id: group.id, label: <><span>{group.name}</span><small>{group.items.length} chờ duyệt</small></> }))} />
         {activePendingStudent && <section className="exercise-list" role="tabpanel"
           id={`exercise-student-panel-${activePendingStudent.id}`}
           aria-labelledby={`exercise-student-tab-${activePendingStudent.id}`}>
@@ -218,7 +240,7 @@ function ExerciseWorkspace({ stepId }) {
         <Link className="exercise-secondary" to="/my-learning-path">Về lộ trình của em</Link>
       </> : <>
         <p className="exercise-count">Bài này có {questions.length} câu hỏi.</p>
-        <button type="button" className="exercise-primary" onClick={start} disabled={busy}>{busy ? 'Đang mở bài…' : 'Bắt đầu làm bài'}</button>
+        <button type="button" className="exercise-primary" onClick={start} disabled={busy}>{busy ? 'Đang mở bài…' : draftAttempt ? 'Làm tiếp bài đang dở' : 'Bắt đầu làm bài'}</button>
       </>}
     </section>}
 
@@ -242,6 +264,7 @@ function ExerciseWorkspace({ stepId }) {
         {question.kind === 'SHORT_ANSWER' && <label className="exercise-answer-fields">Câu trả lời<input disabled={busy} value={answers[question.id]?.content || ''} onChange={event => change(question.id, { content: event.target.value })} /></label>}
       </article>
       <div className="exercise-actions">
+        <button type="button" className="exercise-secondary" disabled={busy} onClick={() => run(async () => { await saveDraft(); navigate('/my-learning-path') })}>Lưu để làm sau</button>
         {questionIndex > 0 && <button type="button" className="exercise-secondary" disabled={busy} onClick={() => setQuestionIndex(index => index - 1)}>Câu trước</button>}
         {questionIndex < questions.length - 1
           ? <button type="button" className="exercise-primary" onClick={() => setQuestionIndex(index => index + 1)}>Câu tiếp theo</button>
@@ -251,11 +274,12 @@ function ExerciseWorkspace({ stepId }) {
 
     {result && <section className="exercise-list">
       <article className="exercise-card exercise-result">
-        <h2 ref={resultHeading} tabIndex={-1}>Kết quả của em · {result.attempt.totalScore} / {result.attempt.maxScore} điểm</h2>
+        <div className="exercise-result-score"><h2 ref={resultHeading} tabIndex={-1}>Kết quả của em</h2><strong>{result.attempt.totalScore} trên {result.attempt.maxScore} điểm</strong></div>
         {result.answers.map((answer, index) => <div key={answer.questionId} className="exercise-result-item">
           <strong>Câu {index + 1} · {answer.correct ? 'Chính xác!' : 'Mình cùng ôn lại nhé.'}</strong>
           <p>{answer.questionContent}</p>
-          {!answer.correct && <p>Đáp án đúng là {answer.expected.join(', ')}.</p>}
+          <p>Em trả lời: {answer.submitted?.filter(value => value?.trim()).length ? answer.submitted.map(value => value || 'Bỏ trống').join(', ') : 'Chưa trả lời'}</p>
+          {answer.expected?.length > 0 && <p>Đáp án: {answer.expected.join(', ')}</p>}
           {answer.explanation && <p>{answer.explanation}</p>}
         </div>)}
       </article>
