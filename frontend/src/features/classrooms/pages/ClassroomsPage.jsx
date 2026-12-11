@@ -33,7 +33,8 @@ export default function ClassroomsPage() {
   const [user, setUser] = useState(null)
   const [access, setAccess] = useState('loading')
   const [classes, setClasses] = useState([])
-  const [privatePrograms, setPrivatePrograms] = useState([])
+  const [classSearch, setClassSearch] = useState('')
+  const [privatePrograms, setPrivatePrograms] = useState(null)
   const [teachers, setTeachers] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [classroomTab, setClassroomTab] = useState('roster')
@@ -43,6 +44,8 @@ export default function ClassroomsPage() {
   const [classForm, setClassForm] = useState(emptyClassForm)
   const [classEditor, setClassEditor] = useState(null)
   const [classError, setClassError] = useState('')
+  const [classToDelete, setClassToDelete] = useState(null)
+  const [studentToRemove, setStudentToRemove] = useState(null)
   const [searchDraft, setSearchDraft] = useState('')
   const [studentSearch, setStudentSearch] = useState('')
   const [notice, setNotice] = useState('')
@@ -118,8 +121,9 @@ export default function ClassroomsPage() {
     setBusy(true)
     setNotice('')
     setClassError('')
-    const body = { name: classForm.name, schoolYear: classForm.schoolYear,
-      ...(user?.role === 'ADMIN' ? { teacherId: Number(classForm.teacherId) } : { subjectIds: classForm.subjectIds }) }
+    const body = { name: classForm.name.trim(), schoolYear: classForm.schoolYear,
+      ...(user?.role === 'ADMIN' && !editingClass ? { teacherId: Number(classForm.teacherId) } : {}),
+      ...(user?.role === 'TEACHER' && privatePrograms ? { subjectIds: classForm.subjectIds } : {}) }
     try {
       const result = editingClass && selectedId ? await updateClassroom(selectedId, body) : await createClassroom(body)
       if (!editingClass) {
@@ -152,16 +156,13 @@ export default function ClassroomsPage() {
     clearStudentSearch()
   }
 
-  const dropClass = item => {
-    const confirmed = window.confirm(
-      `Xóa lớp “${item.name}” (${item.schoolYear})? Học sinh sẽ được gỡ khỏi lớp nhưng tài khoản vẫn còn. Bản kiểm tra riêng của lớp sẽ bị xóa khỏi danh sách; đề gốc trong kho và lịch sử kết quả, bài làm, lộ trình vẫn được giữ.`
-    )
-    if (!confirmed) return
-    mutate(async () => {
+  const dropClass = async item => {
+    const removed = await mutate(async () => {
       await deleteClassroom(item.id)
       clearStudentSearch()
       setClassroomTab('roster')
     }, `Đã xóa lớp “${item.name}”. Đề gốc và lịch sử học tập được giữ trong hệ thống.`)
+    if (removed) setClassToDelete(null)
   }
 
   const addStudent = student => mutate(async () => {
@@ -170,12 +171,12 @@ export default function ClassroomsPage() {
     retryStudents()
   }, `Đã thêm ${student.fullName} vào lớp.`, selectedId)
 
-  const dropStudent = student => {
-    if (!window.confirm(`Gỡ ${student.fullName} khỏi lớp?`)) return
-    mutate(async () => {
+  const dropStudent = async student => {
+    const removed = await mutate(async () => {
       await removeStudent(selectedId, student.id)
       retryStudents()
-    }, 'Đã gỡ học sinh khỏi lớp.', selectedId)
+    }, `Đã gỡ ${student.fullName} khỏi lớp.`, selectedId)
+    if (removed) setStudentToRemove(null)
   }
 
   const saveStudent = async (studentId, body) => {
@@ -199,6 +200,10 @@ export default function ClassroomsPage() {
   if (access === 'error') return <SystemPage variant="error" title="Chưa mở được lớp học" description="Hãy thử tải lại trang." retry={() => window.location.reload()} />
 
   const selected = classes.find(item => item.id === selectedId)
+  const classKeyword = classSearch.trim().toLocaleLowerCase('vi')
+  const visibleClasses = classKeyword ? classes.filter(item =>
+    [item.name, item.schoolYear, item.teacherName].some(value => value?.toLocaleLowerCase('vi').includes(classKeyword))
+  ) : classes
   const rosterState = roster.key === rosterKey ? roster.state : 'loading'
   const rosterFeedback = rosterState === 'error'
     ? <SystemState variant="error" title="Chưa tải được danh sách học sinh" description={roster.error}
@@ -230,8 +235,10 @@ export default function ClassroomsPage() {
               <h2 id="classrooms-list-title">{user?.role === 'ADMIN' ? 'Danh sách lớp' : 'Lớp của tôi'}</h2>
               <span className="ui-badge">{classes.length} lớp</span>
             </div>
-            {classes.length > 0 ? <ul className="classrooms-class-list">
-              {classes.map(item => (
+            {classes.length > 0 && <div className="classrooms-class-search"><Field label="Tìm lớp" name="class-search" type="search"
+              value={classSearch} onChange={event => setClassSearch(event.target.value)} placeholder="Tên lớp, năm học hoặc giáo viên" /></div>}
+            {visibleClasses.length > 0 ? <ul className="classrooms-class-list">
+              {visibleClasses.map(item => (
                 <li key={item.id}>
                   <button type="button" className="classrooms-class-card" aria-pressed={selectedId === item.id}
                     aria-controls="classrooms-detail" disabled={busy} onClick={() => selectClass(item.id)}>
@@ -244,7 +251,7 @@ export default function ClassroomsPage() {
                   </button>
                 </li>
               ))}
-            </ul> : <p className="classrooms-muted">Chưa có lớp học.</p>}
+            </ul> : <p className="classrooms-muted" role="status">{classes.length ? 'Không tìm thấy lớp phù hợp.' : 'Chưa có lớp học.'}</p>}
           </aside>
 
           <section id="classrooms-detail" className="ui-card classrooms-roster-panel" aria-label="Chi tiết lớp học">
@@ -252,11 +259,15 @@ export default function ClassroomsPage() {
               <header className="classrooms-detail-heading">
                 <div>
                   <h2>{selected.name}</h2>
-                  <p>{selected.schoolYear}{selected.teacherName && ` · Giáo viên phụ trách: ${selected.teacherName}`}</p>
+                  <dl className="classrooms-detail-meta">
+                    <div><dt>Năm học</dt><dd>{selected.schoolYear}</dd></div>
+                    <div><dt>Giáo viên phụ trách</dt><dd>{selected.teacherName || 'Chưa có thông tin'}</dd></div>
+                    <div><dt>Sĩ số</dt><dd>{selected.studentCount ?? 0} học sinh</dd></div>
+                  </dl>
                 </div>
                 <div className="classrooms-class-actions">
                   <button type="button" className="ui-button" disabled={busy} onClick={() => openClassEditor(selected)}>Sửa lớp</button>
-                  <button type="button" className="ui-button classrooms-danger" disabled={busy} onClick={() => dropClass(selected)}>Xóa lớp</button>
+                  <button type="button" className="ui-button classrooms-danger" disabled={busy} onClick={() => { setNotice(''); setClassToDelete(selected) }}>Xóa lớp</button>
                 </div>
               </header>
               <Tabs idPrefix="class" label={`Thông tin lớp ${selected.name}`} items={classroomTabs}
@@ -287,7 +298,7 @@ export default function ClassroomsPage() {
                   {rosterState !== 'ready' ? rosterFeedback
                     : students.length > 0 ? <ul className="classrooms-students" aria-label="Học sinh trong lớp">
                       {students.map(student => <StudentRow key={student.id} student={student} canEditProfile={user?.role === 'ADMIN'}
-                        busy={busy} onSave={saveStudent} onRemove={() => dropStudent(student)} />)}
+                        busy={busy} onSave={saveStudent} onRemove={() => { setNotice(''); setStudentToRemove(student) }} />)}
                     </ul>
                     : studentSearch
                       ? <SystemState variant="empty" title="Không tìm thấy học sinh"
@@ -327,7 +338,7 @@ export default function ClassroomsPage() {
           </Field>}
           {user?.role === 'TEACHER' && <fieldset className="classrooms-program-picker" disabled={busy}>
             <legend>Chương trình riêng cho lớp</legend>
-            {privatePrograms.length > 0 ? <>
+            {privatePrograms == null ? <p>Chương trình riêng chưa tải được. Các lựa chọn hiện tại được giữ nguyên khi lưu.</p> : privatePrograms.length > 0 ? <>
               <p>Học sinh sẽ thấy các chương trình được chọn ở trang Học lại chương trình.</p>
               <div>{privatePrograms.map(program => (
                 <label key={program.id}>
@@ -350,6 +361,30 @@ export default function ClassroomsPage() {
             </button>
           </div>
         </form>
+      </Modal>}
+      {classToDelete && <Modal labelledBy="classrooms-delete-title" initialFocus="#classrooms-delete-cancel" pending={busy}
+        onClose={() => setClassToDelete(null)}>
+        <div className="classrooms-form">
+          <h2 id="classrooms-delete-title">Xóa lớp {classToDelete.name}?</h2>
+          <p>Học sinh sẽ được gỡ khỏi lớp và đề riêng của lớp sẽ bị xóa khỏi danh sách. Tài khoản học sinh, đề gốc và lịch sử học tập vẫn được lưu.</p>
+          {notice && <p className="classrooms-form-error" role="alert">{notice}</p>}
+          <div className="classrooms-form-actions">
+            <button id="classrooms-delete-cancel" type="button" className="ui-button" disabled={busy} onClick={() => setClassToDelete(null)}>Hủy</button>
+            <button type="button" className="ui-button ui-button--danger" disabled={busy} onClick={() => dropClass(classToDelete)}>{busy ? 'Đang xóa…' : 'Xóa lớp'}</button>
+          </div>
+        </div>
+      </Modal>}
+      {studentToRemove && <Modal labelledBy="classrooms-remove-title" initialFocus="#classrooms-remove-cancel" pending={busy}
+        onClose={() => setStudentToRemove(null)}>
+        <div className="classrooms-form">
+          <h2 id="classrooms-remove-title">Gỡ {studentToRemove.fullName} khỏi lớp?</h2>
+          <p>Thao tác này gỡ học sinh khỏi {selected?.name}. Tài khoản học sinh vẫn được lưu.</p>
+          {notice && <p className="classrooms-form-error" role="alert">{notice}</p>}
+          <div className="classrooms-form-actions">
+            <button id="classrooms-remove-cancel" type="button" className="ui-button" disabled={busy} onClick={() => setStudentToRemove(null)}>Hủy</button>
+            <button type="button" className="ui-button ui-button--danger" disabled={busy} onClick={() => dropStudent(studentToRemove)}>{busy ? 'Đang gỡ…' : 'Gỡ khỏi lớp'}</button>
+          </div>
+        </div>
       </Modal>}
     </div>
   )
@@ -404,18 +439,21 @@ function EnrollmentForm({ onAdd, busy }) {
 function StudentRow({ student, canEditProfile, busy, onSave, onRemove }) {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState(null)
+  const [error, setError] = useState(null)
   const birthDate = student.dateOfBirth?.split('-').reverse().join('/')
   const sex = student.sex === 'MALE' ? 'Nam' : student.sex === 'FEMALE' ? 'Nữ' : student.sex
 
   async function submit(event) {
     event.preventDefault()
+    setError(null)
     try {
       await onSave(student.id, { ...form, dateOfBirth: form.dateOfBirth || null })
       setEditing(false)
-    } catch { /* Parent displays the request error. */ }
+    } catch (failure) { setError(failure) }
   }
 
   function editProfile() {
+    setError(null)
     setForm({ fullName: student.fullName, sex: student.sex || '', dateOfBirth: student.dateOfBirth || '' })
     setEditing(true)
   }
@@ -424,12 +462,13 @@ function StudentRow({ student, canEditProfile, busy, onSave, onRemove }) {
     <li className="classrooms-student-row">
       <span className="classrooms-avatar" aria-hidden="true">{student.fullName.trim().charAt(0).toUpperCase()}</span>
       {editing ? <form className="classrooms-student-edit" onSubmit={submit}>
+        {error && <p className="classrooms-form-error" role="alert">{error.message}</p>}
         <Field label="Họ và tên" id={`student-name-${student.id}`} name="fullName" required maxLength={120}
-          value={form.fullName} onChange={event => setForm({ ...form, fullName: event.target.value })} disabled={busy} />
+          value={form.fullName} onChange={event => setForm({ ...form, fullName: event.target.value })} disabled={busy} error={error?.fieldErrors?.fullName} />
         <Field label="Giới tính" id={`student-sex-${student.id}`} name="sex" maxLength={30}
           value={form.sex} onChange={event => setForm({ ...form, sex: event.target.value })} disabled={busy} />
         <Field label="Ngày sinh" id={`student-birth-${student.id}`} name="dateOfBirth" type="date"
-          value={form.dateOfBirth} onChange={event => setForm({ ...form, dateOfBirth: event.target.value })} disabled={busy} />
+          value={form.dateOfBirth} onChange={event => setForm({ ...form, dateOfBirth: event.target.value })} disabled={busy} error={error?.fieldErrors?.dateOfBirth} />
         <div className="classrooms-form-actions">
           <button type="button" className="ui-button" disabled={busy} onClick={() => setEditing(false)}>Hủy</button>
           <button type="submit" className="ui-button ui-button--primary" disabled={busy}>Lưu hồ sơ</button>
