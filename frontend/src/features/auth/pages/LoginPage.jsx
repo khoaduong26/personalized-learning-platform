@@ -146,6 +146,7 @@ export default function LoginPage() {
             <RegistrationField id="login-password" label="Mật khẩu" name="password" type={showPassword ? 'text' : 'password'}
               autoComplete="current-password" maxLength={128} value={form.password} onChange={update} error={fields.password}
               action={<button className="login-password-toggle" type="button" aria-controls="login-password"
+                aria-pressed={showPassword}
                 aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setShowPassword(value => !value)}>
                 {showPassword ? 'Ẩn' : 'Hiện'}
               </button>} />
