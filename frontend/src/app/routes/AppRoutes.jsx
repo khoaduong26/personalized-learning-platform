@@ -8,6 +8,8 @@ import AssessmentsPage from '../../features/assessments/pages/AssessmentsPage'
 import AssessmentDetailPage from '../../features/assessments/pages/AssessmentDetailPage'
 import ClassroomsPage from '../../features/classrooms/pages/ClassroomsPage'
 import PublicLayout from '../layouts/PublicLayout'
+import SystemPage from '../layouts/SystemPage'
+import WorkspacePage from '../layouts/WorkspacePage'
 import NotFoundPage from '../pages/NotFoundPage'
 import ProfilePage from '../../features/profile/pages/ProfilePage'
 import StudentLearningPathPage from '../../features/learningpath/pages/StudentLearningPathPage'
@@ -30,7 +32,7 @@ export default function AppRoutes() {
   return (
     <NotificationProvider><Routes>
       <Route path="classrooms" element={<ClassroomsPage />} />
-      <Route path="admin" element={<AdminDashboardPage />} />
+      <Route path="admin" element={<AdminDashboardPage SystemPage={SystemPage} />} />
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
         <Route path="profile" element={<ProfilePage key="profile" />} />
@@ -45,15 +47,15 @@ export default function AppRoutes() {
       <Route path="forgot-password" element={<ForgotPasswordPage />} />
       <Route path="academic" element={<AcademicPage />} />
       <Route path="academic/lessons/:lessonId" element={<AcademicLessonPage />} />
-      <Route path="admin/accounts" element={<AccountsPage />} />
-      <Route path="assessments" element={<AssessmentsPage />} />
-      <Route path="assessments/:assessmentId" element={<AssessmentDetailPage />} />
-      <Route path="my-learning-path" element={<StudentLearningPathPage />} />
-      <Route path="learning-paths" element={<TeacherLearningPathsPage />} />
+      <Route path="admin/accounts" element={<AccountsPage SystemPage={SystemPage} />} />
+      <Route path="assessments" element={<AssessmentsPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
+      <Route path="assessments/:assessmentId" element={<AssessmentDetailPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
+      <Route path="my-learning-path" element={<StudentLearningPathPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
+      <Route path="learning-paths" element={<TeacherLearningPathsPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
       <Route path="curriculum" element={<StudentCurriculumPage />} />
       <Route path="curriculum/lessons/:lessonId" element={<StudentLessonPage />} />
-      <Route path="exercises/review" element={<ExercisesPage />} />
-      <Route path="exercises/steps/:stepId" element={<ExercisesPage />} />
+      <Route path="exercises/review" element={<ExercisesPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
+      <Route path="exercises/steps/:stepId" element={<ExercisesPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
     </Routes></NotificationProvider>
   )
 }

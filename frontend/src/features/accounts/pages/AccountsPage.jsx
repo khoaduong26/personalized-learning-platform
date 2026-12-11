@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Toast from '../../../shared/components/ui/Toast'
 import SystemState from '../../../shared/components/ui/SystemState'
-import SystemPage from '../../../app/layouts/SystemPage'
 import HomeHeader from '../../home/components/HomeHeader'
 import PageBack from '../../../shared/components/navigation/PageBack'
 import { getCurrentUser } from '../../auth/services/authApi.js'
@@ -15,11 +15,16 @@ const statusTones = { ACTIVE: 'success', LOCKED: 'danger', PENDING_OTP: 'warning
 const defaultFilters = { keyword: '', role: '', status: '', page: 0 }
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
 
-export default function AccountsPage() {
+export default function AccountsPage({ SystemPage }) {
+  const [params] = useSearchParams()
   const [session, setSession] = useState({ state: 'loading' })
   const [sessionRevision, setSessionRevision] = useState(0)
   const [keyword, setKeyword] = useState('')
-  const [filters, setFilters] = useState(defaultFilters)
+  const [filters, setFilters] = useState(() => ({
+    ...defaultFilters,
+    role: Object.hasOwn(roleNames, params.get('role')) ? params.get('role') : '',
+    status: Object.hasOwn(statuses, params.get('status')) ? params.get('status') : '',
+  }))
   const [listRevision, setListRevision] = useState(0)
   const [result, setResult] = useState(null)
   const [dialog, setDialog] = useState(null)
@@ -30,7 +35,7 @@ export default function AccountsPage() {
   const current = result?.key === listKey ? result : null
 
   useEffect(() => {
-    document.title = 'Quản lý tài khoản · TLCN'
+    document.title = 'Quản lý tài khoản · EduLearn'
     const controller = new AbortController()
     getCurrentUser(controller.signal).then(user => {
       if (!controller.signal.aborted) setSession({ state: user?.role === 'ADMIN' ? 'allowed' : 'forbidden', user })
