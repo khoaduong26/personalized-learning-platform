@@ -5,6 +5,7 @@ export default function PracticePreview({ topic }) {
   const [selected, setSelected] = useState(null)
   const [showHint, setShowHint] = useState(false)
   const nextButton = useRef(null)
+  const prompt = useRef(null)
   const question = topic.questions[questionIndex]
   const correct = selected === question.answer
 
@@ -17,12 +18,13 @@ export default function PracticePreview({ topic }) {
     setQuestionIndex((current) => (current + 1) % topic.questions.length)
     setSelected(null)
     setShowHint(false)
+    prompt.current?.focus({ preventScroll: true })
   }
 
   return (
     <div className="practice-card">
       <div className="practice-topline">Câu {questionIndex + 1} / {topic.questions.length}</div>
-      <h3>{question.prompt}</h3>
+      <h3 ref={prompt} tabIndex={-1}>{question.prompt}</h3>
       <div className="practice-expression">{question.expression}</div>
       <div className="practice-options" role="group" aria-label="Chọn đáp án">
         {question.options.map((option) => (
