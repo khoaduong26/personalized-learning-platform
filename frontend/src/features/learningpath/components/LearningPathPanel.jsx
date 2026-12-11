@@ -23,6 +23,7 @@ export default function LearningPathPanel({ students, classroomId, classroomName
   const [manualExerciseError, setManualExerciseError] = useState('')
   const [exercisesByStep, setExercisesByStep] = useState({})
   const [deletingPathId, setDeletingPathId] = useState(null)
+  const [revision, setRevision] = useState(0)
 
   const selectedStudentId = students.some(student => String(student.id) === studentId)
     ? studentId
@@ -46,7 +47,7 @@ export default function LearningPathPanel({ students, classroomId, classroomName
       })
       .catch(error => { if (active) { setMessage(error.message); setState('error'); setLoadedStudentId(selectedStudentId); setLoadedClassroomId(classroomId) } })
     return () => { active = false }
-  }, [selectedStudentId, classroomId])
+  }, [selectedStudentId, classroomId, revision])
 
   const createPath = async () => {
     setState('saving'); setMessage('')
@@ -60,7 +61,7 @@ export default function LearningPathPanel({ students, classroomId, classroomName
         ? 'Lộ trình không thay đổi; không tạo phiên bản mới.'
         : 'Đã tạo lộ trình mới từ các kiến thức cần củng cố.')
       setState('ready')
-    } catch (error) { setMessage(error.message); setState('ready') }
+    } catch (error) { setMessage(error.message); setState('error') }
   }
 
   const createExercise = async step => {
@@ -126,7 +127,7 @@ export default function LearningPathPanel({ students, classroomId, classroomName
 
   return <section className="learning-path-panel" aria-labelledby="learning-path-title">
     <div className="learning-path-heading">
-      <div><span className="classrooms-kicker">KẾ HOẠCH CỦNG CỐ · {classroomName}</span><h3 id="learning-path-title">Lộ trình học tập</h3><p>Lộ trình riêng của lớp {classroomName}, xếp bước theo mức độ ưu tiên của khoảng trống kiến thức.</p></div>
+      <div><h3 id="learning-path-title">Kế hoạch củng cố</h3><p>Các bước ôn tập của lớp {classroomName} được xếp theo mức độ ưu tiên của kiến thức cần củng cố.</p></div>
       <div className="learning-path-student-tools">
         <label>Chọn học sinh<select aria-label="Chọn học sinh xem lộ trình" value={selectedStudentId} onChange={event => { setStudentId(event.target.value); setPaths([]); setGeneratedExercise(null); setGenerationError(''); setFailedStepId(null); setManualStepId(null); setManualExerciseNotice(''); setManualExerciseError('') }}>
           {students.map(student => <option key={student.id} value={student.id}>{student.fullName}</option>)}
@@ -141,6 +142,7 @@ export default function LearningPathPanel({ students, classroomId, classroomName
       : isLoading ? <p className="learning-path-empty" role="status">Đang tải lộ trình của {selected?.fullName}…</p>
         : <>
           {message && <p className={state === 'error' ? 'learning-path-error' : 'learning-path-message'} role={state === 'error' ? 'alert' : 'status'}>{message}</p>}
+          {state === 'error' && <button type="button" className="ui-button" onClick={() => { setLoadedStudentId(''); setRevision(value => value + 1) }}>Thử tải lại lộ trình</button>}
           <div className="learning-path-toolbar"><p>{activePath ? `Phiên bản ${activePath.version} · ${activePath.progress?.percentage ?? 0}% hoàn thành` : 'Chưa có lộ trình đang học.'}</p><button type="button" disabled={state === 'saving'} onClick={createPath}>{state === 'saving' ? 'Đang tạo lộ trình…' : 'Tạo lộ trình từ khoảng trống'}</button></div>
           {state === 'saving' && <p className="learning-path-message" role="status">Backend đang sắp xếp theo mức độ ưu tiên; AI chỉ đề xuất thứ tự khi khả dụng.</p>}
           {activePath ? <PathSummary path={activePath} exercisesByStep={exercisesByStep} onDelete={removePath} deletingPathId={deletingPathId} onGenerate={createExercise} generatingStepId={generatingStepId}
@@ -165,7 +167,7 @@ function PathSummary({ path, exercisesByStep = {}, onDelete, deletingPathId, onG
   const topicGroups = groupStepsByTopic(path.steps)
   return <article className="learning-path-card">
     <div className="learning-path-card-heading"><strong>Phiên bản {path.version} · {path.classroomName || 'Chưa gắn lớp'}</strong><span>{path.status === 'COMPLETED' ? 'Đã hoàn thành' : path.status === 'ARCHIVED' ? 'Đã lưu trữ' : 'Đang học'}</span>{onDelete && <button type="button" className="learning-path-delete-button" disabled={deletingPathId !== null} onClick={() => onDelete(path)}>{deletingPathId === path.id ? 'Đang xóa…' : 'Xóa lộ trình'}</button>}</div>
-    <div className="learning-path-progress"><span style={{ width: `${progress.percentage}%` }} /></div>
+    <div className="learning-path-progress" role="progressbar" aria-label={`Tiến độ lộ trình phiên bản ${path.version}`} aria-valuenow={progress.percentage}><span style={{ width: `${progress.percentage}%` }} /></div>
     <p>{progress.completed}/{progress.total} bước · {progress.percentage}%</p>
     <div className="learning-path-topics" aria-label="Các chủ đề cần củng cố">
       {topicGroups.map((group, index) => <details className="learning-path-topic" key={group.id}
@@ -200,7 +202,11 @@ function StepExerciseList({ exercises }) {
     <strong>Bài tập đã tạo <span>({exercises.length})</span></strong>
     <ol>{exercises.map((exercise, index) => <li key={exercise.id}>
       <span>{index + 1}.</span>
-      <div><p>{exercise.content}</p><small>{exercise.aiGenerated ? 'AI · ' : 'Thủ công · '}{exercise.approvalStatus === 'APPROVED' ? 'Đã duyệt' : exercise.approvalStatus === 'REJECTED' ? 'Đã từ chối' : 'Chờ duyệt'} · {exercise.score} điểm</small></div>
+      <div><p>{exercise.content}</p><small>{(exercise.aiGenerated ?? exercise.isAiGenerated) ? 'AI' : 'Thủ công'} · {exercise.score} điểm</small>
+        <span className="ui-badge" data-tone={exercise.approvalStatus === 'APPROVED' ? 'success' : exercise.approvalStatus === 'REJECTED' ? 'danger' : 'warning'}>
+          {exercise.approvalStatus === 'APPROVED' ? 'Đã duyệt' : exercise.approvalStatus === 'REJECTED' ? 'Đã từ chối' : 'Chờ duyệt'}
+        </span>
+      </div>
     </li>)}</ol>
   </section>
 }
