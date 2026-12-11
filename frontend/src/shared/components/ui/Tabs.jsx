@@ -1,5 +1,6 @@
-export default function Tabs({ label, items, value, onChange, idPrefix }) {
+export default function Tabs({ label, items, value, onChange, idPrefix, className = 'ui-tabs' }) {
   function moveFocus(event) {
+    if (!items.length) return
     const index = items.findIndex(item => item.id === value)
     const last = items.length - 1
     let next
@@ -18,7 +19,7 @@ export default function Tabs({ label, items, value, onChange, idPrefix }) {
   }
 
   return (
-    <div className="ui-tabs" role="tablist" aria-label={label} onKeyDown={moveFocus}>
+    <div className={className} role="tablist" aria-label={label} onKeyDown={moveFocus}>
       {items.map(({ id, label: tabLabel }) => (
         <button key={id} type="button" role="tab" id={`${idPrefix}-tab-${id}`}
           aria-controls={`${idPrefix}-panel-${id}`} aria-selected={value === id}
