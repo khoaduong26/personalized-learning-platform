@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import SystemPage from '../../../app/layouts/SystemPage'
 import HomeHeader from '../../home/components/HomeHeader'
 import PageBack from '../../../shared/components/navigation/PageBack'
+import Icon from '../../../shared/components/ui/Icon'
 import { getCurrentUser } from '../../auth/services/authApi'
 import { listAccounts } from '../../accounts/services/accountApi'
 import { getClassrooms } from '../../classrooms/services/classroomApi'
@@ -10,7 +10,7 @@ import './admin-dashboard.css'
 
 const initialState = { status: 'loading' }
 
-export default function AdminDashboardPage() {
+export default function AdminDashboardPage({ SystemPage }) {
   const [dashboard, setDashboard] = useState(initialState)
   const [revision, setRevision] = useState(0)
 
@@ -76,31 +76,31 @@ export default function AdminDashboardPage() {
 
   const { admin, stats } = dashboard
   return <div className="admin-dashboard-shell">
-    <HomeHeader user={admin} onLogout={() => setDashboard(initialState)} />
+    <HomeHeader user={admin} onLogout={() => setDashboard({ status: 'signed-out' })} />
 
     <main id="noi-dung" tabIndex={-1} className="admin-dashboard-content">
       <PageBack className="page-back--quiet page-back--content" />
       <section className="admin-dashboard-welcome">
-        <div><span className="admin-dashboard-kicker">BẢNG ĐIỀU KHIỂN QUẢN TRỊ</span><h1>Xin chào, {admin.fullName}</h1><p>Theo dõi quy mô và các việc cần xử lý trên EduLearn.</p></div>
+        <div><h1>Tổng quan quản trị</h1><p>Theo dõi tài khoản, lớp học và các việc cần xử lý trên EduLearn.</p></div>
         <Link className="admin-dashboard-primary" to="/admin/accounts">Quản lý tài khoản <span aria-hidden="true">↗</span></Link>
       </section>
 
       <section className="admin-dashboard-metrics" aria-label="Số liệu hệ thống">
-        <Metric icon="♙" label="Quản trị viên" value={stats.admins} tone="purple" href="/admin/accounts" />
-        <Metric icon="♧" label="Giáo viên" value={stats.teachers} tone="blue" href="/admin/accounts" />
-        <Metric icon="♧" label="Học sinh" value={stats.students} detail={`${stats.enrolledStudents} lượt trong các lớp`} tone="green" href="/classrooms" />
-        <Metric icon="▦" label="Lớp học" value={stats.classrooms} tone="orange" href="/classrooms" />
+        <Metric icon="shield" label="Quản trị viên" value={stats.admins} tone="purple" href="/admin/accounts?role=ADMIN" />
+        <Metric icon="graduation" label="Giáo viên" value={stats.teachers} tone="blue" href="/admin/accounts?role=TEACHER" />
+        <Metric icon="students" label="Học sinh" value={stats.students} detail={`${stats.enrolledStudents} lượt trong các lớp`} tone="green" href="/admin/accounts?role=STUDENT" />
+        <Metric icon="classroom" label="Lớp học" value={stats.classrooms} tone="orange" href="/classrooms" />
       </section>
 
       <section className="admin-dashboard-work" aria-label="Công việc cần chú ý">
-        <div className="admin-dashboard-section-heading"><div><span className="admin-dashboard-kicker">CẦN THEO DÕI</span><h2>Tài khoản cần xử lý</h2></div><button type="button" onClick={() => setRevision(value => value + 1)}>Làm mới số liệu</button></div>
+        <div className="admin-dashboard-section-heading"><h2>Tài khoản cần xử lý</h2><button type="button" onClick={() => setRevision(value => value + 1)}>Làm mới số liệu</button></div>
         <div className="admin-dashboard-queue-grid">
-          <Link className="admin-dashboard-queue-card" to="/admin/accounts"><span className="admin-dashboard-queue-icon queue-account">◎</span><span><strong>Tài khoản chờ xác minh</strong><small>Danh sách đang chờ xác thực email</small></span><b>{stats.pendingAccounts}</b></Link>
+          <Link className="admin-dashboard-queue-card" to="/admin/accounts?status=PENDING_OTP"><span className="admin-dashboard-queue-icon queue-account" aria-hidden="true"><Icon name="checklist" /></span><span><strong>Tài khoản chờ xác minh</strong><small>Danh sách đang chờ xác thực email</small></span><b>{stats.pendingAccounts}</b></Link>
         </div>
       </section>
 
       <section className="admin-dashboard-shortcuts" aria-labelledby="admin-shortcuts-title">
-        <div className="admin-dashboard-section-heading"><div><span className="admin-dashboard-kicker">TRUY CẬP NHANH</span><h2 id="admin-shortcuts-title">Quản lý hệ thống</h2></div></div>
+        <div className="admin-dashboard-section-heading"><h2 id="admin-shortcuts-title">Quản lý hệ thống</h2></div>
         <div className="admin-dashboard-shortcut-grid">
           <Shortcut to="/admin/accounts" title="Tài khoản" description="Tạo tài khoản, cập nhật vai trò và khóa hoặc mở khóa người dùng." icon="♙" />
           <Shortcut to="/classrooms" title="Lớp học" description="Xem lớp, giáo viên phụ trách và số học sinh đang tham gia." icon="▦" />
@@ -113,7 +113,7 @@ export default function AdminDashboardPage() {
 
 function Metric({ icon, label, value, detail, tone, href }) {
   return <Link className="admin-dashboard-metric" to={href}>
-    <span className={`admin-dashboard-metric-icon metric-${tone}`} aria-hidden="true">{icon}</span>
+    <span className={`admin-dashboard-metric-icon metric-${tone}`} aria-hidden="true"><Icon name={icon} /></span>
     <span className="admin-dashboard-metric-label">{label}</span>
     <strong>{Number(value).toLocaleString('vi-VN')}</strong>
     <small>{detail || 'Tổng số hiện tại'}</small>
