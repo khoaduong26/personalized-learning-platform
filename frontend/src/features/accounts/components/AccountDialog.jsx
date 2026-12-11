@@ -3,7 +3,7 @@ import Field from '../../../shared/components/ui/Field'
 import Modal from '../../../shared/components/ui/Modal'
 import { initials, roleNames } from '../../profile/utils/profile.js'
 
-export default function AccountDialog({ dialog, adminId, pending, onClose, onSubmit }) {
+export default function AccountDialog({ dialog, adminId, pending, onClose, onSubmit, returnFocusRef }) {
   const { kind, account } = dialog
   const editing = kind === 'edit'
   const confirming = kind === 'status'
@@ -60,7 +60,7 @@ export default function AccountDialog({ dialog, adminId, pending, onClose, onSub
   })
 
   return (
-    <Modal labelledBy="account-dialog-title" initialFocus={confirming ? '[data-cancel]' : '#account-fullName'}
+    <Modal labelledBy="account-dialog-title" initialFocus={confirming ? '[data-cancel]' : '#account-fullName'} returnFocusRef={returnFocusRef}
       pending={pending} onClose={onClose}>
       <div className="accounts-dialog-header">
         <h2 id="account-dialog-title">{title}</h2>
