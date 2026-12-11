@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import WorkspacePage from '../../../app/layouts/WorkspacePage'
-import SystemPage from '../../../app/layouts/SystemPage'
 import Field from '../../../shared/components/ui/Field'
 import SystemState from '../../../shared/components/ui/SystemState'
 import { getLearningPaths, getMySession, getStudentClassrooms } from '../services/learningPathApi'
@@ -11,7 +9,7 @@ import '../styles/learningpath.css'
 
 const stepLabels = { COMPLETED: 'Đã học xong', IN_PROGRESS: 'Đang học', LOCKED: 'Chưa mở' }
 
-export default function StudentLearningPathPage() {
+export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
   const [student, setStudent] = useState(null)
   const [paths, setPaths] = useState([])
   const [classrooms, setClassrooms] = useState([])
@@ -35,12 +33,9 @@ export default function StudentLearningPathPage() {
           setPaths(result)
           setClassrooms(memberships)
           const current = result.find(path => path.status === 'ACTIVE')
-          setSelectedClassroomId(String(current?.classroomId ?? memberships[0]?.id ?? ''))
+          setSelectedClassroomId(previous => memberships.some(item => String(item.id) === previous)
+            ? previous : String(current?.classroomId ?? memberships[0]?.id ?? ''))
           setState('ready')
-          const accessibleSteps = (result.find(path => path.status === 'ACTIVE')?.steps || [])
-            .filter(step => step.status === 'IN_PROGRESS')
-          Promise.all(accessibleSteps.map(async step => [step.id, await getStepExercises(step.id).catch(() => [])]))
-            .then(entries => { if (active) setExercisesByStep(Object.fromEntries(entries)) })
         }
       }
       catch { if (active) setState('error') }
@@ -49,6 +44,19 @@ export default function StudentLearningPathPage() {
     })
     return () => { active = false }
   }, [revision])
+
+  const classPaths = selectedClassroomId ? paths.filter(path => String(path.classroomId) === selectedClassroomId) : paths
+  const currentPath = classPaths.find(path => path.status === 'ACTIVE')
+  const nextStep = currentPath?.steps.find(step => step.status === 'IN_PROGRESS')
+  const nextStepId = nextStep?.id
+  useEffect(() => {
+    if (!nextStepId) return
+    let active = true
+    getStepExercises(nextStepId)
+      .then(items => { if (active) setExercisesByStep(previous => ({ ...previous, [nextStepId]: { items } })) })
+      .catch(() => { if (active) setExercisesByStep(previous => ({ ...previous, [nextStepId]: { error: true } })) })
+    return () => { active = false }
+  }, [nextStepId, revision])
 
   function retry() {
     setState('loading')
@@ -60,8 +68,6 @@ export default function StudentLearningPathPage() {
   if (state === 'forbidden') return <SystemPage variant="forbidden" title="Trang dành cho học sinh" description="Hãy dùng tài khoản học sinh để mở lộ trình của em." />
   if (state === 'error' && !student) return <SystemPage variant="error" title="Chưa tải được lộ trình" description="Em có thể thử tải lại ngay tại đây." retry={retry} />
 
-  const classPaths = selectedClassroomId ? paths.filter(path => String(path.classroomId) === selectedClassroomId) : paths
-  const currentPath = classPaths.find(path => path.status === 'ACTIVE')
   const completedPath = classPaths.some(path => path.status === 'COMPLETED')
   const topicGroups = groupStepsByTopic(currentPath?.steps)
   const selectedClassroom = classrooms.find(item => String(item.id) === selectedClassroomId)
@@ -74,6 +80,12 @@ export default function StudentLearningPathPage() {
       </Field>
     </div>}
     {selectedClassroom && <p className="student-learning-class-context">Lộ trình của lớp <strong>{selectedClassroom.name}</strong></p>}
+    {nextStep && <section className="student-next-step" aria-labelledby="student-next-title">
+      <div><p>Bước đang học</p><h2 id="student-next-title">{nextStep.lessonName}</h2>
+        {nextStep.targetScore != null && <p>Mục tiêu luyện tập {nextStep.targetScore}%</p>}
+      </div>
+      <a className="ui-button" href={`#learning-step-${nextStep.id}`}>Xem bước này</a>
+    </section>}
     {state === 'error' && <div className="ui-card student-learning-card">
       <SystemState variant="error" title="Chưa tải được lộ trình" description="Em có thể thử tải lại ngay tại đây."
         actions={<button className="ui-button ui-button--primary" type="button" onClick={retry}>Thử tải lại</button>} />
@@ -89,7 +101,7 @@ export default function StudentLearningPathPage() {
           <summary><span>{group.name}</span><small>{group.steps.length} bài cần ôn</small></summary>
           <ol className="student-learning-steps">
         {group.steps.map(step => (
-          <li key={step.id} className={`step-${step.status.toLowerCase()}`} aria-current={step.status === 'IN_PROGRESS' ? 'step' : undefined}>
+          <li key={step.id} id={`learning-step-${step.id}`} tabIndex={-1} className={`step-${step.status.toLowerCase()}`} aria-current={step.status === 'IN_PROGRESS' ? 'step' : undefined}>
             <span className="student-step-marker" aria-hidden="true">{step.status === 'COMPLETED' ? '✓' : step.order}</span>
             <article>
               <div className="student-step-heading">
@@ -104,15 +116,13 @@ export default function StudentLearningPathPage() {
                 <Link className="ui-button" to={`/curriculum/lessons/${step.lessonId}?stepId=${step.id}`}>Xem bài học chi tiết</Link>
               </div>}
               {step.status === 'IN_PROGRESS' && <>
-                <p>Mục tiêu của bài này là đạt {step.targetScore}%.</p>
-                <p>Hoàn thành bước sau khi nộp bài luyện tập và đạt mục tiêu.</p>
+                {step.targetScore != null && <p>Mục tiêu của bài này là đạt {step.targetScore}%.</p>}
+                {exercisesByStep[step.id]?.items?.length === 0 && <p>Thầy cô chưa giao bài luyện tập cho bước này. Em có thể xem lại bài học.</p>}
                 <div className="student-step-actions">
-                  <Link className="ui-button ui-button--primary" to={`/exercises/steps/${step.id}`}>Mở bài luyện tập</Link>
+                  {exercisesByStep[step.id]?.items?.length !== 0 && <Link className="ui-button ui-button--primary" to={`/exercises/steps/${step.id}`}>
+                    {exercisesByStep[step.id]?.error ? 'Thử mở bài luyện tập' : 'Mở bài luyện tập'}
+                  </Link>}
                 </div>
-                {(exercisesByStep[step.id] || []).length > 0 && <section className="student-step-exercises" aria-label="Bài tập đã tạo cho bài học này">
-                  <h4>Bài tập đã tạo <span>({exercisesByStep[step.id].length})</span></h4>
-                  <ol>{exercisesByStep[step.id].map((exercise, index) => <li key={exercise.id}><span>{index + 1}.</span><p>{exercise.content}</p></li>)}</ol>
-                </section>}
               </>}
             </article>
           </li>
