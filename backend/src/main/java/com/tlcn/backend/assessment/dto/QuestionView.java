@@ -22,6 +22,6 @@ public record QuestionView(Long id, String content, String difficulty, Double sc
                 return new QuestionView(q.getId(), q.getContent(), q.getDifficulty().name(), q.getScore(),
                                 q.getLesson().getId(), kind,
                                 q instanceof MultipleChoiceQuestion mc && mc.isAllowMultiple(), options, blankCount,
-                                q.getApprovalStatus().name(), q.isAiGenerated());
+                                q.getApprovalStatus() == null ? null : q.getApprovalStatus().name(), q.isAiGenerated());
         }
 }
