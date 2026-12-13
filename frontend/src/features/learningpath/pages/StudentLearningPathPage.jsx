@@ -1,3 +1,4 @@
+import { masteryDefaults } from '../../../shared/utils/mastery'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Field from '../../../shared/components/ui/Field'
@@ -117,6 +118,7 @@ export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
               </div>}
               {step.status === 'IN_PROGRESS' && <>
                 {step.targetScore != null && <p>Mục tiêu của bài này là đạt {step.targetScore}%.</p>}
+                <p>Để xác nhận, em cần ít nhất {step.minValidAttempts ?? masteryDefaults.minValidAttempts} lượt đánh giá và trả lời {step.minDistinctQuestions ?? masteryDefaults.minDistinctQuestions} câu khác nhau trong bài học này.</p>
                 {exercisesByStep[step.id]?.items?.length === 0 && <p>Thầy cô chưa giao bài luyện tập cho bước này. Em có thể xem lại bài học.</p>}
                 <div className="student-step-actions">
                   {exercisesByStep[step.id]?.items?.length !== 0 && <Link className="ui-button ui-button--primary" to={`/exercises/steps/${step.id}`}>

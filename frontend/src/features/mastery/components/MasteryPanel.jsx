@@ -4,6 +4,7 @@ import {
   getMasteryProfile, getStudentErrors,
 } from '../services/masteryApi'
 import { gapStatusLabel, masteryLevelLabel, openGapCount, triggerSourceLabel } from '../utils/masteryPresentation'
+import { masteryDefaults } from '../../../shared/utils/mastery'
 import '../styles/mastery.css'
 
 function MasteryHistory({ mastery }) {
@@ -53,7 +54,7 @@ function ClassroomDashboard({ classroomId }) {
   return <section className="mastery-dashboard" aria-labelledby="mastery-dashboard-title">
     <div className="mastery-section-heading">
       <div><h4 id="mastery-dashboard-title">Tổng quan năng lực lớp</h4><p>Điểm trung bình tính trên học sinh đã có dữ liệu cho từng bài học.</p></div>
-      <span className="mastery-threshold-note">Cần xem lại: dưới 70/100</span>
+      <span className="mastery-threshold-note">Cần xem lại khi dưới {items[0]?.gapThreshold ?? masteryDefaults.gapThreshold}/100</span>
     </div>
     {state === 'loading' && <p className="mastery-empty" role="status">Đang tải thống kê lớp…</p>}
     {state === 'error' && <><p className="mastery-error" role="alert">{result.error}</p>
@@ -68,7 +69,7 @@ function ClassroomDashboard({ classroomId }) {
             <strong>{item.lessonName || `Bài học ${item.lessonId}`}</strong>
             <span>{item.studentsNeedingReview}/{item.studentsTracked} học sinh cần xem lại</span>
           </div>
-          <div className="mastery-dashboard-meter" role="img" aria-label={`Điểm trung bình ${average} trên 100; ${item.studentsNeedingReview} trên ${item.studentsTracked} học sinh dưới 70 điểm`}>
+          <div className="mastery-dashboard-meter" role="img" aria-label={`Điểm trung bình ${average} trên 100; ${item.studentsNeedingReview} trên ${item.studentsTracked} học sinh cần xem lại`}>
             <span style={{ width: `${Math.max(0, Math.min(100, average))}%` }} />
           </div>
           <b>{average}<small>/100</small></b>
@@ -76,7 +77,6 @@ function ClassroomDashboard({ classroomId }) {
         </li>
       })}
     </ul>}
-    <p className="mastery-level-legend">Mức thành thạo: Bắt đầu dưới 50 · Đang phát triển 50–74 · Thành thạo 75–89 · Nắm vững từ 90.</p>
   </section>
 }
 
@@ -122,9 +122,10 @@ export default function MasteryPanel({ students, classroomId }) {
 
   const selected = students.find(student => String(student.id) === selectedStudentId)
   const isLoading = Boolean(selectedStudentId) && (loadedStudentId !== selectedStudentId || state === 'loading')
-  const average = profile.length
-    ? Math.round(profile.reduce((sum, item) => sum + (Number(item.score) || 0), 0) / profile.length)
-    : 0
+  const scored = profile.filter(item => item.score != null && item.level !== 'NOT_STARTED')
+  const average = scored.length
+    ? Number((scored.reduce((sum, item) => sum + Number(item.score), 0) / scored.length).toFixed(2))
+    : null
   const activeGapCount = openGapCount(gaps)
 
   return <section className="mastery-panel" aria-labelledby="mastery-title">
@@ -141,15 +142,17 @@ export default function MasteryPanel({ students, classroomId }) {
           <button className="mastery-retry" type="button" onClick={() => { setState('loading'); setRevision(value => value + 1) }}>Thử tải lại hồ sơ</button></>
           : <>
             <div className="mastery-summary">
-              <div><strong>{average}<small>/100</small></strong><span>Điểm trung bình các kiến thức</span></div>
-              <div><strong>{profile.length}</strong><span>Kiến thức đã được đánh giá</span></div>
+              <div><strong>{average == null ? 'Chưa có dữ liệu' : <>{average}<small>/100</small></>}</strong><span>Điểm trung bình các kiến thức</span></div>
+              <div><strong>{scored.length}</strong><span>Kiến thức đã được đánh giá</span></div>
               <div><strong>{activeGapCount}</strong><span>Khoảng trống đang cần ôn</span></div>
             </div>
-            <p className="mastery-level-legend">Mức thành thạo theo dữ liệu backend: Bắt đầu dưới 50 · Đang phát triển 50–74 · Thành thạo 75–89 · Nắm vững từ 90. Điểm dưới 70 được tính là cần xem lại.</p>
+            <p className="mastery-level-legend">Kết quả chưa đủ bằng chứng cần được đánh giá thêm trước khi xác nhận.</p>
             <div className="mastery-content-grid">
               <section><h4>Mức độ thành thạo và lịch sử</h4>{profile.length ? <ul className="mastery-list">{profile.map(item => <li key={item.id} className="mastery-profile-row">
-                <div><strong>{item.lessonName || `Bài học ${item.lessonId}`}</strong><span>{masteryLevelLabel(item.level)} · Tin cậy {Math.round((Number(item.confidence) || 0) * 100)}%</span><MasteryHistory mastery={item} /></div>
-                <b>{Math.round(Number(item.score) || 0)}%</b>
+                <div><strong>{item.lessonName || `Bài học ${item.lessonId}`}</strong><span>{masteryLevelLabel(item.level, Boolean(item.sufficientEvidence))}</span>
+                  <span>{item.sufficientEvidence ? 'Đủ' : 'Chưa đủ'} bằng chứng · {item.evidenceCount ?? 0} lượt, {item.distinctQuestionCount ?? 0} câu khác nhau</span>
+                  <MasteryHistory mastery={item} /></div>
+                <b>{item.score == null || item.level === 'NOT_STARTED' ? '—' : Number(item.score.toFixed(2)) + '/100'}</b>
               </li>)}</ul> : <p className="mastery-empty">Chưa có kết quả bài làm được phân tích.</p>}</section>
               <section><h4>Khoảng trống kiến thức</h4>{gaps.length ? <ul className="mastery-list">{gaps.map(gap => <li key={gap.id}>
                 <div><strong>{gap.lessonName || `Bài học ${gap.lessonId}`}</strong><span>{gap.rootCause || 'Chưa có ghi chú nguyên nhân.'}</span><small className={`mastery-gap-status gap-${String(gap.status).toLowerCase()}`}>{gapStatusLabel(gap.status)}</small></div>

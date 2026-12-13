@@ -1,5 +1,5 @@
 import fixture from '../../../tests/fixtures/mock-data.json'
-import { aggregateLessonMastery } from '../utils/mastery.js'
+import { aggregateLessonMastery, masteryDefaults } from '../utils/mastery.js'
 
 const MODE_KEY = 'edulearn.mock.enabled'
 const ACTOR_KEY = 'edulearn.mock.actor'
@@ -181,10 +181,10 @@ function exerciseQuestion(item) {
 function attemptSummary(attempt) {
   const assessment = state.assessments.find(item => item.id === attempt.assessmentId)
   const exercise = state.generatedExercises.find(item => item.questionId === attempt.exerciseQuestionIds?.[0])
-  const questions = attempt.assessmentId ? assessment?.questions || []
-    : state.generatedExercises.filter(item => attempt.exerciseQuestionIds?.includes(item.questionId)).map(exerciseQuestion)
+  const questions = assignedQuestions(attempt)
   return {
     id: attempt.id,
+    practiceResult: attempt.practiceResult ?? null,
     assessmentId: attempt.assessmentId ?? null,
     assessmentTitle: assessment?.title || (exercise ? 'Bài tập ôn luyện' : ''),
     learningStepId: attempt.learningStepId ?? null,
@@ -203,14 +203,14 @@ function answerExpected(question) {
   return question.expectedAnswers || (question.correctAnswer ? [question.correctAnswer] : [])
 }
 
-function assessmentQuestionById(assessment, questionId) {
-  return assessment?.questions.find(item => item.id === Number(questionId))
+function assignedQuestions(attempt) {
+  if (attempt.assigned) return attempt.assigned
+  if (attempt.assessmentId) return state.assessments.find(item => item.id === attempt.assessmentId)?.questions || []
+  return state.generatedExercises.filter(item => attempt.exerciseQuestionIds?.includes(item.questionId)).map(exerciseQuestion)
 }
 
 function questionForAttempt(attempt, questionId) {
-  if (attempt.assessmentId) return assessmentQuestionById(state.assessments.find(item => item.id === attempt.assessmentId), questionId)
-  const item = state.generatedExercises.find(value => value.questionId === Number(questionId) && attempt.exerciseQuestionIds?.includes(value.questionId))
-  return item ? exerciseQuestion(item) : undefined
+  return assignedQuestions(attempt).find(question => question.id === Number(questionId))
 }
 
 function answerDraftView(answer) {
@@ -219,9 +219,7 @@ function answerDraftView(answer) {
 
 function resultView(attempt) {
   const summary = attemptSummary(attempt)
-  const questions = attempt.assessmentId
-    ? state.assessments.find(item => item.id === attempt.assessmentId)?.questions || []
-    : state.generatedExercises.filter(item => attempt.exerciseQuestionIds?.includes(item.questionId)).map(exerciseQuestion)
+  const questions = assignedQuestions(attempt)
   return {
     attempt: summary,
     answers: questions.map(question => {
@@ -244,9 +242,7 @@ function resultView(attempt) {
 }
 
 function publishAttempt(attempt) {
-  const questions = attempt.assessmentId
-    ? state.assessments.find(item => item.id === attempt.assessmentId)?.questions || []
-    : state.generatedExercises.filter(item => attempt.exerciseQuestionIds?.includes(item.questionId)).map(exerciseQuestion)
+  const questions = assignedQuestions(attempt)
   attempt.totalScore = 0
   for (const question of questions) {
     const answer = attempt.answers.find(item => item.questionId === question.id)
@@ -256,7 +252,8 @@ function publishAttempt(attempt) {
     const actual = question.kind === 'MULTIPLE_CHOICE'
       ? answer?.selectedOptionIds || []
       : (question.kind === 'FILL_BLANK' ? answer?.blankAnswers || [] : answer?.content ? [answer.content] : []).map(value => String(value).trim().toLocaleLowerCase())
-    const correct = expected.length > 0 && expected.length === actual.length && expected.every(value => actual.includes(value))
+    const correct = expected.length > 0 && expected.length === actual.length && expected.every((value, index) =>
+      question.kind === 'MULTIPLE_CHOICE' ? actual.includes(value) : value !== '' && actual[index] === value)
     if (answer) {
       answer.correct = correct
       answer.awardedScore = correct ? question.score : 0
@@ -270,16 +267,13 @@ function publishAttempt(attempt) {
 
 function masteryLevelForScore(score) {
   if (score >= 90) return 'MASTERED'
-  if (score >= 75) return 'PROFICIENT'
+  if (score >= masteryDefaults.gapThreshold) return 'PROFICIENT'
   if (score >= 50) return 'DEVELOPING'
-  if (score > 0) return 'BEGINNING'
-  return 'NOT_STARTED'
+  return 'BEGINNING'
 }
 
 function updateMockLearningData(attempt) {
-  const questions = attempt.assessmentId
-    ? state.assessments.find(item => item.id === attempt.assessmentId)?.questions || []
-    : state.generatedExercises.filter(item => attempt.exerciseQuestionIds?.includes(item.questionId)).map(exerciseQuestion)
+  const questions = assignedQuestions(attempt)
   const byLesson = new Map()
   for (const question of questions) {
     const lessonQuestions = byLesson.get(question.lessonId) || []
@@ -314,6 +308,18 @@ function updateMockLearningData(attempt) {
     record.score = newScore
     record.level = masteryLevelForScore(newScore)
     record.confidence = Math.min(1, (previousEvidence + 1) / 5)
+    const answered = new Set(record.answeredIds || [])
+    for (const answer of attempt.answers) {
+      if (!lessonQuestions.some(question => question.id === answer.questionId)) continue
+      if (answer.content?.trim() || answer.selectedOptionIds?.length || answer.blankAnswers?.some(value => value.trim())) {
+        answered.add(answer.questionId)
+      }
+    }
+    record.answeredIds = [...answered]
+    record.evidenceCount = (record.evidenceCount ?? 0) + 1
+    record.distinctQuestionCount = answered.size
+    record.sufficientEvidence = record.evidenceCount >= masteryDefaults.minValidAttempts
+      && answered.size >= masteryDefaults.minDistinctQuestions
     record.lastUpdated = recordedAt
     state.masteryHistory.push({
       id: nextId++, masteryId: record.id, oldScore, newScore, recordedAt, triggerSource,
@@ -333,60 +339,46 @@ function updateMockLearningData(attempt) {
       })
     }
 
-    const recentErrors = lessonQuestions.length - correct
-    const existingGap = state.knowledgeGaps.find(item => item.studentId === studentId && item.lessonId === lessonId)
-    if (newScore < 70 || recentErrors > 0) {
-      const gap = existingGap || { id: nextId++, studentId, lessonId, identifiedAt: recordedAt }
-      gap.priority = newScore < 40 || recentErrors >= 2 ? 'HIGH' : newScore < 70 ? 'MEDIUM' : 'LOW'
-      gap.rootCause = `Điểm thành thạo hiện tại ${Math.round(newScore)}/100; có ${recentErrors} câu sai trong lượt làm này.`
-      gap.status = attempt.learningStepId ? 'IN_REMEDIATION' : 'IDENTIFIED'
-      if (!existingGap) state.knowledgeGaps.push(gap)
-    } else if (existingGap) {
-      existingGap.status = 'RESOLVED'
-      existingGap.rootCause = 'Đã đạt ngưỡng thành thạo từ 70/100 trở lên.'
+    let gap = state.knowledgeGaps.find(item => item.studentId === studentId && item.lessonId === lessonId)
+    const active = state.learningPaths.filter(path => !path.deleted && path.studentId === studentId && path.status === 'ACTIVE')
+    if (newScore < masteryDefaults.gapThreshold) {
+      if (!gap) {
+        gap = { id: nextId++, studentId, lessonId, identifiedAt: recordedAt }
+        state.knowledgeGaps.push(gap)
+      }
+      gap.priority = newScore < 40 ? 'HIGH' : newScore < 60 ? 'MEDIUM' : 'LOW'
+      gap.rootCause = 'Điểm thành thạo dưới ' + masteryDefaults.gapThreshold + '/100.'
+      gap.status = active.some(path => path.steps.some(step => step.lessonId === lessonId && step.status !== 'COMPLETED'))
+        ? 'IN_REMEDIATION' : 'IDENTIFIED'
+    } else if (gap && gap.status !== 'RESOLVED') {
+      if (record.sufficientEvidence) gap.status = 'RESOLVED'
+      gap.rootCause = record.sufficientEvidence ? 'Đã đạt ngưỡng và đủ bằng chứng.' : 'Cần thêm bài đánh giá để xác nhận.'
     }
-  }
 
-  if (!attempt.learningStepId) return
-  const path = state.learningPaths.find(item => item.studentId === studentId
-    && item.steps.some(step => step.id === attempt.learningStepId))
-  const step = path?.steps.find(item => item.id === attempt.learningStepId)
-  if (!path || !step) return
-  const stepQuestions = questions.filter(question => question.lessonId === step.lessonId)
-  if (!stepQuestions.length) return
-  const stepCorrect = stepQuestions.filter(question => attempt.answers.find(answer => answer.questionId === question.id)?.correct).length
-  const stepScore = 100 * stepCorrect / stepQuestions.length
-  let changed = false
-  if (stepScore >= (step.targetScore ?? 70)) {
-    if (step.status !== 'COMPLETED') {
+    const path = active.find(item => item.steps.some(step => step.id === attempt.learningStepId))
+    const step = path?.steps.find(item => item.id === attempt.learningStepId && item.lessonId === lessonId)
+    if (!step || step.status !== 'IN_PROGRESS') continue
+    const practiceTarget = step.targetScore ?? masteryDefaults.gapThreshold
+    const blockers = []
+    if (attemptScore < practiceTarget) blockers.push('LOW_ATTEMPT')
+    if (newScore < masteryDefaults.gapThreshold) blockers.push('LOW_MASTERY')
+    if (!record.sufficientEvidence) blockers.push('INSUFFICIENT_EVIDENCE')
+    if (gap && gap.status !== 'RESOLVED') blockers.push('OPEN_GAP')
+    const pending = path.steps.filter(item => item.status !== 'COMPLETED').sort((a, b) => a.stepOrder - b.stepOrder)
+    if (pending[0] !== step) blockers.push('EARLIER_STEP')
+    if (!blockers.length) {
       step.status = 'COMPLETED'
-      changed = true
+      if (pending.length === 1) path.status = 'COMPLETED'
+      else if (pending[1].status === 'LOCKED') pending[1].status = 'IN_PROGRESS'
+      path.version += 1
+      path.updatedAt = recordedAt
     }
-    const nextStep = path.steps
-      .filter(item => item.stepOrder > step.stepOrder && item.status === 'LOCKED')
-      .sort((left, right) => left.stepOrder - right.stepOrder)[0]
-    if (nextStep) {
-      nextStep.status = 'IN_PROGRESS'
-      changed = true
+    attempt.practiceResult = {
+      attemptScore, practiceTarget, masteryScore: newScore, masteryLevel: record.level,
+      evidenceCount: record.evidenceCount, distinctQuestionCount: record.distinctQuestionCount,
+      sufficientEvidence: record.sufficientEvidence, gapStatus: gap?.status ?? null,
+      stepStatus: step.status, blockers: blockers.join(','),
     }
-    const nextStatus = path.steps.every(item => item.status === 'COMPLETED') ? 'COMPLETED' : 'ACTIVE'
-    if (path.status !== nextStatus) {
-      path.status = nextStatus
-      changed = true
-    }
-  } else {
-    if (step.status !== 'IN_PROGRESS') {
-      step.status = 'IN_PROGRESS'
-      changed = true
-    }
-    if (path.status !== 'ACTIVE') {
-      path.status = 'ACTIVE'
-      changed = true
-    }
-  }
-  if (changed) {
-    path.version += 1
-    path.updatedAt = recordedAt
   }
 }
 
@@ -456,6 +448,14 @@ function exerciseView(item) {
     aiGenerated: item.isAiGenerated ?? true,
     approvalStatus: item.approvalStatus,
     status: item.approvalStatus,
+  }
+}
+
+function requireDistinctExercise(stepId, content) {
+  const normalize = text => text.trim().replace(/\s+/g, ' ').toLowerCase()
+  if (state.generatedExercises.some(item => item.learningStepId === stepId
+    && item.approvalStatus === 'APPROVED' && normalize(item.content) === normalize(content))) {
+    fail(400, 'Bước học đã có câu hỏi này. Hãy thay đổi nội dung trước khi giao.')
   }
 }
 
@@ -891,7 +891,7 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
       }
       const activeLessonIds = (activePath?.steps || []).map(step => Number(step.lessonId)).sort((a, b) => a - b)
       const currentLessonIds = gaps.map(gap => Number(gap.lessonId)).sort((a, b) => a - b)
-      if (activePath && activeLessonIds.length === currentLessonIds.length
+      if (activePath && !activePath.steps.some(step => step.status === 'COMPLETED') && activeLessonIds.length === currentLessonIds.length
         && activeLessonIds.every((id, index) => id === currentLessonIds[index])) {
         return pathView(activePath)
       }
@@ -900,7 +900,7 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
       const version = Math.max(0, ...state.learningPaths.filter(item => item.studentId === studentId).map(item => Number(item.version) || 0)) + 1
       const classroomId = state.classrooms.find(item => item.studentIds.includes(studentId)
         && (requestedClass == null || item.id === Number(requestedClass)))?.id ?? null
-      const pathItem = { id: nextId++, studentId, classroomId, status: 'ACTIVE', version, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), steps: gaps.map((gap, index) => ({ id: nextId++, stepOrder: index + 1, status: index === 0 ? 'IN_PROGRESS' : 'LOCKED', targetScore: 70, lessonId: gap.lessonId, lessonName: lessonById(gap.lessonId)?.name || '' })) }
+      const pathItem = { id: nextId++, studentId, classroomId, status: 'ACTIVE', version, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), steps: gaps.map((gap, index) => ({ id: nextId++, stepOrder: index + 1, status: index === 0 ? 'IN_PROGRESS' : 'LOCKED', targetScore: masteryDefaults.gapThreshold, lessonId: gap.lessonId, lessonName: lessonById(gap.lessonId)?.name || '' })) }
       state.learningPaths.unshift(pathItem)
       gaps.forEach(item => { item.status = 'IN_REMEDIATION' })
       return pathView(pathItem)
@@ -911,7 +911,7 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
       const step = pathItem?.steps.find(item => item.id === Number(match[3]))
       if (!step) fail(404, 'Không tìm thấy bước học.')
       if (body.status === 'COMPLETED') fail(409, 'Bước chỉ hoàn thành sau khi nộp bài và đạt mục tiêu.')
-      if (step.status !== 'IN_PROGRESS' || body.status !== 'IN_PROGRESS') fail(409, 'Bước học này chưa được mở.')
+      if (pathItem.status !== 'ACTIVE' || step.status !== 'IN_PROGRESS' || body.status !== 'IN_PROGRESS') fail(409, 'Bước học này chưa được mở.')
       return pathView(pathItem)
     }
     return visiblePaths.map(pathView)
@@ -928,6 +928,7 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     const step = getMockExerciseStep(Number(match[1]), user)
     if (method === 'POST' && match[2] === 'generate') fail(503, 'Bản demo chưa kết nối dịch vụ AI.')
     if (method === 'POST' && match[2] === 'manual') {
+      requireDistinctExercise(step.id, body.content)
       const question = mockQuestion({ ...body, lessonId: step.lessonId })
       const item = { ...question, questionId: question.id, learningStepId: step.id, approvalStatus: 'APPROVED' }
       state.generatedExercises.push(item)
@@ -946,7 +947,11 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     if (!item) fail(404, 'Không tìm thấy bài tập.')
     getMockExerciseStep(item.learningStepId, user)
     if (item.approvalStatus !== 'PENDING') fail(409, 'Bài tập đã được xử lý.')
-    if (match[2] && method === 'PATCH') { item.approvalStatus = body.status; return exerciseView(item) }
+    if (match[2] && method === 'PATCH') {
+      if (body.status === 'APPROVED') requireDistinctExercise(item.learningStepId, item.content)
+      item.approvalStatus = body.status
+      return exerciseView(item)
+    }
     if (method === 'PATCH') {
       const updated = mockQuestion({ ...body, lessonId: item.lessonId })
       Object.assign(item, { ...updated, id: item.questionId, isAiGenerated: item.isAiGenerated ?? true, approvalStatus: 'PENDING' })
@@ -964,7 +969,7 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
       .flatMap(pathItem => pathItem.steps.map(step => ({ pathItem, step })))
       .find(item => item.step.id === exerciseStepId)
     if (isExercise && !stepContext) fail(404, 'Không tìm thấy bước học.')
-    if (isExercise && stepContext.step.status !== 'IN_PROGRESS') fail(409, 'Bước học này chưa được mở hoặc đã hoàn thành.')
+    if (isExercise && (stepContext.pathItem.deleted || stepContext.pathItem.status !== 'ACTIVE' || stepContext.step.status !== 'IN_PROGRESS')) fail(409, 'Bước học này chưa được mở hoặc đã hoàn thành.')
     const exerciseIds = isExercise ? state.generatedExercises.filter(item => item.learningStepId === exerciseStepId && item.approvalStatus === 'APPROVED').map(item => item.questionId) : []
     if (isExercise && !exerciseIds.length) fail(409, 'Bước học chưa có bài tập được duyệt.')
     const assessmentId = isExercise ? null : Number(match[1])
@@ -977,6 +982,12 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
       if (assessment.maxAttempts != null && attempts.length >= assessment.maxAttempts) fail(409, 'Em đã dùng hết lượt làm bài.')
     }
     const created = { id: nextId++, assessmentId, learningStepId: isExercise ? Number(match[2]) : null, exerciseQuestionIds: isExercise ? exerciseIds : [], studentId: user.id, status: 'IN_PROGRESS', startedAt: new Date().toISOString(), submittedAt: null, totalScore: 0, answers: [] }
+    if (isExercise) {
+      const draft = state.attempts.find(item => item.studentId === user.id && item.learningStepId === exerciseStepId && item.status === 'IN_PROGRESS')
+      if (draft) return attemptSummary(draft)
+    }
+    created.assigned = structuredClone(assignedQuestions(created))
+    if (!created.assigned.length) fail(409, 'Chưa có câu hỏi hợp lệ.')
     state.attempts.unshift(created)
     return attemptSummary(created)
   }
@@ -992,7 +1003,7 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     return state.attempts.filter(item => item.studentId === studentId && (!restrictToClass
       || classrooms.some(classroom => attemptClassroomIds(item).includes(classroom.id)))).map(attemptSummary)
   }
-  match = route.match(/^\/api\/attempts\/(\d+)(?:\/(draft|submit|result))?(\/answers)?$/)
+  match = route.match(/^\/api\/attempts\/(\d+)(?:\/(draft|submit|result|questions))?(\/answers)?$/)
   if (match) {
     const attempt = state.attempts.find(item => item.id === Number(match[1]))
     if (!attempt) fail(404, 'Không tìm thấy lượt làm bài.')
@@ -1001,6 +1012,15 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
       fail(403, 'Bạn không có quyền xem lượt làm này.')
     }
     if (method !== 'GET') requireActor(['STUDENT'])
+    if (match[3] || ['submit', 'questions', 'draft'].includes(match[2])) {
+      requireActor(['STUDENT'])
+      if (attempt.status !== 'IN_PROGRESS') fail(409, 'Bài làm đã được nộp.')
+      if (attempt.learningStepId && !state.learningPaths.some(path => path.studentId === current.id && !path.deleted
+        && path.status === 'ACTIVE' && path.steps.some(step => step.id === attempt.learningStepId && step.status === 'IN_PROGRESS'))) {
+        fail(409, 'Bước học không còn mở.')
+      }
+    }
+    if (match[2] === 'questions' && method === 'GET') return assignedQuestions(attempt).map(questionView)
     if (match[2] === 'draft' && method === 'GET') return attempt.answers.map(answerDraftView)
     if (match[2] === 'result' && method === 'GET') {
       if (attempt.status !== 'SUBMITTED') fail(409, 'Kết quả sẽ hiển thị sau khi nộp bài.')

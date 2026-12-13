@@ -1,5 +1,6 @@
 package com.tlcn.backend.mastery.controller;
 
+import com.tlcn.backend.mastery.service.MasteryPolicy;
 import com.tlcn.backend.mastery.service.MasteryService;
 import com.tlcn.backend.user.dto.UserSummary;
 import java.util.List;
@@ -13,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/mastery/classrooms/{classroomId}/dashboard")
 public class MasteryDashboardController {
     public record LessonSummary(Long lessonId, String lessonName, double averageMastery, long studentsTracked,
-            long studentsNeedingReview) {}
+            long studentsNeedingReview, int gapThreshold) {}
 
     private final MasteryService service;
 
@@ -30,7 +31,8 @@ public class MasteryDashboardController {
                 .map(entry -> new LessonSummary(entry.getKey(), entry.getValue().get(0).getLesson().getName(),
                         entry.getValue().stream().mapToDouble(value -> value.getMasteryScore()).average().orElse(0),
                         entry.getValue().size(),
-                        entry.getValue().stream().filter(value -> value.getMasteryScore() < 70).count()))
+                        entry.getValue().stream().filter(value -> value.getMasteryScore() < MasteryPolicy.GAP_THRESHOLD).count(),
+                        MasteryPolicy.GAP_THRESHOLD))
                 .toList();
     }
 }
