@@ -1,5 +1,6 @@
 package com.tlcn.backend.learningpath.service.impl;
 
+import com.tlcn.backend.mastery.service.MasteryPolicy;
 import com.tlcn.backend.learningpath.entity.LearningPath;
 import com.tlcn.backend.learningpath.entity.LearningPathStatus;
 import com.tlcn.backend.learningpath.entity.LearningStep;
@@ -33,7 +34,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class LearningPathServiceImpl implements LearningPathService {
-    private static final double TARGET_SCORE = 70.0;
     private static final Logger log = LoggerFactory.getLogger(LearningPathServiceImpl.class);
 
     private final LearningPathRepository paths;
@@ -170,7 +170,7 @@ public class LearningPathServiceImpl implements LearningPathService {
             LearningStep step = new LearningStep();
             step.setStepOrder(index + 1);
             step.setStatus(index == 0 ? LearningStepStatus.IN_PROGRESS : LearningStepStatus.LOCKED);
-            step.setTargetScore(TARGET_SCORE);
+            step.setTargetScore((double) MasteryPolicy.STEP_TARGET_SCORE);
             step.setPath(path);
             step.setLesson(gap.getLesson());
             path.getSteps().add(step);
@@ -201,6 +201,9 @@ public class LearningPathServiceImpl implements LearningPathService {
     }
 
     private boolean matchesCurrentGaps(LearningPath activePath, List<KnowledgeGap> openGaps) {
+        if (activePath.getSteps().stream().anyMatch(step -> step.getStatus() == LearningStepStatus.COMPLETED
+                && openGaps.stream().anyMatch(gap -> gap.getLesson().getId().equals(step.getLesson().getId()))))
+            return false;
         if (activePath.getSteps().size() != openGaps.size()) {
             return false;
         }
@@ -277,7 +280,7 @@ public class LearningPathServiceImpl implements LearningPathService {
         }
         if (status == LearningStepStatus.COMPLETED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Chỉ hoàn thành bước học sau khi nộp bài luyện tập và đạt điểm mục tiêu.");
+                    "Chỉ hoàn thành bước học sau khi nộp bài luyện tập và đạt đủ điều kiện đánh giá.");
         }
         if (status == LearningStepStatus.IN_PROGRESS) {
             if (step.getStatus() == LearningStepStatus.IN_PROGRESS) {
