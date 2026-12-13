@@ -1,5 +1,6 @@
 package com.tlcn.backend.dev;
 
+import com.tlcn.backend.mastery.service.MasteryPolicy;
 import com.tlcn.backend.academic.entity.Lesson;
 import com.tlcn.backend.academic.entity.Subject;
 import com.tlcn.backend.academic.entity.Topic;
@@ -314,7 +315,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         step.setPath(path);
         step.setStepOrder(order);
         step.setStatus(status);
-        step.setTargetScore(70.0);
+        step.setTargetScore((double) MasteryPolicy.STEP_TARGET_SCORE);
         step.setLesson(lesson);
         return step;
     }

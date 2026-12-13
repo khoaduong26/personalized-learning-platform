@@ -1,7 +1,9 @@
+import PracticeFeedback from '../../mastery/components/PracticeFeedback'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { masteryDefaults } from '../../../shared/utils/mastery'
 import Tabs from '../../../shared/components/ui/Tabs'
-import { getAssessmentSession, getAttemptDraft, getAttemptHistory } from '../../assessments/services/assessmentApi'
+import { getAssessmentSession, getAttemptDraft, getAttemptQuestions, getAttemptHistory } from '../../assessments/services/assessmentApi'
 import { getClassrooms } from '../../classrooms/services/classroomApi'
 import {
   getExerciseResult, getPendingExercises, getStepExercises, reviewExercise, saveExerciseAnswer,
@@ -134,6 +136,9 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
   const start = () => run(async () => {
     const active = draftAttempt ?? await startExerciseAttempt(stepId)
     setDraftAttempt(active)
+    const assigned = await getAttemptQuestions(active.id)
+    if (!assigned.length) throw new Error('Chưa có câu hỏi được giao cho lượt này.')
+    setQuestions(assigned)
     const saved = draftAttempt ? restoreExerciseAnswers(await getAttemptDraft(active.id)) : {}
     setAttempt(active); setResult(null); setAnswers(saved); setQuestionIndex(0)
   })
@@ -192,8 +197,9 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
     backTo={stepId ? '/my-learning-path' : undefined} backLabel="Về lộ trình của em">
     <section className="exercise-heading">
       <h1>{stepId ? 'Bài luyện tập của em' : 'Duyệt bài tập'}</h1>
-      <p>{stepId ? 'Em làm từng câu rồi nộp bài để xem kết quả nhé.' : 'Xem bài tập AI tạo hoặc giáo viên tự soạn, chỉnh sửa rồi duyệt trước khi giao cho học sinh.'}</p>
+      <p>{stepId ? 'Em làm từng câu rồi nộp bài để xem kết quả nhé.' : 'Kiểm tra và duyệt từng câu do AI tạo. Thầy cô có thể bổ sung câu khác trong kế hoạch củng cố.'}</p>
     </section>
+    {isTeacher && <Link className="ui-button" to="/learning-paths">Bổ sung bài tập theo bước</Link>}
     {notice && <p className="exercise-notice" role="status">{notice}</p>}
     {actionError && <p className="exercise-error" role="alert">{actionError}</p>}
     {loadError && <><p className="exercise-error" role="alert">{loadError}</p><button type="button" className="ui-button" onClick={() => window.location.reload()}>Thử tải lại</button></>}
@@ -239,7 +245,8 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
         <p className="exercise-empty">Bước học này chưa có bài tập. Em hãy quay lại sau khi thầy cô giao bài nhé.</p>
         <Link className="exercise-secondary" to="/my-learning-path">Về lộ trình của em</Link>
       </> : <>
-        <p className="exercise-count">Bài này có {questions.length} câu hỏi.</p>
+        <p className="exercise-count">Hiện có {questions.length} câu được duyệt.</p>
+        {questions.length < masteryDefaults.minDistinctQuestions && <p>Nếu chưa đủ câu khác nhau để xác nhận, em hãy nhờ thầy cô bổ sung bài tập.</p>}
         <button type="button" className="exercise-primary" onClick={start} disabled={busy}>{busy ? 'Đang mở bài…' : draftAttempt ? 'Làm tiếp bài đang dở' : 'Bắt đầu làm bài'}</button>
       </>}
     </section>}
@@ -275,6 +282,7 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
     {result && <section className="exercise-list">
       <article className="exercise-card exercise-result">
         <div className="exercise-result-score"><h2 ref={resultHeading} tabIndex={-1}>Kết quả của em</h2><strong>{result.attempt.totalScore} trên {result.attempt.maxScore} điểm</strong></div>
+        <PracticeFeedback feedback={result.attempt.practiceResult} />
         {result.answers.map((answer, index) => <div key={answer.questionId} className="exercise-result-item">
           <strong>Câu {index + 1} · {answer.correct ? 'Chính xác!' : 'Mình cùng ôn lại nhé.'}</strong>
           <p>{answer.questionContent}</p>

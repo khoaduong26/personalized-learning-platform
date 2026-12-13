@@ -93,6 +93,7 @@ public class ExerciseServiceImpl implements ExerciseService {
             throw badRequest("Bài tập phải gắn với bài học của bước đang chọn.");
 
         Question question = buildQuestion(request);
+        requireDistinctContent(step, question);
         question.setAiGenerated(false);
         question.setApprovalStatus(ApprovalStatus.APPROVED);
         question = questions.save(question);
@@ -183,6 +184,8 @@ public class ExerciseServiceImpl implements ExerciseService {
         Question question = getReviewableQuestion(questionId, actor);
         if (question.getApprovalStatus() != ApprovalStatus.PENDING)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bài tập này đã được xử lý.");
+        if (decision == ApprovalStatus.APPROVED)
+            requireDistinctContent(exercises.findByQuestionId(questionId).orElseThrow().getStep(), question);
         question.setApprovalStatus(decision);
         Question saved = questions.save(question);
         if (decision == ApprovalStatus.APPROVED) {
@@ -208,6 +211,19 @@ public class ExerciseServiceImpl implements ExerciseService {
         requireCanManageStep(exercise.getStep(), actor);
         Question question = exercise.getQuestion();
         return question;
+    }
+
+    private void requireDistinctContent(LearningStep step, Question candidate) {
+        String content = normalize(candidate);
+        boolean duplicate = exercises.findByStepId(step.getId()).stream().map(StepExercise::getQuestion)
+                .filter(question -> question.getApprovalStatus() == ApprovalStatus.APPROVED)
+                .anyMatch(question -> normalize(question).equals(content));
+        if (duplicate)
+            throw badRequest("Bước học đã có câu hỏi này. Hãy thay đổi nội dung trước khi giao.");
+    }
+
+    private String normalize(Question question) {
+        return question.getContent().strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     private Question buildQuestion(QuestionRequest request) {
@@ -308,7 +324,8 @@ public class ExerciseServiceImpl implements ExerciseService {
         if (actor.role() == Role.ADMIN)
             return;
         if (actor.role() == Role.STUDENT && step.getPath().getStudent().getId().equals(actor.id())) {
-            if (step.getStatus() != LearningStepStatus.IN_PROGRESS)
+            if (step.getPath().getStatus() != LearningPathStatus.ACTIVE
+                    || step.getStatus() != LearningStepStatus.IN_PROGRESS)
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Bước học này chưa được mở hoặc đã hoàn thành.");
             return;

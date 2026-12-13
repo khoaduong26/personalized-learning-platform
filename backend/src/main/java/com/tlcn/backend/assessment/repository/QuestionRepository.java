@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface QuestionRepository extends JpaRepository<Question, Long> {
+    @Query("select count(e) > 0 from StepExercise e where e.question.id = :id")
+    boolean isAttachedToStep(Long id);
+
     List<Question> findByLessonId(Long lessonId);
 
     boolean existsByLessonId(Long lessonId);

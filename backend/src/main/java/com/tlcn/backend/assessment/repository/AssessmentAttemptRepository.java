@@ -16,6 +16,11 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
 
     long countByAssessment_IdAndStudent_Id(Long assessmentId, Long studentId);
 
+    boolean existsByAssignedQuestions_Id(Long questionId);
+
+    Optional<AssessmentAttempt> findFirstByLearningStepIdAndStudentIdAndStatusOrderByStartedAtDesc(
+            Long stepId, Long studentId, AttemptStatus status);
+
     boolean existsByAnswers_Question_Id(Long questionId);
 
     boolean existsByAssessmentId(Long assessmentId);
