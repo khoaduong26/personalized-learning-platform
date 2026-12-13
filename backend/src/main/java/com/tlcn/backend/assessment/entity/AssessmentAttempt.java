@@ -30,21 +30,6 @@ public class AssessmentAttempt {
     @OneToMany(mappedBy = "attempt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StudentAnswer> answers = new ArrayList<>();
 
-    // Question versions referenced by a submitted or running attempt must remain immutable.
-    @ManyToMany
-    @JoinTable(name = "attempt_questions", joinColumns = @JoinColumn(name = "attempt_id"),
-            inverseJoinColumns = @JoinColumn(name = "question_id"),
-            uniqueConstraints = @UniqueConstraint(columnNames = { "attempt_id", "question_id" }))
-    @OrderColumn(name = "display_order")
-    private List<Question> assignedQuestions = new ArrayList<>();
-
-    @Embedded
-    private PracticeResult practiceResult;
-
-    public List<Question> getAssignedQuestions() { return assignedQuestions; }
-    public PracticeResult getPracticeResult() { return practiceResult; }
-    public void setPracticeResult(PracticeResult value) { practiceResult = value; }
-
     public AssessmentAttempt() {
     }
 

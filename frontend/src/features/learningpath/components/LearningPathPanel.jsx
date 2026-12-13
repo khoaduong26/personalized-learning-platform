@@ -1,4 +1,3 @@
-import { masteryDefaults } from '../../../shared/utils/mastery'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { deleteLearningPath, generateLearningPath, getLearningPaths } from '../services/learningPathApi'
@@ -58,7 +57,6 @@ export default function LearningPathPanel({ students, classroomId, classroomName
       setPaths(current => current.some(path => String(path.id) === String(created.id))
         ? current.map(path => String(path.id) === String(created.id) ? created : path)
         : [created, ...current.map(path => path.status === 'ACTIVE' ? { ...path, status: 'ARCHIVED' } : path)])
-      if (!unchanged) setExercisesByStep(Object.fromEntries(created.steps.map(step => [step.id, []])))
       setMessage(unchanged
         ? 'Lộ trình không thay đổi; không tạo phiên bản mới.'
         : 'Đã tạo lộ trình mới từ các kiến thức cần củng cố.')
@@ -181,9 +179,6 @@ function PathSummary({ path, exercisesByStep = {}, onDelete, deletingPathId, onG
             <strong>{step.lessonName}</strong>
             <small>{step.lessonDescription || 'Ôn tập kiến thức này'}</small>
             <em>{step.status === 'COMPLETED' ? 'Đã hoàn thành' : step.status === 'IN_PROGRESS' ? 'Đang học' : 'Chưa mở'} · Mục tiêu {step.targetScore}%</em>
-            {onGenerate && step.status !== 'COMPLETED' && exercisesByStep[step.id]
-              && exercisesByStep[step.id].filter(item => item.approvalStatus === 'APPROVED').length < (step.minDistinctQuestions ?? masteryDefaults.minDistinctQuestions)
-              && <small>Để đủ bằng chứng từ riêng bước này, hãy soạn hoặc duyệt thêm cho đủ {step.minDistinctQuestions ?? masteryDefaults.minDistinctQuestions} câu khác nhau. Các lượt đánh giá trước cùng bài học cũng được tính.</small>}
             <div className="learning-path-step-actions">
               {step.lessonId && <Link className="learning-path-lesson-link" to={`/academic/lessons/${step.lessonId}`}>Xem bài học chi tiết <span aria-hidden="true">→</span></Link>}
               {onGenerate && <>

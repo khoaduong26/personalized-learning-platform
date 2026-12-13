@@ -1,6 +1,5 @@
 package com.tlcn.backend.learningpath.controller;
 
-import com.tlcn.backend.mastery.service.MasteryPolicy;
 import com.tlcn.backend.learningpath.entity.LearningPath;
 import com.tlcn.backend.learningpath.entity.LearningStep;
 import com.tlcn.backend.learningpath.entity.LearningStepStatus;
@@ -33,13 +32,12 @@ public class LearningPathController {
     }
 
     public record StepView(Long id, Integer order, String status, Double targetScore, Long lessonId,
-            Long topicId, String topicName, String lessonName, String lessonDescription, int minDistinctQuestions, int minValidAttempts) {
+            Long topicId, String topicName, String lessonName, String lessonDescription) {
         static StepView from(LearningStep step) {
-            return new StepView(step.getId(), step.getStepOrder(), step.getStatus().name(), MasteryPolicy.target(step.getTargetScore()),
+            return new StepView(step.getId(), step.getStepOrder(), step.getStatus().name(), step.getTargetScore(),
                     step.getLesson().getId(), step.getLesson().getTopic().getId(),
                     step.getLesson().getTopic().getName(), step.getLesson().getName(),
-                    step.getLesson().getDescription(), MasteryPolicy.MIN_DISTINCT_QUESTIONS,
-                    MasteryPolicy.MIN_VALID_ATTEMPTS);
+                    step.getLesson().getDescription());
         }
     }
 

@@ -27,22 +27,6 @@ public class KnowledgeMastery {
     @Column(nullable = false)
     private Instant lastUpdated = Instant.now();
 
-    @Transient
-    private long evidenceCount;
-    @Transient
-    private long distinctQuestionCount;
-
-    public void setEvidence(long attempts, long questions) {
-        evidenceCount = attempts;
-        distinctQuestionCount = questions;
-    }
-
-    public long getEvidenceCount() { return evidenceCount; }
-    public long getDistinctQuestionCount() { return distinctQuestionCount; }
-    public boolean isSufficientEvidence() {
-        return com.tlcn.backend.mastery.service.MasteryPolicy.sufficient(evidenceCount, distinctQuestionCount);
-    }
-
     public KnowledgeMastery() {
     }
 

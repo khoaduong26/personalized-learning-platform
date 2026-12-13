@@ -1,7 +1,6 @@
 package com.tlcn.backend.assessment.controller;
 
 import com.tlcn.backend.assessment.dto.AnswerRequest;
-import com.tlcn.backend.assessment.dto.QuestionView;
 import com.tlcn.backend.assessment.entity.*;
 import com.tlcn.backend.assessment.service.AssessmentService;
 import com.tlcn.backend.assessment.service.AttemptService;
@@ -20,14 +19,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class AttemptController {
     public record AttemptResult(Long id, Long assessmentId, String assessmentTitle, Long learningStepId, Long studentId,
             String studentName, String status, Instant startedAt, Instant submittedAt,
-            double totalScore, double maxScore, PracticeResult practiceResult) {
+            double totalScore, double maxScore) {
         static AttemptResult from(AssessmentAttempt a, List<Question> questions) {
             double max = questions.stream().mapToDouble(Question::getScore).sum();
             return new AttemptResult(a.getId(), a.getAssessment() == null ? null : a.getAssessment().getId(),
                     a.getAssessment() == null ? null : a.getAssessment().getTitle(),
                     a.getLearningStep() == null ? null : a.getLearningStep().getId(),
                     a.getStudent().getId(), a.getStudent().getFullName(), a.getStatus().name(), a.getStartedAt(),
-                    a.getSubmittedAt(), a.getStatus() == AttemptStatus.SUBMITTED ? a.totalScore() : 0, max, a.getPracticeResult());
+                    a.getSubmittedAt(), a.getStatus() == AttemptStatus.SUBMITTED ? a.totalScore() : 0, max);
         }
     }
 
@@ -64,12 +63,6 @@ public class AttemptController {
     public AttemptResult startExercise(@PathVariable Long stepId, @AuthenticationPrincipal UserSummary actor) {
         AssessmentAttempt attempt = attempts.startExercise(stepId, actor);
         return AttemptResult.from(attempt, attempts.questionsForAttempt(attempt));
-    }
-
-    @GetMapping("/attempts/{id}/questions")
-    @Transactional
-    public List<QuestionView> questions(@PathVariable Long id, @AuthenticationPrincipal UserSummary actor) {
-        return attempts.assignedQuestions(id, actor).stream().map(QuestionView::from).toList();
     }
 
     @PutMapping("/attempts/{id}/answers")

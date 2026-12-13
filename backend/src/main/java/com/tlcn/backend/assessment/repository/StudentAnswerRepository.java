@@ -8,8 +8,5 @@ import java.util.Optional;
 public interface StudentAnswerRepository extends JpaRepository<StudentAnswer, Long> {
     List<StudentAnswer> findByAttemptId(Long attemptId);
 
-    List<StudentAnswer> findByAttemptIdInAndQuestionLessonIdAndAwardedScoreIsNotNull(
-            List<Long> attemptIds, Long lessonId);
-
     Optional<StudentAnswer> findByAttemptIdAndQuestionId(Long attemptId, Long questionId);
 }
