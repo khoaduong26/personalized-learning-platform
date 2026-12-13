@@ -1,5 +1,5 @@
 const masteryLevels = {
-  NOT_STARTED: 'Chưa có dữ liệu',
+  NOT_STARTED: 'Chưa đánh giá',
   BEGINNING: 'Bắt đầu',
   DEVELOPING: 'Đang phát triển',
   PROFICIENT: 'Thành thạo',
@@ -12,10 +12,7 @@ const gapStatuses = {
   RESOLVED: 'Đã củng cố',
 }
 
-export function masteryLevelLabel(level, sufficientEvidence) {
-  if (sufficientEvidence === false && ['PROFICIENT', 'MASTERED'].includes(level)) {
-    return masteryLevels[level] + ' (ước lượng tạm thời)'
-  }
+export function masteryLevelLabel(level) {
   return masteryLevels[level] || 'Chưa xác định'
 }
 

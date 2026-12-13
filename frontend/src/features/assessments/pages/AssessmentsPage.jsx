@@ -1,4 +1,3 @@
-import PracticeFeedback from '../../mastery/components/PracticeFeedback'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../../../shared/components/ui/Icon'
@@ -7,7 +6,7 @@ import { getLessons, getSubjects, getTopics } from '../../academic/services/acad
 import { getClassroomStudents } from '../../classrooms/services/classroomApi'
 import {
   createAssessmentInBank, createQuestion, deleteAssessmentFromBank, deleteQuestion, getAssessment, getAssessmentClassrooms, getAssessmentSession,
-  getAssessments, getAttemptDraft, getAttemptQuestions, getAttemptHistory, getAttemptResult, getQuestionBank, getQuestionForEditing,
+  getAssessments, getAttemptDraft, getAttemptHistory, getAttemptResult, getQuestionBank, getQuestionForEditing,
   publishAssessment, saveAnswer, startAttempt, submitAttempt, updateQuestion,
 } from '../services/assessmentApi'
 import '../styles/assessments.css'
@@ -341,15 +340,14 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     const isExistingAttempt = test.status === 'IN_PROGRESS'
     const attempt = isExistingAttempt ? test : await startAttempt(test.id)
     if (!isExistingAttempt) setHistoryRevision(current => current + 1)
-    const [assessment, saved, questions] = await Promise.all([
+    const [assessment, saved] = await Promise.all([
       isExistingAttempt ? getAssessment(test.assessmentId) : Promise.resolve(test),
       getAttemptDraft(attempt.id),
-      getAttemptQuestions(attempt.id),
     ])
     const drafts = Object.fromEntries(saved.map(item => [item.questionId, {
       selectedOptionIds: item.selectedOptionIds, blankAnswers: item.blankAnswers, content: item.content,
     }]))
-    setActiveAttempt({ ...attempt, assessment: { ...assessment, questions } }); setAnswerDrafts(drafts); setResult(null)
+    setActiveAttempt({ ...attempt, assessment }); setAnswerDrafts(drafts); setResult(null)
   })
   const currentQuestions = activeAttempt?.assessment?.questions || []
   const answeredCount = currentQuestions.filter(question => isQuestionAnswered(question, answerDrafts[question.id])).length
@@ -586,7 +584,6 @@ function ResultCard({ result, isStudent, headingRef, onClose }) {
       </div>
       <div className="assessment-score">{attempt.totalScore}<small>trên {attempt.maxScore} điểm</small></div>
     </header>
-    <PracticeFeedback feedback={attempt.practiceResult} />
     <div className="assessment-result-answers">
       <h3>Chi tiết từng câu</h3>
       {answers.map((answer, index) => <article className={`assessment-result-item ${answer.correct ? 'is-correct' : 'is-wrong'}`} key={answer.questionId}>

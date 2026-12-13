@@ -14,8 +14,6 @@ public interface AttemptService {
 
     AssessmentAttempt startExercise(Long stepId, UserSummary actor);
 
-    List<Question> assignedQuestions(Long id, UserSummary actor);
-
     List<Question> questionsForAttempt(AssessmentAttempt attempt);
 
     StudentAnswer saveAnswer(Long attemptId, AnswerRequest answer, UserSummary actor);

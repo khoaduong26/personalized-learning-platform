@@ -13,13 +13,10 @@ import java.util.List;
 @RequestMapping("/api/students/{studentId}/mastery")
 public class MasteryController {
     public record MasteryView(Long id, Long lessonId, String lessonName, Double score, String level, Double confidence,
-            Instant updatedAt, long evidenceCount, long distinctQuestionCount, boolean sufficientEvidence) {
+            Instant updatedAt) {
         static MasteryView from(KnowledgeMastery m) {
-            return new MasteryView(m.getId(), m.getLesson().getId(), m.getLesson().getName(),
-                    m.getMasteryLevel() == MasteryLevel.NOT_STARTED ? null : m.getMasteryScore(),
-                    m.getMasteryLevel().name(),
-                    m.getConfidenceScore(), m.getLastUpdated(), m.getEvidenceCount(), m.getDistinctQuestionCount(),
-                    m.isSufficientEvidence());
+            return new MasteryView(m.getId(), m.getLesson().getId(), m.getLesson().getName(), m.getMasteryScore(), m.getMasteryLevel().name(),
+                    m.getConfidenceScore(), m.getLastUpdated());
         }
     }
 

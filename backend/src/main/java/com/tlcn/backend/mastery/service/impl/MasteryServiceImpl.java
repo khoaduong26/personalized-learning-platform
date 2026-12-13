@@ -10,10 +10,7 @@ import com.tlcn.backend.assessment.entity.ShortAnswerAnswer;
 import com.tlcn.backend.assessment.entity.StudentAnswer;
 import com.tlcn.backend.assessment.repository.StudentAnswerRepository;
 import com.tlcn.backend.classroom.repository.ClassroomRepository;
-import com.tlcn.backend.mastery.service.MasteryPolicy;
-import com.tlcn.backend.assessment.entity.AttemptStatus;
-import com.tlcn.backend.assessment.entity.PracticeResult;
-import java.util.stream.Collectors;
+import com.tlcn.backend.mastery.entity.GapPriority;
 import com.tlcn.backend.mastery.entity.GapStatus;
 import com.tlcn.backend.mastery.entity.KnowledgeGap;
 import com.tlcn.backend.mastery.entity.KnowledgeMastery;
@@ -68,7 +65,6 @@ public class MasteryServiceImpl implements MasteryService {
     @Transactional(readOnly = true)
     public List<KnowledgeMastery> profile(Long studentId) {
         List<KnowledgeMastery> records = mastery.findByStudentId(studentId);
-        records.forEach(this::loadEvidence);
         records.forEach(record -> {
             record.getLesson().getId();
             record.getLesson().getName();
@@ -149,23 +145,27 @@ public class MasteryServiceImpl implements MasteryService {
 
     @Transactional
     public void analyze(AssessmentAttempt attempt) {
-        if (attempt.getStatus() != AttemptStatus.SUBMITTED || attempt.getAssignedQuestions().isEmpty()
-                || (attempt.getAssessment() == null) == (attempt.getLearningStep() == null)) return;
-        Long studentId = attempt.getStudent().getId();
-        LearningStep step = attempt.getLearningStep();
-        if (step != null && (step.getStatus() != LearningStepStatus.IN_PROGRESS
-                || step.getPath().getStatus() != LearningPathStatus.ACTIVE
-                || !step.getPath().getStudent().getId().equals(studentId))) return;
-        var submitted = answers.findByAttemptId(attempt.getId()).stream()
-                .collect(Collectors.toMap(answer -> answer.getQuestion().getId(), answer -> answer));
-        var byLesson = attempt.getAssignedQuestions().stream().collect(Collectors.groupingBy(Question::getLesson));
+        if (attempt.getAssessment() == null && attempt.getLearningStep() == null)
+            return;
+        List<StudentAnswer> submittedAnswers = answers.findByAttemptId(attempt.getId());
+        var answersByQuestion = submittedAnswers.stream().collect(java.util.stream.Collectors.toMap(
+                answer -> answer.getQuestion().getId(), answer -> answer));
+        List<Question> sourceQuestions = attempt.getAssessment() != null
+                ? attempt.getAssessment().getQuestions()
+                : attempt.getLearningStep().getExercises().stream()
+                        .map(exercise -> exercise.getQuestion())
+                        .filter(question -> question.getApprovalStatus() == com.tlcn.backend.assessment.entity.ApprovalStatus.APPROVED)
+                        .toList();
+        var byLesson = sourceQuestions.stream()
+                .collect(java.util.stream.Collectors.groupingBy(Question::getLesson));
         byLesson.forEach((lesson, lessonQuestions) -> {
-            String triggerSource = step == null ? "ASSESSMENT_" + attempt.getId()
-                    : "LEARNING_STEP_" + step.getId() + "_ATTEMPT_" + attempt.getId();
-            var lessonAnswers = lessonQuestions.stream().map(q -> submitted.get(q.getId()))
-                    .filter(java.util.Objects::nonNull).toList();
-            long correct = lessonAnswers.stream().filter(StudentAnswer::isCorrect).count();
-            double attemptScore = MasteryPolicy.score(correct, lessonQuestions.size());
+            String triggerSource = attempt.getAssessment() != null
+                    ? "ASSESSMENT_" + attempt.getId()
+                    : "LEARNING_STEP_" + attempt.getLearningStep().getId() + "_ATTEMPT_" + attempt.getId();
+            int correct = (int) lessonQuestions.stream().map(question -> answersByQuestion.get(question.getId()))
+                    .filter(java.util.Objects::nonNull).filter(StudentAnswer::isCorrect).count();
+            double attemptScore = 100.0 * correct / lessonQuestions.size();
+            Long studentId = attempt.getStudent().getId();
             KnowledgeMastery record = mastery.findByStudentIdAndLessonId(studentId, lesson.getId())
                     .orElseGet(() -> {
                         KnowledgeMastery created = new KnowledgeMastery();
@@ -177,9 +177,9 @@ public class MasteryServiceImpl implements MasteryService {
                 return;
             boolean existed = record.getId() != null;
             double oldScore = record.getMasteryScore();
-            double newScore = MasteryPolicy.update(existed ? oldScore : null, attemptScore);
+            double newScore = existed ? (oldScore + attemptScore) / 2.0 : attemptScore;
             record.setMasteryScore(newScore);
-            record.setMasteryLevel(MasteryPolicy.level(newScore));
+            record.setMasteryLevel(level(newScore));
             long previousEvidence = existed ? history.countByMasteryId(record.getId()) : 0;
             record.setConfidenceScore(Math.min(1.0, (previousEvidence + 1) / 5.0));
             record.setLastUpdated(Instant.now());
@@ -192,8 +192,8 @@ public class MasteryServiceImpl implements MasteryService {
             change.setTriggerSource(triggerSource);
             history.save(change);
 
-            loadEvidence(record);
-            for (StudentAnswer answer : lessonAnswers) {
+            for (StudentAnswer answer : submittedAnswers.stream()
+                    .filter(value -> value.getQuestion().getLesson().getId().equals(lesson.getId())).toList()) {
                 if (!answer.isCorrect() && !errors.existsByAnswerId(answer.getId())) {
                     StudentError error = new StudentError();
                     error.setStudent(attempt.getStudent());
@@ -206,78 +206,80 @@ public class MasteryServiceImpl implements MasteryService {
                 }
             }
 
-            GapStatus gap = updateGap(record);
-            if (step != null && step.getLesson().getId().equals(lesson.getId()))
-                updatePathProgress(attempt, attemptScore, record, gap);
+            int recentErrors = lessonQuestions.size() - correct;
+            java.util.Optional<KnowledgeGap> existing = gaps.findByStudentIdAndLessonId(studentId, lesson.getId());
+            if (newScore < 70 || recentErrors > 0) {
+                KnowledgeGap gap = existing.orElseGet(KnowledgeGap::new);
+                gap.setStudent(attempt.getStudent());
+                gap.setLesson(lesson);
+                gap.setPriority(newScore < 40 || recentErrors >= 2 ? GapPriority.HIGH
+                        : newScore < 70 ? GapPriority.MEDIUM : GapPriority.LOW);
+                gap.setRootCause("Điểm thành thạo hiện tại " + Math.round(newScore)
+                        + "/100; có " + recentErrors + " câu sai trong lượt làm này.");
+                gap.setStatus(attempt.getLearningStep() == null ? GapStatus.IDENTIFIED : GapStatus.IN_REMEDIATION);
+                gaps.save(gap);
+            } else if (existing.isPresent()) {
+                existing.get().setStatus(GapStatus.RESOLVED);
+                existing.get().setRootCause("Đã đạt ngưỡng thành thạo từ 70/100 trở lên.");
+            }
         });
-    }
-
-    private boolean answered(StudentAnswer answer) {
-        answer = (StudentAnswer) Hibernate.unproxy(answer);
-        if (answer instanceof MultipleChoiceAnswer choice) return !choice.getSelectedOptions().isEmpty();
-        if (answer instanceof FillBlankAnswer fill)
-            return fill.getAnswers().stream().anyMatch(item -> item.getContent() != null && !item.getContent().isBlank());
-        return answer instanceof ShortAnswerAnswer shortAnswer && shortAnswer.getContent() != null
-                && !shortAnswer.getContent().isBlank();
-    }
-
-    private void loadEvidence(KnowledgeMastery record) {
-        List<Long> ids = history.verifiedAttemptIds(record.getId());
-        long distinct = ids.isEmpty() ? 0 : answers
-                .findByAttemptIdInAndQuestionLessonIdAndAwardedScoreIsNotNull(ids, record.getLesson().getId())
-                .stream().filter(this::answered).map(answer -> answer.getQuestion().getId()).distinct().count();
-        record.setEvidence(ids.size(), distinct);
-        if (!ids.isEmpty() && record.getMasteryLevel() == MasteryLevel.NOT_STARTED)
-            record.setMasteryLevel(MasteryPolicy.level(record.getMasteryScore()));
-    }
-
-    private GapStatus updateGap(KnowledgeMastery record) {
-        Long studentId = record.getStudent().getId();
-        Long lessonId = record.getLesson().getId();
-        double score = record.getMasteryScore();
-        KnowledgeGap gap = gaps.findByStudentIdAndLessonId(studentId, lessonId).orElse(null);
-        if (score < MasteryPolicy.GAP_THRESHOLD) {
-            if (gap == null) gap = new KnowledgeGap();
-            gap.setStudent(record.getStudent());
-            gap.setLesson(record.getLesson());
-            gap.setPriority(MasteryPolicy.priority(score));
-            boolean active = learningSteps.existsByPathStudentIdAndLessonIdAndPathStatusAndStatusNot(
-                    studentId, lessonId, LearningPathStatus.ACTIVE, LearningStepStatus.COMPLETED);
-            gap.setStatus(active ? GapStatus.IN_REMEDIATION : GapStatus.IDENTIFIED);
-            gap.setRootCause("Điểm thành thạo dưới " + MasteryPolicy.GAP_THRESHOLD + "/100."
-                    + (record.isSufficientEvidence() ? "" : " Cần thêm bằng chứng."));
-            gaps.save(gap);
-        } else if (gap != null && gap.getStatus() != GapStatus.RESOLVED) {
-            if (record.isSufficientEvidence()) {
-                gap.setStatus(GapStatus.RESOLVED);
-                gap.setRootCause("Đã đạt ngưỡng thành thạo và đủ bằng chứng.");
-            } else {
-                gap.setRootCause("Đã đạt ngưỡng điểm. Cần thêm bài đánh giá để xác nhận.");
+        if (attempt.getLearningStep() != null) {
+            LearningStep step = attempt.getLearningStep();
+            Question lessonQuestion = sourceQuestions.stream()
+                    .filter(question -> question.getLesson().getId().equals(step.getLesson().getId()))
+                    .findFirst().orElse(null);
+            if (lessonQuestion != null) {
+                int correct = (int) sourceQuestions.stream()
+                        .filter(question -> question.getLesson().getId().equals(step.getLesson().getId()))
+                        .map(question -> answersByQuestion.get(question.getId()))
+                        .filter(java.util.Objects::nonNull).filter(StudentAnswer::isCorrect).count();
+                long total = sourceQuestions.stream()
+                        .filter(question -> question.getLesson().getId().equals(step.getLesson().getId())).count();
+                double stepScore = total == 0 ? 0 : 100.0 * correct / total;
+                updatePathProgress(step, stepScore);
             }
         }
-        return gap == null ? null : gap.getStatus();
     }
 
-    private void updatePathProgress(AssessmentAttempt attempt, double score, KnowledgeMastery record, GapStatus gap) {
-        LearningStep step = attempt.getLearningStep();
+    private void updatePathProgress(LearningStep step, double score) {
         LearningPath path = step.getPath();
-        var blockers = MasteryPolicy.blockers(score, step.getTargetScore(), record.getMasteryScore(),
-                record.isSufficientEvidence(), gap);
-        List<LearningStep> ordered = learningSteps.findByPathIdOrderByStepOrderAsc(path.getId());
-        var pending = ordered.stream().filter(item -> item.getStatus() != LearningStepStatus.COMPLETED).toList();
-        if (pending.isEmpty() || !pending.getFirst().getId().equals(step.getId())) blockers.add("EARLIER_STEP");
-        if (blockers.isEmpty()) {
-            step.setStatus(LearningStepStatus.COMPLETED);
-            if (pending.size() == 1) path.setStatus(LearningPathStatus.COMPLETED);
-            else if (pending.get(1).getStatus() == LearningStepStatus.LOCKED)
-                pending.get(1).setStatus(LearningStepStatus.IN_PROGRESS);
+        if (path.getStatus() == LearningPathStatus.DELETED) return;
+        List<LearningStep> orderedSteps = learningSteps.findByPathIdOrderByStepOrderAsc(path.getId());
+        boolean changed = false;
+        if (score >= (step.getTargetScore() == null ? 70.0 : step.getTargetScore())) {
+            if (step.getStatus() != LearningStepStatus.COMPLETED) {
+                step.setStatus(LearningStepStatus.COMPLETED);
+                changed = true;
+            }
+            LearningStep nextStep = orderedSteps.stream().filter(next -> next.getStepOrder() > step.getStepOrder())
+                    .filter(next -> next.getStatus() == LearningStepStatus.LOCKED)
+                    .min(java.util.Comparator.comparing(LearningStep::getStepOrder))
+                    .orElse(null);
+            if (nextStep != null) {
+                nextStep.setStatus(LearningStepStatus.IN_PROGRESS);
+                changed = true;
+            }
+            boolean complete = orderedSteps.stream().allMatch(item -> item.getStatus() == LearningStepStatus.COMPLETED);
+            LearningPathStatus nextStatus = complete ? LearningPathStatus.COMPLETED : LearningPathStatus.ACTIVE;
+            if (path.getStatus() != nextStatus) {
+                path.setStatus(nextStatus);
+                changed = true;
+            }
+        } else {
+            if (step.getStatus() != LearningStepStatus.IN_PROGRESS) {
+                step.setStatus(LearningStepStatus.IN_PROGRESS);
+                changed = true;
+            }
+            if (path.getStatus() != LearningPathStatus.ACTIVE) {
+                path.setStatus(LearningPathStatus.ACTIVE);
+                changed = true;
+            }
+        }
+        if (changed) {
             path.setVersion(path.getVersion() + 1);
             path.setUpdatedAt(Instant.now());
         }
-        attempt.setPracticeResult(new PracticeResult(score, record.getMasteryScore(), record.getMasteryLevel().name(),
-                record.getEvidenceCount(), record.getDistinctQuestionCount(), record.isSufficientEvidence(),
-                gap == null ? null : gap.name(), step.getStatus().name(), MasteryPolicy.target(step.getTargetScore()),
-                String.join(",", blockers)));
+        learningSteps.save(step);
     }
 
     @Transactional(readOnly = true)
@@ -310,15 +312,23 @@ public class MasteryServiceImpl implements MasteryService {
         if (actor.role() != Role.ADMIN && (actor.role() != Role.TEACHER
                 || !classroom.getTeacher().getId().equals(actor.id())))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem lớp học này.");
-        List<KnowledgeMastery> records = mastery.findByStudentClassroomId(classroomId).stream()
-                .filter(record -> {
-                    if (record.getMasteryLevel() == MasteryLevel.NOT_STARTED) loadEvidence(record);
-                    return record.getMasteryLevel() != MasteryLevel.NOT_STARTED;
-                }).toList();
+        List<KnowledgeMastery> records = mastery.findByStudentClassroomId(classroomId);
         records.forEach(record -> {
             record.getLesson().getId();
             record.getLesson().getName();
         });
         return records;
+    }
+
+    private MasteryLevel level(double score) {
+        if (score >= 90)
+            return MasteryLevel.MASTERED;
+        if (score >= 75)
+            return MasteryLevel.PROFICIENT;
+        if (score >= 50)
+            return MasteryLevel.DEVELOPING;
+        if (score > 0)
+            return MasteryLevel.BEGINNING;
+        return MasteryLevel.NOT_STARTED;
     }
 }

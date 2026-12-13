@@ -300,9 +300,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     private boolean isQuestionInUse(Long questionId) {
-        return assessments.existsByQuestions_Id(questionId) || attempts.existsByAnswers_Question_Id(questionId)
-                || attempts.existsByAssignedQuestions_Id(questionId)
-                || questions.isAttachedToStep(questionId);
+        return assessments.existsByQuestions_Id(questionId) || attempts.existsByAnswers_Question_Id(questionId);
     }
 
     private Question newQuestion(String kind) {

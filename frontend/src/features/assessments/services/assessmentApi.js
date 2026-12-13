@@ -28,7 +28,6 @@ export const startAttempt = assessmentId => request(`/api/assessments/${assessme
 export const saveAnswer = (attemptId, body) => request(`/api/attempts/${attemptId}/answers`, { method: 'PUT', body })
 export const submitAttempt = attemptId => request(`/api/attempts/${attemptId}/submit`, { method: 'POST' })
 export const getAttemptResult = attemptId => request(`/api/attempts/${attemptId}/result`)
-export const getAttemptQuestions = attemptId => request(`/api/attempts/${attemptId}/questions`)
 export const getAttemptDraft = attemptId => request(`/api/attempts/${attemptId}/draft`)
 export const getAttemptHistory = (studentId, classroomId) => request(
   `/api/attempts/student/${studentId}${classroomId ? `?classroomId=${classroomId}` : ''}`,

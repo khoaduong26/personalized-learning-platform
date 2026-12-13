@@ -12,8 +12,6 @@ import com.tlcn.backend.learningpath.entity.LearningStepStatus;
 import com.tlcn.backend.user.dto.UserSummary;
 import com.tlcn.backend.user.entity.Role;
 import com.tlcn.backend.user.repository.StudentRepository;
-import com.tlcn.backend.learningpath.entity.LearningPathStatus;
-import com.tlcn.backend.learningpath.entity.LearningStep;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.http.HttpStatus;
@@ -59,10 +57,10 @@ public class AttemptServiceImpl implements AttemptService {
     @Transactional
     public AssessmentAttempt start(Long assessmentId, UserSummary actor) {
         requireStudent(actor);
-        var student = students.findByIdForUpdate(actor.id()).orElseThrow(() -> forbidden());
         Assessment assessment = assessments.get(assessmentId, actor);
         if (!assessment.isPublished())
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bài kiểm tra chưa được giao.");
+        var student = students.findById(actor.id()).orElseThrow(() -> forbidden());
         var inProgress = attempts.findFirstByAssessment_IdAndStudent_IdAndStatusOrderByStartedAtDesc(
                 assessmentId, actor.id(), AttemptStatus.IN_PROGRESS);
         if (inProgress.isPresent()) return inProgress.get();
@@ -72,7 +70,6 @@ public class AttemptServiceImpl implements AttemptService {
                     "Em đã dùng hết số lượt làm bài kiểm tra này.");
         AssessmentAttempt attempt = new AssessmentAttempt();
         attempt.setAssessment(assessment);
-        freezeQuestions(attempt);
         attempt.setStudent(student);
         attempt.setStatus(AttemptStatus.IN_PROGRESS);
         return attempts.save(attempt);
@@ -81,73 +78,39 @@ public class AttemptServiceImpl implements AttemptService {
     @Transactional
     public AssessmentAttempt startExercise(Long stepId, UserSummary actor) {
         requireStudent(actor);
-        var student = students.findByIdForUpdate(actor.id()).orElseThrow(() -> forbidden());
         var step = learningSteps.findById(stepId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bước học."));
-        requireActiveStep(step, actor);
-        var draft = attempts.findFirstByLearningStepIdAndStudentIdAndStatusOrderByStartedAtDesc(
-                stepId, actor.id(), AttemptStatus.IN_PROGRESS);
-        if (draft.isPresent()) return draft.get();
+        if (!step.getPath().getStudent().getId().equals(actor.id()))
+            throw forbidden();
+        if (step.getStatus() != LearningStepStatus.IN_PROGRESS)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bước học này chưa được mở hoặc đã hoàn thành.");
+        boolean hasApprovedExercise = stepExercises.findByStepId(stepId).stream()
+                .anyMatch(item -> item.getQuestion().getApprovalStatus() == ApprovalStatus.APPROVED);
+        if (!hasApprovedExercise)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bước học chưa có bài tập được duyệt.");
         AssessmentAttempt attempt = new AssessmentAttempt();
-        attempt.setStudent(student);
+        attempt.setStudent(students.findById(actor.id()).orElseThrow(() -> forbidden()));
         attempt.setLearningStep(step);
-        freezeQuestions(attempt);
         attempt.setStatus(AttemptStatus.IN_PROGRESS);
         return attempts.save(attempt);
     }
 
-    private void requireActiveStep(LearningStep step, UserSummary actor) {
-        if (!step.getPath().getStudent().getId().equals(actor.id())) throw forbidden();
-        if (step.getPath().getStatus() != LearningPathStatus.ACTIVE
-                || step.getStatus() != LearningStepStatus.IN_PROGRESS)
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bước học hoặc lộ trình không còn mở.");
-    }
-
-    // Serialize all writers for this student before the first read (including a first mastery insert).
-    private AssessmentAttempt writableAttempt(Long id, UserSummary actor) {
-        requireStudent(actor);
-        students.findByIdForUpdate(actor.id()).orElseThrow(() -> forbidden());
-        AssessmentAttempt attempt = accessibleAttempt(id, actor);
-        if (attempt.getLearningStep() != null) requireActiveStep(attempt.getLearningStep(), actor);
-        if (attempt.getStatus() == AttemptStatus.IN_PROGRESS && attempt.getAssignedQuestions().isEmpty())
-            freezeQuestions(attempt);
-        return attempt;
-    }
-
-    private void freezeQuestions(AssessmentAttempt attempt) {
-        List<Question> questions = questionsForAttempt(attempt).stream().distinct().toList();
-        if (questions.isEmpty())
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chưa có câu hỏi hợp lệ được duyệt.");
-        attempt.getAssignedQuestions().addAll(questions);
-    }
-
-    @Transactional
-    public List<Question> assignedQuestions(Long id, UserSummary actor) {
-        AssessmentAttempt attempt = writableAttempt(id, actor);
-        requireInProgress(attempt, false);
-        return questionsForAttempt(attempt);
-    }
-
     @Transactional(readOnly = true)
     public List<Question> questionsForAttempt(AssessmentAttempt attempt) {
-        if (!attempt.getAssignedQuestions().isEmpty())
-            return attempt.getAssignedQuestions().stream().map(q -> (Question) Hibernate.unproxy(q)).toList();
-        // Legacy attempts predate the snapshot table.
         if (attempt.getAssessment() != null)
             return attempt.getAssessment().getQuestions().stream()
                     .map(question -> (Question) Hibernate.unproxy(question)).toList();
         if (attempt.getLearningStep() != null)
             return stepExercises.findByStepId(attempt.getLearningStep().getId()).stream()
                     .map(item -> (Question) Hibernate.unproxy(item.getQuestion()))
-                    .filter(question -> question.getApprovalStatus() == ApprovalStatus.APPROVED)
-                    .filter(question -> question.getLesson().getId().equals(attempt.getLearningStep().getLesson().getId()))
-                    .toList();
+                    .filter(question -> question.getApprovalStatus() == ApprovalStatus.APPROVED).toList();
         return List.of();
     }
 
     @Transactional
     public StudentAnswer saveAnswer(Long attemptId, AnswerRequest request, UserSummary actor) {
-        AssessmentAttempt attempt = writableAttempt(attemptId, actor);
+        requireStudent(actor);
+        AssessmentAttempt attempt = accessibleAttempt(attemptId, actor);
         requireInProgress(attempt, true);
         Question question = questionsForAttempt(attempt).stream()
                 .filter(value -> value.getId().equals(request.questionId())).findFirst()
@@ -198,15 +161,11 @@ public class AttemptServiceImpl implements AttemptService {
 
     @Transactional
     public AssessmentAttempt submit(Long id, UserSummary actor) {
-        AssessmentAttempt attempt = writableAttempt(id, actor);
+        requireStudent(actor);
+        AssessmentAttempt attempt = accessibleAttempt(id, actor);
         requireInProgress(attempt, false);
-        Set<Long> assigned = new HashSet<>();
-        attempt.getAssignedQuestions().forEach(question -> assigned.add(question.getId()));
-        for (StudentAnswer answer : answers.findByAttemptId(id)) {
-            if (!assigned.remove(answer.getQuestion().getId()))
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Câu trả lời trùng hoặc ngoài lượt làm.");
+        for (StudentAnswer answer : answers.findByAttemptId(id))
             grade(answer);
-        }
         attempt.setSubmittedAt(Instant.now());
         attempt.setStatus(AttemptStatus.SUBMITTED);
         AssessmentAttempt submitted = attempts.save(attempt);
@@ -222,8 +181,8 @@ public class AttemptServiceImpl implements AttemptService {
                     .collect(java.util.stream.Collectors.toSet());
             Set<Long> actual = selected.getSelectedOptions().stream().map(Option::getId)
                     .collect(java.util.stream.Collectors.toSet());
-            answer.setCorrect(!actual.isEmpty() && expected.equals(actual));
-            answer.setAwardedScore(answer.isCorrect() ? max : 0.0);
+            answer.setCorrect(expected.equals(actual));
+            answer.setAwardedScore(expected.equals(actual) ? max : 0.0);
         } else if (question instanceof FillBlankQuestion fill && answer instanceof FillBlankAnswer filled) {
             if (fill.getBlanks().isEmpty()) {
                 answer.setCorrect(false);
@@ -251,7 +210,7 @@ public class AttemptServiceImpl implements AttemptService {
     }
 
     private boolean matches(String actual, String expected, boolean caseSensitive) {
-        if (actual == null || actual.isBlank() || expected == null)
+        if (actual == null)
             return false;
         String left = actual.strip();
         String right = expected.strip();
