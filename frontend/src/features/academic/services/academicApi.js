@@ -27,7 +27,7 @@ export const getLessons = topicId => academicRequest(`/api/lessons?topicId=${top
 const imagePayload = images => images?.map(({ url, altText, caption, placement, alignment, displaySize }) => ({ url, altText, caption, placement, alignment, displaySize }))
 export const createLesson = (name, description, learningContent, images, topicId) => academicRequest('/api/lessons', { method: 'POST', body: { name, description, learningContent, images: imagePayload(images), topicId } })
 export const updateLesson = (id, name, description, learningContent, images, topicId) => academicRequest(`/api/lessons/${id}`, { method: 'PUT', body: { name, description, learningContent, images: imagePayload(images), topicId } })
-export const getLesson = lessonId => academicRequest(`/api/lessons/${lessonId}`)
+export const getLesson = (lessonId, stepId) => academicRequest(`/api/lessons/${lessonId}${stepId ? `?stepId=${encodeURIComponent(stepId)}` : ''}`)
 export async function uploadLessonImage(lessonId, file) {
   const csrf = await httpRequest('/api/csrf')
   const body = new FormData()

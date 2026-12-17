@@ -14,5 +14,10 @@ public interface LearningStepRepository extends JpaRepository<LearningStep, Long
             com.tlcn.backend.learningpath.entity.LearningPathStatus pathStatus,
             com.tlcn.backend.learningpath.entity.LearningStepStatus status);
 
+    boolean existsByPathStudentIdAndPathClassroomIdAndLessonIdAndPathStatusAndStatusNot(
+            Long studentId, Long classroomId, Long lessonId,
+            com.tlcn.backend.learningpath.entity.LearningPathStatus pathStatus,
+            com.tlcn.backend.learningpath.entity.LearningStepStatus status);
+
     boolean existsByLessonId(Long lessonId);
 }

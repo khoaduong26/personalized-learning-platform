@@ -1,5 +1,6 @@
 package com.tlcn.backend.mastery.service.impl;
 
+import com.tlcn.backend.academic.service.ClassroomLearningAccess;
 import com.tlcn.backend.assessment.entity.AssessmentAttempt;
 import com.tlcn.backend.assessment.entity.FillBlankAnswer;
 import com.tlcn.backend.assessment.entity.FillBlankQuestion;
@@ -30,6 +31,7 @@ import com.tlcn.backend.learningpath.entity.LearningPathStatus;
 import com.tlcn.backend.learningpath.entity.LearningStep;
 import com.tlcn.backend.learningpath.entity.LearningStepStatus;
 import com.tlcn.backend.learningpath.repository.LearningStepRepository;
+import com.tlcn.backend.learningpath.repository.LearningPathRepository;
 import com.tlcn.backend.user.dto.UserSummary;
 import com.tlcn.backend.user.entity.Role;
 import com.tlcn.backend.user.repository.StudentRepository;
@@ -51,10 +53,12 @@ public class MasteryServiceImpl implements MasteryService {
     private final StudentRepository students;
     private final ClassroomRepository classrooms;
     private final LearningStepRepository learningSteps;
+    private final LearningPathRepository paths;
 
     public MasteryServiceImpl(KnowledgeMasteryRepository mastery, MasteryHistoryRepository history,
             StudentErrorRepository errors, KnowledgeGapRepository gaps, StudentAnswerRepository answers,
-            StudentRepository students, ClassroomRepository classrooms, LearningStepRepository learningSteps) {
+            StudentRepository students, ClassroomRepository classrooms, LearningStepRepository learningSteps,
+            LearningPathRepository paths) {
         this.mastery = mastery;
         this.history = history;
         this.errors = errors;
@@ -63,11 +67,14 @@ public class MasteryServiceImpl implements MasteryService {
         this.students = students;
         this.classrooms = classrooms;
         this.learningSteps = learningSteps;
+        this.paths = paths;
     }
 
     @Transactional(readOnly = true)
-    public List<KnowledgeMastery> profile(Long studentId) {
-        List<KnowledgeMastery> records = mastery.findByStudentId(studentId);
+    public List<KnowledgeMastery> profile(Long studentId, UserSummary actor) {
+        requireCanView(studentId, actor);
+        List<KnowledgeMastery> records = mastery.findByStudentId(studentId).stream()
+                .filter(record -> visibleClassroom(record.getClassroom(), record.getLesson(), studentId, actor)).toList();
         records.forEach(this::loadEvidence);
         records.forEach(record -> {
             record.getLesson().getId();
@@ -82,8 +89,13 @@ public class MasteryServiceImpl implements MasteryService {
     }
 
     @Transactional(readOnly = true)
-    public List<StudentError> errors(Long studentId) {
-        List<StudentError> records = errors.findByStudentIdOrderByCreatedAtDesc(studentId);
+    public List<StudentError> errors(Long studentId, UserSummary actor) {
+        requireCanView(studentId, actor);
+        List<StudentError> records = errors.findByStudentIdOrderByCreatedAtDesc(studentId).stream()
+                .filter(record -> actor.role() != Role.TEACHER || (record.getAnswer() != null
+                        && record.getAnswer().getAttempt() != null
+                        && visibleClassroom(record.getAnswer().getAttempt().getClassroom(), record.getLesson(), studentId, actor)))
+                .toList();
         records.forEach(record -> {
             record.getLesson().getId();
             record.getLesson().getName();
@@ -123,13 +135,23 @@ public class MasteryServiceImpl implements MasteryService {
     }
 
     @Transactional(readOnly = true)
-    public List<KnowledgeGap> gaps(Long studentId) {
-        List<KnowledgeGap> records = gaps.findByStudentId(studentId);
+    public List<KnowledgeGap> gaps(Long studentId, UserSummary actor) {
+        requireCanView(studentId, actor);
+        List<KnowledgeGap> records = gaps.findByStudentId(studentId).stream()
+                .filter(record -> visibleClassroom(record.getClassroom(), record.getLesson(), studentId, actor)).toList();
         records.forEach(record -> {
             record.getLesson().getId();
             record.getLesson().getName();
         });
         return records;
+    }
+
+    private boolean visibleClassroom(com.tlcn.backend.classroom.entity.Classroom classroom,
+            com.tlcn.backend.academic.entity.Lesson lesson, Long studentId,
+            UserSummary actor) {
+        if (actor.role() != Role.TEACHER) return true;
+        return ClassroomLearningAccess.allows(classroom, lesson) && classroom.getTeacher().getId().equals(actor.id())
+                && students.isMemberOfClassroom(studentId, classroom.getId());
     }
 
     @Transactional
@@ -149,9 +171,11 @@ public class MasteryServiceImpl implements MasteryService {
 
     @Transactional
     public void analyze(AssessmentAttempt attempt) {
-        if (attempt.getStatus() != AttemptStatus.SUBMITTED || attempt.getAssignedQuestions().isEmpty()
+        if (attempt.getStatus() != AttemptStatus.SUBMITTED || attempt.getClassroom() == null
+                || attempt.getAssignedQuestions().isEmpty()
                 || (attempt.getAssessment() == null) == (attempt.getLearningStep() == null)) return;
         Long studentId = attempt.getStudent().getId();
+        Long classroomId = attempt.getClassroom().getId();
         LearningStep step = attempt.getLearningStep();
         if (step != null && (step.getStatus() != LearningStepStatus.IN_PROGRESS
                 || step.getPath().getStatus() != LearningPathStatus.ACTIVE
@@ -166,11 +190,12 @@ public class MasteryServiceImpl implements MasteryService {
                     .filter(java.util.Objects::nonNull).toList();
             long correct = lessonAnswers.stream().filter(StudentAnswer::isCorrect).count();
             double attemptScore = MasteryPolicy.score(correct, lessonQuestions.size());
-            KnowledgeMastery record = mastery.findByStudentIdAndLessonId(studentId, lesson.getId())
+            KnowledgeMastery record = mastery.findByStudentIdAndLessonIdAndClassroomId(studentId, lesson.getId(), classroomId)
                     .orElseGet(() -> {
                         KnowledgeMastery created = new KnowledgeMastery();
                         created.setStudent(attempt.getStudent());
                         created.setLesson(lesson);
+                        created.setClassroom(attempt.getClassroom());
                         return created;
                     });
             if (record.getId() != null && history.existsByMasteryIdAndTriggerSource(record.getId(), triggerSource))
@@ -209,7 +234,21 @@ public class MasteryServiceImpl implements MasteryService {
             GapStatus gap = updateGap(record);
             if (step != null && step.getLesson().getId().equals(lesson.getId()))
                 updatePathProgress(attempt, attemptScore, record, gap);
+            else if (step == null && gap == GapStatus.RESOLVED)
+                archiveResolvedPaths(studentId, classroomId);
         });
+    }
+
+    private void archiveResolvedPaths(Long studentId, Long classroomId) {
+        boolean open = gaps.findByStudentIdAndClassroomId(studentId, classroomId).stream()
+                .anyMatch(gap -> gap.getStatus() == GapStatus.IDENTIFIED || gap.getStatus() == GapStatus.IN_REMEDIATION);
+        if (open) return;
+        paths.findByStudentIdAndClassroomIdOrderByCreatedAtDesc(studentId, classroomId).stream()
+                .filter(path -> path.getStatus() == LearningPathStatus.ACTIVE)
+                .forEach(path -> {
+                    path.setStatus(LearningPathStatus.ARCHIVED);
+                    path.setUpdatedAt(Instant.now());
+                });
     }
 
     private boolean answered(StudentAnswer answer) {
@@ -235,14 +274,16 @@ public class MasteryServiceImpl implements MasteryService {
         Long studentId = record.getStudent().getId();
         Long lessonId = record.getLesson().getId();
         double score = record.getMasteryScore();
-        KnowledgeGap gap = gaps.findByStudentIdAndLessonId(studentId, lessonId).orElse(null);
+        Long classroomId = record.getClassroom().getId();
+        KnowledgeGap gap = gaps.findByStudentIdAndLessonIdAndClassroomId(studentId, lessonId, classroomId).orElse(null);
         if (score < MasteryPolicy.GAP_THRESHOLD) {
             if (gap == null) gap = new KnowledgeGap();
             gap.setStudent(record.getStudent());
             gap.setLesson(record.getLesson());
+            gap.setClassroom(record.getClassroom());
             gap.setPriority(MasteryPolicy.priority(score));
-            boolean active = learningSteps.existsByPathStudentIdAndLessonIdAndPathStatusAndStatusNot(
-                    studentId, lessonId, LearningPathStatus.ACTIVE, LearningStepStatus.COMPLETED);
+            boolean active = learningSteps.existsByPathStudentIdAndPathClassroomIdAndLessonIdAndPathStatusAndStatusNot(
+                    studentId, classroomId, lessonId, LearningPathStatus.ACTIVE, LearningStepStatus.COMPLETED);
             gap.setStatus(active ? GapStatus.IN_REMEDIATION : GapStatus.IDENTIFIED);
             gap.setRootCause("Điểm thành thạo dưới " + MasteryPolicy.GAP_THRESHOLD + "/100."
                     + (record.isSufficientEvidence() ? "" : " Cần thêm bằng chứng."));
@@ -295,10 +336,22 @@ public class MasteryServiceImpl implements MasteryService {
     }
 
     @Transactional(readOnly = true)
+    public void requireCanViewClassroom(Long studentId, Long classroomId, UserSummary actor) {
+        requireCanView(studentId, actor);
+        var classroom = classrooms.findById(classroomId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!students.isMemberOfClassroom(studentId, classroomId)
+                || (actor.role() == Role.TEACHER && !classroom.getTeacher().getId().equals(actor.id())))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    }
+
+    @Transactional(readOnly = true)
     public void requireCanViewMastery(Long masteryId, UserSummary actor) {
         KnowledgeMastery record = mastery.findById(masteryId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         requireCanView(record.getStudent().getId(), actor);
+        if (!visibleClassroom(record.getClassroom(), record.getLesson(), record.getStudent().getId(), actor))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }
 
     @Transactional(readOnly = true)
@@ -311,6 +364,8 @@ public class MasteryServiceImpl implements MasteryService {
                 || !classroom.getTeacher().getId().equals(actor.id())))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem lớp học này.");
         List<KnowledgeMastery> records = mastery.findByStudentClassroomId(classroomId).stream()
+                .filter(record -> students.isMemberOfClassroom(record.getStudent().getId(), classroomId))
+                .filter(record -> actor.role() == Role.ADMIN || ClassroomLearningAccess.allows(classroom, record.getLesson()))
                 .filter(record -> {
                     if (record.getMasteryLevel() == MasteryLevel.NOT_STARTED) loadEvidence(record);
                     return record.getMasteryLevel() != MasteryLevel.NOT_STARTED;

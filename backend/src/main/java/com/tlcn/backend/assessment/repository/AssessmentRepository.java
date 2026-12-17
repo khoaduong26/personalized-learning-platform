@@ -25,6 +25,8 @@ public interface AssessmentRepository extends JpaRepository<Assessment, Long> {
 
     boolean existsByQuestions_Id(Long questionId);
 
-    @Query("select distinct a from Assessment a join a.classrooms c join c.students s where a.published = true and (a.deleted = false or a.deleted is null) and s.id = :studentId order by a.createdAt desc")
+    @Query("select distinct a from Assessment a join a.classrooms c, Student s left join s.additionalClassrooms extra "
+            + "where a.published = true and (a.deleted = false or a.deleted is null) "
+            + "and s.id = :studentId and (s.classroom.id = c.id or extra.id = c.id) order by a.createdAt desc")
     List<Assessment> findPublishedForStudent(@Param("studentId") Long studentId);
 }

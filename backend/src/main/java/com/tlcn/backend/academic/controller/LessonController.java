@@ -27,8 +27,9 @@ public class LessonController {
     }
 
     @GetMapping("/{id}")
-    public LessonResponse get(@PathVariable Long id, @AuthenticationPrincipal UserSummary actor) {
-        return service.get(id, actor);
+    public LessonResponse get(@PathVariable Long id, @RequestParam(required = false) Long stepId,
+            @AuthenticationPrincipal UserSummary actor) {
+        return stepId == null ? service.get(id, actor) : service.getForStep(id, stepId, actor);
     }
 
     @PostMapping(value = "/{id}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

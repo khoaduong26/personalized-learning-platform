@@ -1,5 +1,6 @@
 package com.tlcn.backend.assessment.service.impl;
 
+import com.tlcn.backend.academic.service.ClassroomLearningAccess;
 import com.tlcn.backend.assessment.dto.AnswerRequest;
 import com.tlcn.backend.assessment.entity.*;
 import com.tlcn.backend.assessment.repository.*;
@@ -63,6 +64,7 @@ public class AttemptServiceImpl implements AttemptService {
         Assessment assessment = assessments.get(assessmentId, actor);
         if (!assessment.isPublished())
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bài kiểm tra chưa được giao.");
+        var classroom = assessmentClassroom(assessment, student);
         var inProgress = attempts.findFirstByAssessment_IdAndStudent_IdAndStatusOrderByStartedAtDesc(
                 assessmentId, actor.id(), AttemptStatus.IN_PROGRESS);
         if (inProgress.isPresent()) return inProgress.get();
@@ -72,6 +74,7 @@ public class AttemptServiceImpl implements AttemptService {
                     "Em đã dùng hết số lượt làm bài kiểm tra này.");
         AssessmentAttempt attempt = new AssessmentAttempt();
         attempt.setAssessment(assessment);
+        attempt.setClassroom(classroom);
         freezeQuestions(attempt);
         attempt.setStudent(student);
         attempt.setStatus(AttemptStatus.IN_PROGRESS);
@@ -91,6 +94,7 @@ public class AttemptServiceImpl implements AttemptService {
         AssessmentAttempt attempt = new AssessmentAttempt();
         attempt.setStudent(student);
         attempt.setLearningStep(step);
+        attempt.setClassroom(step.getPath().getClassroom());
         freezeQuestions(attempt);
         attempt.setStatus(AttemptStatus.IN_PROGRESS);
         return attempts.save(attempt);
@@ -98,9 +102,22 @@ public class AttemptServiceImpl implements AttemptService {
 
     private void requireActiveStep(LearningStep step, UserSummary actor) {
         if (!step.getPath().getStudent().getId().equals(actor.id())) throw forbidden();
+        if (step.getPath().getClassroom() == null || !students.isMemberOfClassroom(
+                actor.id(), step.getPath().getClassroom().getId())) throw forbidden();
+        if (!ClassroomLearningAccess.allows(step.getPath().getClassroom(), step.getLesson())) throw forbidden();
         if (step.getPath().getStatus() != LearningPathStatus.ACTIVE
                 || step.getStatus() != LearningStepStatus.IN_PROGRESS)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bước học hoặc lộ trình không còn mở.");
+    }
+
+    private com.tlcn.backend.classroom.entity.Classroom assessmentClassroom(Assessment assessment,
+            com.tlcn.backend.user.entity.Student student) {
+        var matches = assessment.getClassrooms().stream()
+                .filter(classroom -> student.belongsToClassroom(classroom.getId())).toList();
+        if (matches.size() != 1)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Không xác định được một lớp duy nhất cho bài kiểm tra này. Hãy nhờ giáo viên giao đề riêng cho từng lớp.");
+        return matches.getFirst();
     }
 
     // Serialize all writers for this student before the first read (including a first mastery insert).
@@ -109,6 +126,12 @@ public class AttemptServiceImpl implements AttemptService {
         students.findByIdForUpdate(actor.id()).orElseThrow(() -> forbidden());
         AssessmentAttempt attempt = accessibleAttempt(id, actor);
         if (attempt.getLearningStep() != null) requireActiveStep(attempt.getLearningStep(), actor);
+        if (attempt.getStatus() == AttemptStatus.IN_PROGRESS && attempt.getClassroom() == null) {
+            if (attempt.getAssessment() != null)
+                attempt.setClassroom(assessmentClassroom(attempt.getAssessment(), attempt.getStudent()));
+            else if (attempt.getLearningStep() != null)
+                attempt.setClassroom(attempt.getLearningStep().getPath().getClassroom());
+        }
         if (attempt.getStatus() == AttemptStatus.IN_PROGRESS && attempt.getAssignedQuestions().isEmpty())
             freezeQuestions(attempt);
         return attempt;
@@ -273,7 +296,9 @@ public class AttemptServiceImpl implements AttemptService {
                 if (!visibleInStudentHistory)
                     throw forbidden();
             } else if (item.getLearningStep() == null || item.getLearningStep().getPath().getClassroom() == null
-                    || !item.getLearningStep().getPath().getClassroom().getTeacher().getId().equals(actor.id())) {
+                    || !item.getLearningStep().getPath().getClassroom().getTeacher().getId().equals(actor.id())
+                    || !students.isMemberOfClassroom(item.getStudent().getId(),
+                            item.getLearningStep().getPath().getClassroom().getId())) {
                 throw forbidden();
             }
             return item;

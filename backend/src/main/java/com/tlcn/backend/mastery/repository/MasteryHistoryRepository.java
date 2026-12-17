@@ -2,20 +2,27 @@ package com.tlcn.backend.mastery.repository;
 
 import com.tlcn.backend.mastery.entity.MasteryHistory;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface MasteryHistoryRepository extends JpaRepository<MasteryHistory, Long> {
     List<MasteryHistory> findByMasteryIdOrderByRecordedAtAsc(Long masteryId);
 
-    // Only canonical history entries tied to a submitted attempt of the same learner are evidence.
-    @org.springframework.data.jpa.repository.Query("""
-            select a.id from MasteryHistory h join AssessmentAttempt a on a.student.id = h.mastery.student.id
-            where h.mastery.id = :masteryId and a.status = com.tlcn.backend.assessment.entity.AttemptStatus.SUBMITTED
-              and ((a.assessment is not null and h.triggerSource = concat('ASSESSMENT_', cast(a.id as string)))
-                or (a.learningStep is not null and h.triggerSource = concat('LEARNING_STEP_',
-                    cast(a.learningStep.id as string), '_ATTEMPT_', cast(a.id as string))))
-            """)
-    List<Long> verifiedAttemptIds(Long masteryId);
+    // Compare canonical sources as bytes because existing MySQL columns can use different collations.
+    @Query(value = """
+            SELECT DISTINCT a.id
+            FROM mastery_history h
+            JOIN knowledge_mastery m ON m.id = h.mastery_id
+            JOIN assessment_attempts a ON a.student_id = m.student_id AND a.classroom_id = m.classroom_id
+            WHERE h.mastery_id = :masteryId AND a.status = 'SUBMITTED'
+              AND ((a.assessment_id IS NOT NULL AND CAST(h.trigger_source AS BINARY) =
+                     CAST(CONCAT('ASSESSMENT_', CAST(a.id AS CHAR)) AS BINARY))
+                OR (a.learning_step_id IS NOT NULL AND CAST(h.trigger_source AS BINARY) =
+                     CAST(CONCAT('LEARNING_STEP_', CAST(a.learning_step_id AS CHAR),
+                                 '_ATTEMPT_', CAST(a.id AS CHAR)) AS BINARY)))
+            """, nativeQuery = true)
+    List<Long> verifiedAttemptIds(@Param("masteryId") Long masteryId);
 
     long countByMasteryId(Long masteryId);
 

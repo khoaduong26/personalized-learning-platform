@@ -1,5 +1,6 @@
 package com.tlcn.backend.learningpath.service.impl;
 
+import com.tlcn.backend.academic.service.ClassroomLearningAccess;
 import com.tlcn.backend.mastery.service.MasteryPolicy;
 import com.tlcn.backend.learningpath.entity.LearningPath;
 import com.tlcn.backend.learningpath.entity.LearningPathStatus;
@@ -61,13 +62,14 @@ public class LearningPathServiceImpl implements LearningPathService {
     public List<LearningPath> forStudent(Long studentId, Long classroomId, UserSummary actor) {
         requireCanView(studentId, classroomId, actor);
         List<LearningPath> result = paths.findByStudentIdOrderByCreatedAtDesc(studentId).stream()
-                .filter(path -> path.getStatus() != LearningPathStatus.DELETED).toList();
+                .filter(path -> path.getStatus() != LearningPathStatus.DELETED)
+                .filter(path -> actor.role() == Role.ADMIN || hasSafeLessons(path)).toList();
         if (classroomId != null) result = result.stream()
                 .filter(path -> path.getClassroom() != null && classroomId.equals(path.getClassroom().getId())).toList();
         else if (actor.role() == Role.TEACHER) result = result.stream()
                 .filter(path -> path.getClassroom() != null
-                        ? path.getClassroom().getTeacher().getId().equals(actor.id())
-                        : students.hasClassroomOwnedBy(studentId, actor.id())).toList();
+                        && path.getClassroom().getTeacher().getId().equals(actor.id())
+                        && students.isMemberOfClassroom(studentId, path.getClassroom().getId())).toList();
         return result;
     }
 
@@ -91,8 +93,11 @@ public class LearningPathServiceImpl implements LearningPathService {
         if (path.getStatus() == LearningPathStatus.DELETED) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lộ trình.");
         }
-        if (actor.role() == Role.TEACHER && path.getClassroom() != null
-                && !path.getClassroom().getTeacher().getId().equals(actor.id()))
+        if (actor.role() != Role.ADMIN && !hasSafeLessons(path))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (actor.role() == Role.TEACHER && (path.getClassroom() == null
+                || !path.getClassroom().getTeacher().getId().equals(actor.id())
+                || !students.isMemberOfClassroom(studentId, path.getClassroom().getId())))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem lộ trình của lớp này.");
         return path;
     }
@@ -100,13 +105,17 @@ public class LearningPathServiceImpl implements LearningPathService {
     @Override
     @Transactional
     public LearningPath generate(Long studentId, Long requestedClassroomId, UserSummary actor) {
+        if (actor == null || actor.role() == Role.STUDENT)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        // Take the same student lock used by assessment writers before reading gaps or versions.
+        var student = students.findByIdForUpdate(studentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy học sinh."));
         Long classroomId = resolveClassroomId(studentId, requestedClassroomId, actor);
         requireCanManage(studentId, classroomId, actor);
-        var student = students.findById(studentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy học sinh."));
         Classroom classroom = classrooms.findById(classroomId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lớp học."));
-        List<KnowledgeGap> openGaps = gaps.findByStudentId(studentId).stream()
+        List<KnowledgeGap> openGaps = gaps.findByStudentIdAndClassroomId(studentId, classroomId).stream()
+                .filter(gap -> ClassroomLearningAccess.allows(classroom, gap.getLesson()))
                 .filter(gap -> gap.getStatus() == GapStatus.IDENTIFIED || gap.getStatus() == GapStatus.IN_REMEDIATION)
                 .sorted(Comparator.comparingInt((KnowledgeGap gap) -> priorityOrder(gap.getPriority()))
                         .thenComparing(KnowledgeGap::getIdentifiedAt)
@@ -119,7 +128,9 @@ public class LearningPathServiceImpl implements LearningPathService {
                 .orElse(null);
         if (openGaps.isEmpty()) {
             if (activePath != null) {
-                return activePath;
+                activePath.setStatus(LearningPathStatus.ARCHIVED);
+                activePath.setUpdatedAt(Instant.now());
+                return null;
             }
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Học sinh hiện không có khoảng trống kiến thức cần đưa vào lộ trình.");
@@ -188,12 +199,16 @@ public class LearningPathServiceImpl implements LearningPathService {
     @Override
     @Transactional
     public void delete(Long studentId, Long pathId, UserSummary actor) {
+        students.findByIdForUpdate(studentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy học sinh."));
         LearningPath path = paths.findByIdAndStudentId(pathId, studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lộ trình."));
         if (path.getStatus() == LearningPathStatus.DELETED) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lộ trình.");
         }
         Long classroomId = path.getClassroom() == null ? null : path.getClassroom().getId();
+        if (classroomId == null && actor != null && actor.role() == Role.TEACHER)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         requireCanManage(studentId, classroomId, actor);
         path.setStatus(LearningPathStatus.DELETED);
         path.setUpdatedAt(Instant.now());
@@ -235,6 +250,11 @@ public class LearningPathServiceImpl implements LearningPathService {
         return true;
     }
 
+    private boolean hasSafeLessons(LearningPath path) {
+        return path.getClassroom() == null || path.getSteps().stream()
+                .allMatch(step -> ClassroomLearningAccess.allows(path.getClassroom(), step.getLesson()));
+    }
+
     private List<KnowledgeGap> validateSuggestion(List<Integer> positions, List<KnowledgeGap> backendOrder) {
         if (positions == null || positions.size() != backendOrder.size()) {
             return null;
@@ -270,6 +290,9 @@ public class LearningPathServiceImpl implements LearningPathService {
         }
         LearningPath path = paths.findByIdAndStudentId(pathId, studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lộ trình."));
+        if (!hasSafeLessons(path) || path.getClassroom() == null
+                || !students.isMemberOfClassroom(studentId, path.getClassroom().getId()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         if (path.getStatus() != LearningPathStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Lộ trình này không còn hoạt động.");
         }

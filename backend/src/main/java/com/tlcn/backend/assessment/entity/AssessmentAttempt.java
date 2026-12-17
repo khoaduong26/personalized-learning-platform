@@ -1,6 +1,7 @@
 package com.tlcn.backend.assessment.entity;
 
 import com.tlcn.backend.user.entity.Student;
+import com.tlcn.backend.classroom.entity.Classroom;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,6 +25,9 @@ public class AssessmentAttempt {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "student_id")
     private Student student;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "classroom_id")
+    private Classroom classroom;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "learning_step_id")
     private com.tlcn.backend.learningpath.entity.LearningStep learningStep;
@@ -92,6 +96,9 @@ public class AssessmentAttempt {
     public void setStudent(Student value) {
         student = value;
     }
+
+    public Classroom getClassroom() { return classroom; }
+    public void setClassroom(Classroom value) { classroom = value; }
 
     public com.tlcn.backend.learningpath.entity.LearningStep getLearningStep() {
         return learningStep;

@@ -44,6 +44,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const [submittedAttemptId, setSubmittedAttemptId] = useState(null)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
   const [attemptAction, setAttemptAction] = useState('')
+  const [autosaveWarning, setAutosaveWarning] = useState('')
   const [studentAssessments, setStudentAssessments] = useState(pendingStudentList)
   const [studentHistory, setStudentHistory] = useState(pendingStudentList)
   const [assessmentRevision, setAssessmentRevision] = useState(0)
@@ -58,6 +59,9 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
   const actionPending = useRef(false)
+  const saveQueue = useRef(Promise.resolve())
+  const saveTimer = useRef(null)
+  const savedDrafts = useRef(new Map())
   const studentHeading = useRef(null)
   const resultHeading = useRef(null)
   const historyHeading = useRef(null)
@@ -349,21 +353,48 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     const drafts = Object.fromEntries(saved.map(item => [item.questionId, {
       selectedOptionIds: item.selectedOptionIds, blankAnswers: item.blankAnswers, content: item.content,
     }]))
+    savedDrafts.current.clear()
+    setAutosaveWarning('')
     setActiveAttempt({ ...attempt, assessment: { ...assessment, questions } }); setAnswerDrafts(drafts); setResult(null)
   })
   const currentQuestions = activeAttempt?.assessment?.questions || []
   const answeredCount = currentQuestions.filter(question => isQuestionAnswered(question, answerDrafts[question.id])).length
   const setDraft = (questionId, update) => setAnswerDrafts(current => ({ ...current, [questionId]: { ...current[questionId], ...update } }))
-  const questionPayload = question => {
-    const draft = answerDrafts[question.id] || {}
+  const questionPayload = (question, drafts) => {
+    const draft = drafts[question.id] || {}
     if (question.kind === 'MULTIPLE_CHOICE') return { questionId: question.id, selectedOptionIds: draft.selectedOptionIds || [] }
     if (question.kind === 'FILL_BLANK') return { questionId: question.id, blankAnswers: blankValues(question, draft) }
     return { questionId: question.id, content: draft.content || '' }
   }
+  const enqueueDrafts = (attempt, drafts) => {
+    const job = saveQueue.current.catch(() => {}).then(async () => {
+      for (const question of attempt.assessment.questions || []) {
+        if (!drafts[question.id]) continue
+        const payload = questionPayload(question, drafts)
+        const key = `${attempt.id}:${question.id}`
+        const signature = JSON.stringify(payload)
+        if (savedDrafts.current.get(key) === signature) continue
+        await saveAnswer(attempt.id, payload)
+        savedDrafts.current.set(key, signature)
+      }
+    })
+    saveQueue.current = job
+    return job
+  }
+  useEffect(() => {
+    if (!activeAttempt || !Object.keys(answerDrafts).length) return
+    const timer = setTimeout(() => {
+      enqueueDrafts(activeAttempt, answerDrafts).then(() => setAutosaveWarning(''))
+        .catch(() => setAutosaveWarning('Chưa lưu được một số câu trả lời. Hãy lưu tạm khi còn thời gian.'))
+    }, 400)
+    saveTimer.current = timer
+    return () => clearTimeout(timer)
+  }, [activeAttempt, answerDrafts])
   const saveDraft = () => safeAction(async () => {
     setAttemptAction('save')
     try {
-      for (const question of currentQuestions) await saveAnswer(activeAttempt.id, questionPayload(question))
+      clearTimeout(saveTimer.current)
+      await enqueueDrafts(activeAttempt, answerDrafts)
       setNotice('Đã lưu tạm các câu trả lời.')
       setActiveAttempt(null)
     } finally { setAttemptAction('') }
@@ -371,7 +402,13 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const finishAttempt = () => safeAction(async () => {
     setAttemptAction('submit')
     try {
-      for (const question of currentQuestions) await saveAnswer(activeAttempt.id, questionPayload(question))
+      clearTimeout(saveTimer.current)
+      try {
+        await enqueueDrafts(activeAttempt, answerDrafts)
+      } catch (error) {
+        if (error.status !== 409) throw error
+        setNotice('Đã hết thời gian hoặc lượt làm thay đổi. Hệ thống sẽ nộp các câu đã lưu trên máy chủ.')
+      }
       const submitted = await submitAttempt(activeAttempt.id)
       setConfirmSubmit(false)
       setSubmittedAttemptId(submitted.id)
@@ -413,6 +450,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     {actionError && !confirmSubmit && <p className="assessment-notice is-error" role="alert">{actionError}</p>}
 
     {activeAttempt && <section className="assessment-panel assessment-take"><div className="assessment-panel-title"><div><h2>{activeAttempt.assessment.title}</h2><p>{types[activeAttempt.assessment.type]}</p></div></div>
+      {autosaveWarning && <p className="assessment-notice is-error" role="alert">{autosaveWarning}</p>}
       {currentQuestions.length > 0 && <nav className="assessment-answer-map" aria-label="Đi đến câu hỏi">
         <p><strong>{answeredCount}/{currentQuestions.length}</strong> câu đã trả lời</p>
         <ul>{currentQuestions.map((question, index) => {
@@ -589,6 +627,7 @@ function ResultCard({ result, isStudent, headingRef, onClose }) {
     <PracticeFeedback feedback={attempt.practiceResult} />
     <div className="assessment-result-answers">
       <h3>Chi tiết từng câu</h3>
+      {isStudent && result.answersRevealed === false && <p>Đáp án hiển thị khi em dùng hết số lượt được phép. Bài không giới hạn lượt sẽ giữ kín đáp án.</p>}
       {answers.map((answer, index) => <article className={`assessment-result-item ${answer.correct ? 'is-correct' : 'is-wrong'}`} key={answer.questionId}>
         <strong>{index + 1}. {answer.questionContent}</strong>
         <p><span className="assessment-answer-status">{answer.correct ? 'Đúng' : 'Chưa đúng'}</span> {answer.awardedScore}/{answer.score} điểm</p>

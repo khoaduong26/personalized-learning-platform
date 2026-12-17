@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 public interface LessonService {
     List<LessonResponse> byTopic(Long id, UserSummary actor);
     LessonResponse get(Long id, UserSummary actor);
+    LessonResponse getForStep(Long id, Long stepId, UserSummary actor);
     String uploadImage(Long id, MultipartFile file, UserSummary actor);
     LessonResponse create(LessonRequest request, UserSummary actor);
     LessonResponse update(Long id, LessonRequest request, UserSummary actor);

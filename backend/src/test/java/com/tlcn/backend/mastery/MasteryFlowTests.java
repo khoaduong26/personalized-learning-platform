@@ -46,13 +46,22 @@ class MasteryFlowTests {
     LearningPath path;
     LearningStep step;
     Lesson lesson;
+    Classroom classroom;
 
     @BeforeEach
     void setup() {
+        Teacher teacher = new Teacher();
+        teacher.setFullName("Teacher");
+        teacher.setEmail(java.util.UUID.randomUUID() + "@example.invalid");
+        teacher.setPassword("test");
+        em.persist(teacher);
+        classroom = new Classroom("Test class", "2026-2027", teacher);
+        em.persist(classroom);
         student = new Student();
         student.setFullName("Test");
         student.setEmail(java.util.UUID.randomUUID() + "@example.invalid");
         student.setPassword("test");
+        student.setClassroom(classroom);
         em.persist(student);
         actor = UserSummary.from(student);
         Subject subject = new Subject("Math");
@@ -63,6 +72,7 @@ class MasteryFlowTests {
         em.persist(lesson);
         path = new LearningPath();
         path.setStudent(student);
+        path.setClassroom(classroom);
         em.persist(path);
         step = addStep();
         step.setStatus(LearningStepStatus.IN_PROGRESS);
@@ -112,11 +122,11 @@ class MasteryFlowTests {
     }
 
     KnowledgeMastery record() {
-        return mastery.profile(actor.id()).getFirst();
+        return mastery.profile(actor.id(), actor).getFirst();
     }
 
     KnowledgeGap gap() {
-        return mastery.gaps(actor.id()).getFirst();
+        return mastery.gaps(actor.id(), actor).getFirst();
     }
 
     @Test void firstScoreIsProvisional() {
@@ -126,7 +136,7 @@ class MasteryFlowTests {
         assertEquals(1, record().getEvidenceCount());
         assertEquals(5, record().getDistinctQuestionCount());
         assertFalse(record().isSufficientEvidence());
-        assertTrue(mastery.gaps(actor.id()).isEmpty());
+        assertTrue(mastery.gaps(actor.id(), actor).isEmpty());
         assertEquals(LearningStepStatus.IN_PROGRESS, step.getStatus());
     }
 
@@ -164,8 +174,8 @@ class MasteryFlowTests {
         submit(9, 10);
         assertEquals(95, record().getMasteryScore());
         assertEquals(MasteryLevel.MASTERED, record().getMasteryLevel());
-        assertEquals(1, mastery.errors(actor.id()).size());
-        assertTrue(mastery.gaps(actor.id()).isEmpty());
+        assertEquals(1, mastery.errors(actor.id(), actor).size());
+        assertTrue(mastery.gaps(actor.id(), actor).isEmpty());
         assertEquals(LearningPathStatus.COMPLETED, path.getStatus());
     }
 
@@ -198,7 +208,7 @@ class MasteryFlowTests {
         var attempt = start();
         step.setStatus(LearningStepStatus.LOCKED);
         assertThrows(ResponseStatusException.class, () -> attempts.submit(attempt.getId(), actor));
-        assertTrue(mastery.profile(actor.id()).isEmpty());
+        assertTrue(mastery.profile(actor.id(), actor).isEmpty());
     }
 
     @Test void cannotCompleteManually() {
@@ -215,8 +225,8 @@ class MasteryFlowTests {
     }
     @Test void noQuestionsNoData() {
         assertThrows(ResponseStatusException.class, this::start);
-        assertTrue(mastery.profile(actor.id()).isEmpty());
-        assertTrue(mastery.gaps(actor.id()).isEmpty());
+        assertTrue(mastery.profile(actor.id(), actor).isEmpty());
+        assertTrue(mastery.gaps(actor.id(), actor).isEmpty());
     }
 
     @Test void boundaries() {
@@ -235,6 +245,7 @@ class MasteryFlowTests {
         addQuestions(5);
         KnowledgeMastery old = new KnowledgeMastery();
         old.setStudent(student);
+        old.setClassroom(classroom);
         old.setLesson(lesson);
         old.setMasteryScore(70.0);
         old.setMasteryLevel(MasteryLevel.DEVELOPING);
@@ -242,6 +253,7 @@ class MasteryFlowTests {
         KnowledgeGap existing = new KnowledgeGap();
         existing.setLesson(lesson);
         existing.setStudent(student);
+        existing.setClassroom(classroom);
         existing.setPriority(GapPriority.LOW);
         existing.setStatus(GapStatus.IN_REMEDIATION);
         em.persist(existing);
@@ -260,6 +272,7 @@ class MasteryFlowTests {
         KnowledgeGap existing = new KnowledgeGap();
         existing.setLesson(lesson);
         existing.setStudent(student);
+        existing.setClassroom(classroom);
         existing.setPriority(GapPriority.LOW);
         em.persist(existing);
         var result = submit(13, 20).getPracticeResult();
@@ -287,19 +300,17 @@ class MasteryFlowTests {
                 new AnswerRequest(extra, null, null, "yes"), actor));
     }
     private void externalAssessment(int correct) {
-        Teacher teacher = new Teacher();
-        teacher.setFullName("Teacher");
-        teacher.setEmail(java.util.UUID.randomUUID() + "@example.invalid");
-        teacher.setPassword("test");
-        em.persist(teacher);
+        Teacher teacher = classroom.getTeacher();
         Assessment assessment = new Assessment();
         assessment.setTitle("Test");
         assessment.setType(AssessmentType.DIAGNOSTIC);
         assessment.setTeacher(teacher);
+        assessment.setClassrooms(java.util.List.of(classroom));
         step.getExercises().forEach(item -> assessment.getQuestions().add(item.getQuestion()));
         em.persist(assessment);
         AssessmentAttempt attempt = new AssessmentAttempt();
         attempt.setStudent(student);
+        attempt.setClassroom(classroom);
         attempt.setAssessment(assessment);
         attempt.getAssignedQuestions().addAll(assessment.getQuestions());
         em.persist(attempt);
@@ -310,6 +321,81 @@ class MasteryFlowTests {
         attempts.submit(attempt.getId(), actor);
     }
 
+    @Test void masteryAndGapsAreIsolatedBetweenClassrooms() {
+        Teacher otherTeacher = new Teacher();
+        otherTeacher.setFullName("Other teacher");
+        otherTeacher.setEmail(java.util.UUID.randomUUID() + "@example.invalid");
+        otherTeacher.setPassword("test");
+        em.persist(otherTeacher);
+        Classroom otherClass = new Classroom("Other class", "2026-2027", otherTeacher);
+        em.persist(otherClass);
+        student.addClassroom(otherClass);
+
+        KnowledgeMastery first = new KnowledgeMastery();
+        first.setStudent(student); first.setLesson(lesson); first.setClassroom(classroom);
+        em.persist(first);
+        KnowledgeMastery second = new KnowledgeMastery();
+        second.setStudent(student); second.setLesson(lesson); second.setClassroom(otherClass);
+        em.persist(second);
+        KnowledgeGap firstGap = new KnowledgeGap();
+        firstGap.setStudent(student); firstGap.setLesson(lesson); firstGap.setClassroom(classroom);
+        firstGap.setPriority(GapPriority.HIGH); em.persist(firstGap);
+        KnowledgeGap secondGap = new KnowledgeGap();
+        secondGap.setStudent(student); secondGap.setLesson(lesson); secondGap.setClassroom(otherClass);
+        secondGap.setPriority(GapPriority.LOW); em.persist(secondGap);
+
+        UserSummary teacher = UserSummary.from(classroom.getTeacher());
+        assertEquals(java.util.List.of(first.getId()), mastery.profile(student.getId(), teacher).stream()
+                .map(KnowledgeMastery::getId).toList());
+        assertEquals(java.util.List.of(firstGap.getId()), mastery.gaps(student.getId(), teacher).stream()
+                .map(KnowledgeGap::getId).toList());
+        assertThrows(ResponseStatusException.class, () -> mastery.requireCanViewMastery(second.getId(), teacher));
+    }
+
+    @Test void externalAssessmentArchivesPathWhenAllGapsResolve() {
+        addQuestions(5);
+        submit(0, 5);
+        externalAssessment(5);
+        externalAssessment(5);
+        assertEquals(GapStatus.RESOLVED, gap().getStatus());
+        assertEquals(LearningPathStatus.ARCHIVED, path.getStatus());
+    }
+
+    @Test void assessmentAssignedToAdditionalClassIsListed() {
+        Classroom additional = new Classroom("Additional", "2026-2027", classroom.getTeacher());
+        em.persist(additional);
+        student.addClassroom(additional);
+        Assessment assessment = new Assessment();
+        assessment.setTitle("Additional class assessment");
+        assessment.setType(AssessmentType.DIAGNOSTIC);
+        assessment.setTeacher(classroom.getTeacher());
+        assessment.setClassrooms(java.util.List.of(additional));
+        assessment.setPublished(true);
+        em.persist(assessment);
+        assertTrue(assessments.list(actor).stream().anyMatch(item -> item.getId().equals(assessment.getId())));
+    }
+
+    @Test void expiredAssessmentCanSubmitPreviouslySavedAnswers() {
+        addQuestions(5);
+        Assessment assessment = new Assessment();
+        assessment.setTitle("Timed assessment");
+        assessment.setType(AssessmentType.DIAGNOSTIC);
+        assessment.setDurationMinutes(1);
+        assessment.setTeacher(classroom.getTeacher());
+        assessment.setClassrooms(java.util.List.of(classroom));
+        step.getExercises().forEach(item -> assessment.getQuestions().add(item.getQuestion()));
+        assessment.setPublished(true);
+        em.persist(assessment);
+        AssessmentAttempt attempt = attempts.start(assessment.getId(), actor);
+        Question question = attempts.questionsForAttempt(attempt).getFirst();
+        attempts.saveAnswer(attempt.getId(), new AnswerRequest(question.getId(), null, null, "yes"), actor);
+        org.springframework.test.util.ReflectionTestUtils.setField(attempt, "startedAt",
+                java.time.Instant.now().minusSeconds(120));
+        assertThrows(ResponseStatusException.class, () -> attempts.saveAnswer(attempt.getId(),
+                new AnswerRequest(question.getId(), null, null, "no"), actor));
+        assertEquals(1, attempts.submit(attempt.getId(), actor).totalScore());
+    }
+
     @Test void multiLessonAssessmentPreservesRemediation() {
         addQuestions(5);
         submit(1, 5);
@@ -318,14 +404,14 @@ class MasteryFlowTests {
         addQuestions(1);
         step.getExercises().getLast().getQuestion().setLesson(other);
         externalAssessment(4);
-        assertEquals(2, mastery.profile(actor.id()).size());
-        var first = mastery.profile(actor.id()).stream()
+        assertEquals(2, mastery.profile(actor.id(), actor).size());
+        var first = mastery.profile(actor.id(), actor).stream()
                 .filter(m -> m.getLesson().getId().equals(lesson.getId())).findFirst().orElseThrow();
         assertEquals(50, first.getMasteryScore());
         assertEquals(5, first.getDistinctQuestionCount());
-        assertEquals(GapStatus.IN_REMEDIATION, mastery.gaps(actor.id()).stream()
+        assertEquals(GapStatus.IN_REMEDIATION, mastery.gaps(actor.id(), actor).stream()
                 .filter(g -> g.getLesson().getId().equals(lesson.getId())).findFirst().orElseThrow().getStatus());
-        assertEquals(0, mastery.profile(actor.id()).stream()
+        assertEquals(0, mastery.profile(actor.id(), actor).stream()
                 .filter(m -> m.getLesson().getId().equals(other.getId())).findFirst().orElseThrow().getMasteryScore());
     }
 

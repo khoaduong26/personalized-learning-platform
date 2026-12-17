@@ -3,9 +3,11 @@ package com.tlcn.backend.mastery.controller;
 import com.tlcn.backend.mastery.entity.*;
 import com.tlcn.backend.mastery.service.MasteryService;
 import com.tlcn.backend.assessment.entity.*;
+import com.tlcn.backend.assessment.service.AssessmentReviewPolicy;
 import com.tlcn.backend.user.dto.UserSummary;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 
@@ -27,7 +29,7 @@ public class MasteryController {
             Long attemptId, String assessmentTitle, Instant submittedAt, Long questionId, String questionContent,
             String questionKind, List<String> studentAnswers, List<String> correctAnswers, double awardedScore,
             double score, String explanation, Instant createdAt) {
-        static ErrorView from(StudentError e) {
+        static ErrorView from(StudentError e, boolean reveal) {
             StudentAnswer answer = e.getAnswer() == null ? null
                     : (StudentAnswer) org.hibernate.Hibernate.unproxy(e.getAnswer());
             if (answer == null) {
@@ -74,8 +76,8 @@ public class MasteryController {
             return new ErrorView(e.getId(), e.getLesson().getId(), e.getLesson().getName(), e.getErrorType(),
                     e.getDescription(), attempt == null ? null : attempt.getId(), title,
                     attempt == null ? answer.getSubmittedAt() : attempt.getSubmittedAt(), question.getId(),
-                    question.getContent(), kind, studentAnswers, correctAnswers, answer.score(), question.getScore(),
-                    question.getExplanation(), e.getCreatedAt());
+                    question.getContent(), kind, studentAnswers, reveal ? correctAnswers : List.of(), answer.score(), question.getScore(),
+                    reveal ? question.getExplanation() : null, e.getCreatedAt());
         }
     }
 
@@ -88,27 +90,47 @@ public class MasteryController {
     }
 
     private final MasteryService service;
+    private final AssessmentReviewPolicy reviewPolicy;
 
-    public MasteryController(MasteryService service) {
+    public MasteryController(MasteryService service, AssessmentReviewPolicy reviewPolicy) {
         this.service = service;
+        this.reviewPolicy = reviewPolicy;
     }
 
     @GetMapping
-    public List<MasteryView> profile(@PathVariable Long studentId, @AuthenticationPrincipal UserSummary actor) {
+    @Transactional(readOnly = true)
+    public List<MasteryView> profile(@PathVariable Long studentId, @RequestParam(required = false) Long classroomId,
+            @AuthenticationPrincipal UserSummary actor) {
         service.requireCanView(studentId, actor);
-        return service.profile(studentId).stream().map(MasteryView::from).toList();
+        if (classroomId != null) service.requireCanViewClassroom(studentId, classroomId, actor);
+        return service.profile(studentId, actor).stream()
+                .filter(record -> classroomId == null || (record.getClassroom() != null && classroomId.equals(record.getClassroom().getId())))
+                .map(MasteryView::from).toList();
     }
 
     @GetMapping("/errors")
-    public List<ErrorView> errors(@PathVariable Long studentId, @AuthenticationPrincipal UserSummary actor) {
+    @Transactional(readOnly = true)
+    public List<ErrorView> errors(@PathVariable Long studentId, @RequestParam(required = false) Long classroomId,
+            @AuthenticationPrincipal UserSummary actor) {
         service.requireCanView(studentId, actor);
-        return service.errors(studentId).stream().map(ErrorView::from).toList();
+        if (classroomId != null) service.requireCanViewClassroom(studentId, classroomId, actor);
+        return service.errors(studentId, actor).stream()
+                .filter(error -> classroomId == null || (error.getAnswer() != null && error.getAnswer().getAttempt() != null
+                        && error.getAnswer().getAttempt().getClassroom() != null
+                        && classroomId.equals(error.getAnswer().getAttempt().getClassroom().getId())))
+                .map(error -> ErrorView.from(error,
+                error.getAnswer() != null && reviewPolicy.mayReveal(error.getAnswer().getAttempt(), actor))).toList();
     }
 
     @GetMapping("/gaps")
-    public List<GapView> gaps(@PathVariable Long studentId, @AuthenticationPrincipal UserSummary actor) {
+    @Transactional(readOnly = true)
+    public List<GapView> gaps(@PathVariable Long studentId, @RequestParam(required = false) Long classroomId,
+            @AuthenticationPrincipal UserSummary actor) {
         service.requireCanView(studentId, actor);
-        return service.gaps(studentId).stream().map(GapView::from).toList();
+        if (classroomId != null) service.requireCanViewClassroom(studentId, classroomId, actor);
+        return service.gaps(studentId, actor).stream()
+                .filter(gap -> classroomId == null || (gap.getClassroom() != null && classroomId.equals(gap.getClassroom().getId())))
+                .map(GapView::from).toList();
     }
 
 }

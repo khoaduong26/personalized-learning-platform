@@ -11,6 +11,7 @@ import com.tlcn.backend.assessment.repository.StudentAnswerRepository;
 import com.tlcn.backend.classroom.entity.Classroom;
 import com.tlcn.backend.classroom.repository.ClassroomRepository;
 import com.tlcn.backend.learningpath.repository.LearningStepRepository;
+import com.tlcn.backend.learningpath.repository.LearningPathRepository;
 import com.tlcn.backend.mastery.repository.KnowledgeGapRepository;
 import com.tlcn.backend.mastery.repository.KnowledgeMasteryRepository;
 import com.tlcn.backend.mastery.repository.MasteryHistoryRepository;
@@ -52,6 +53,7 @@ class MasteryServiceAuthorizationTests {
     }
 
     private MasteryServiceImpl service() {
-        return new MasteryServiceImpl(mastery, history, errors, gaps, answers, students, classrooms, learningSteps);
+        return new MasteryServiceImpl(mastery, history, errors, gaps, answers, students, classrooms, learningSteps,
+                mock(LearningPathRepository.class));
     }
 }

@@ -5,6 +5,15 @@ const MODE_KEY = 'edulearn.mock.enabled'
 const ACTOR_KEY = 'edulearn.mock.actor'
 const clone = value => value == null ? value : structuredClone(value)
 const state = clone(fixture)
+const studentClassroomIds = studentId => state.classrooms.filter(item => item.studentIds.includes(studentId)).map(item => item.id)
+const initialClassroom = studentId => {
+  const ids = studentClassroomIds(studentId)
+  return ids.length === 1 ? ids[0] : null
+}
+for (const profile of state.masteryProfiles) {
+  for (const record of profile.records) record.classroomId ??= initialClassroom(profile.studentId)
+}
+for (const record of [...state.knowledgeGaps, ...state.studentErrors]) record.classroomId ??= initialClassroom(record.studentId)
 const questionBank = new Map(state.assessments.flatMap(item => item.questions).map(question => [question.id, question]))
 for (const exercise of state.generatedExercises) exercise.kind ??= 'MULTIPLE_CHOICE'
 let nextId = 9900
@@ -220,8 +229,14 @@ function answerDraftView(answer) {
 function resultView(attempt) {
   const summary = attemptSummary(attempt)
   const questions = assignedQuestions(attempt)
+  const assessment = state.assessments.find(item => item.id === attempt.assessmentId)
+  const submittedCount = state.attempts.filter(item => item.assessmentId === attempt.assessmentId
+    && item.studentId === attempt.studentId && item.status === 'SUBMITTED').length
+  const reveal = actor()?.role !== 'STUDENT' || !assessment
+    || (assessment.maxAttempts != null && submittedCount >= assessment.maxAttempts)
   return {
     attempt: summary,
+    answersRevealed: reveal,
     answers: questions.map(question => {
       const answer = attempt.answers.find(item => item.questionId === question.id)
       const selected = (answer?.selectedOptionIds || []).map(id => question.options?.find(option => option.id === id)?.name).filter(Boolean)
@@ -234,8 +249,8 @@ function resultView(attempt) {
         score: question.score,
         awardedScore: answer?.awardedScore || 0,
         submitted,
-        expected: answerExpected(question),
-        explanation: question.explanation || '',
+        expected: reveal ? answerExpected(question) : [],
+        explanation: reveal ? question.explanation || '' : '',
       }
     }),
   }
@@ -282,6 +297,7 @@ function updateMockLearningData(attempt) {
   }
 
   const studentId = attempt.studentId
+  const classroomId = attemptClassroomIds(attempt)[0] ?? null
   const recordedAt = attempt.submittedAt
   for (const [lessonId, lessonQuestions] of byLesson) {
     const correct = lessonQuestions.filter(question => attempt.answers.find(answer => answer.questionId === question.id)?.correct).length
@@ -291,10 +307,10 @@ function updateMockLearningData(attempt) {
       profile = { studentId, records: [] }
       state.masteryProfiles.push(profile)
     }
-    let record = profile.records.find(item => item.lessonId === lessonId)
+    let record = profile.records.find(item => item.lessonId === lessonId && item.classroomId === classroomId)
     const existed = Boolean(record)
     if (!record) {
-      record = { id: nextId++, studentId, lessonId, score: 0, level: 'NOT_STARTED', confidence: 0 }
+      record = { id: nextId++, studentId, classroomId, lessonId, score: 0, level: 'NOT_STARTED', confidence: 0 }
       profile.records.push(record)
     }
     const triggerSource = attempt.assessmentId
@@ -332,18 +348,19 @@ function updateMockLearningData(attempt) {
       if (state.studentErrors.some(item => item.answerId === answer.id)) continue
       answer.id ||= nextId++
       state.studentErrors.push({
-        id: nextId++, studentId, lessonId, answerId: answer.id,
+        id: nextId++, studentId, classroomId, lessonId, answerId: answer.id,
         errorType: 'Câu trả lời chưa chính xác',
         description: 'Câu trả lời chưa đạt đáp án chuẩn. Cần giáo viên xem lại cách làm để xác định nguyên nhân cụ thể.',
         createdAt: recordedAt,
       })
     }
 
-    let gap = state.knowledgeGaps.find(item => item.studentId === studentId && item.lessonId === lessonId)
-    const active = state.learningPaths.filter(path => !path.deleted && path.studentId === studentId && path.status === 'ACTIVE')
+    let gap = state.knowledgeGaps.find(item => item.studentId === studentId && item.lessonId === lessonId && item.classroomId === classroomId)
+    const active = state.learningPaths.filter(path => !path.deleted && path.studentId === studentId
+      && path.classroomId === classroomId && path.status === 'ACTIVE')
     if (newScore < masteryDefaults.gapThreshold) {
       if (!gap) {
-        gap = { id: nextId++, studentId, lessonId, identifiedAt: recordedAt }
+        gap = { id: nextId++, studentId, classroomId, lessonId, identifiedAt: recordedAt }
         state.knowledgeGaps.push(gap)
       }
       gap.priority = newScore < 40 ? 'HIGH' : newScore < 60 ? 'MEDIUM' : 'LOW'
@@ -378,6 +395,14 @@ function updateMockLearningData(attempt) {
       evidenceCount: record.evidenceCount, distinctQuestionCount: record.distinctQuestionCount,
       sufficientEvidence: record.sufficientEvidence, gapStatus: gap?.status ?? null,
       stepStatus: step.status, blockers: blockers.join(','),
+    }
+  }
+  if (attempt.assessmentId != null && classroomId != null && !state.knowledgeGaps.some(gap =>
+    gap.studentId === studentId && gap.classroomId === classroomId && gap.status !== 'RESOLVED')) {
+    for (const path of state.learningPaths) {
+      if (path.studentId === studentId && path.classroomId === classroomId && path.status === 'ACTIVE') {
+        path.status = 'ARCHIVED'; path.updatedAt = recordedAt
+      }
     }
   }
 }
@@ -419,6 +444,7 @@ function assessmentClassroomIds(ids, user) {
 }
 
 function attemptClassroomIds(attempt) {
+  if (attempt.classroomId != null) return [attempt.classroomId]
   if (attempt.assessmentId != null) return state.assessments.find(item => item.id === attempt.assessmentId)?.classroomIds || []
   const path = state.learningPaths.find(item => item.steps.some(step => step.id === attempt.learningStepId))
   return path?.classroomId == null ? [] : [path.classroomId]
@@ -769,7 +795,7 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
   if (route === '/api/assessments' && method === 'GET') {
     const user = requireActor()
     const allowed = user.role === 'STUDENT'
-      ? state.assessments.filter(item => item.published && item.classroomIds.includes(user.classroomId))
+      ? state.assessments.filter(item => item.published && item.classroomIds.some(id => studentClassroomIds(user.id).includes(id)))
       : state.assessments.filter(item => user.role === 'ADMIN' || item.teacherId === user.id)
     return allowed.map(assessmentView)
   }
@@ -794,7 +820,7 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     const user = requireActor()
     const item = state.assessments.find(value => value.id === Number(match[1]))
     if (!item) fail(404, 'Không tìm thấy bài kiểm tra.')
-    if (user.role === 'STUDENT' && (!item.published || !item.classroomIds.includes(user.classroomId))) fail(403, 'Bài kiểm tra này chưa được giao cho em.')
+    if (user.role === 'STUDENT' && (!item.published || !item.classroomIds.some(id => studentClassroomIds(user.id).includes(id)))) fail(403, 'Bài kiểm tra này chưa được giao cho em.')
     if (user.role === 'TEACHER' && item.teacherId !== user.id) fail(403, 'Bạn không có quyền với bài kiểm tra này.')
     if (method !== 'GET') requireActor(['ADMIN', 'TEACHER'])
     if (method === 'POST' && match[2] === 'publish') {
@@ -822,11 +848,17 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
   match = route.match(/^\/api\/students\/(\d+)\/mastery(?:\/(errors|gaps))?$/)
   if (match) {
     const studentId = Number(match[1])
+    const requested = url.searchParams.get('classroomId')
+    const memberships = studentClassroomIds(studentId)
     if (current.role === 'TEACHER' && !state.classrooms.some(item => item.teacherId === current.id && item.studentIds.includes(studentId))) fail(403, 'Bạn không có quyền xem hồ sơ này.')
     if (!['ADMIN', 'TEACHER'].includes(current.role) && current.id !== studentId) fail(403, 'Bạn không có quyền xem hồ sơ này.')
-    if (match[2] === 'errors') return state.studentErrors.filter(item => item.studentId === studentId).map(item => ({ ...item, lessonName: lessonById(item.lessonId)?.name || '' }))
-    if (match[2] === 'gaps') return state.knowledgeGaps.filter(item => item.studentId === studentId).map(item => ({ ...item, lessonName: lessonById(item.lessonId)?.name || '' }))
-    return state.masteryProfiles.find(item => item.studentId === studentId)?.records || []
+    if (requested != null && (!memberships.includes(Number(requested))
+      || (current.role === 'TEACHER' && !teacherClassroomIds(current).includes(Number(requested))))) fail(403, 'Bạn không có quyền xem lớp này.')
+    const visible = item => (requested == null || item.classroomId === Number(requested))
+      && (current.role !== 'TEACHER' || (memberships.includes(item.classroomId) && teacherClassroomIds(current).includes(item.classroomId)))
+    if (match[2] === 'errors') return state.studentErrors.filter(item => item.studentId === studentId && visible(item)).map(item => ({ ...item, lessonName: lessonById(item.lessonId)?.name || '' }))
+    if (match[2] === 'gaps') return state.knowledgeGaps.filter(item => item.studentId === studentId && visible(item)).map(item => ({ ...item, lessonName: lessonById(item.lessonId)?.name || '' }))
+    return (state.masteryProfiles.find(item => item.studentId === studentId)?.records || []).filter(visible)
   }
   match = route.match(/^\/api\/mastery\/classrooms\/(\d+)\/dashboard$/)
   if (match) {
@@ -837,7 +869,7 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     const studentIds = new Set(studentsFor(classroomId).map(student => student.id))
     const lessonRecords = state.masteryProfiles
       .filter(profile => studentIds.has(profile.studentId))
-      .flatMap(profile => profile.records)
+      .flatMap(profile => profile.records.filter(record => record.classroomId === classroomId))
     return aggregateLessonMastery(lessonRecords.map(record => ({
       ...record,
       lessonName: record.lessonName || lessonById(record.lessonId)?.name || '',
@@ -846,10 +878,13 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
   match = route.match(/^\/api\/mastery\/(\d+)\/history$/)
   if (match) {
     const masteryId = Number(match[1])
-    const owner = state.masteryProfiles.find(profile => profile.records.some(record => record.id === masteryId))?.studentId
+    const profile = state.masteryProfiles.find(profile => profile.records.some(record => record.id === masteryId))
+    const owner = profile?.studentId
     if (owner == null) fail(404, 'Không tìm thấy hồ sơ năng lực.')
     if (current.role === 'STUDENT' && current.id !== owner) fail(403, 'Bạn không có quyền xem hồ sơ này.')
-    if (current.role === 'TEACHER' && !state.classrooms.some(item => item.teacherId === current.id && item.studentIds.includes(owner))) fail(403, 'Bạn không có quyền xem hồ sơ này.')
+    const record = profile.records.find(item => item.id === masteryId)
+    if (current.role === 'TEACHER' && (!teacherClassroomIds(current).includes(record.classroomId)
+      || !studentClassroomIds(owner).includes(record.classroomId))) fail(403, 'Bạn không có quyền xem hồ sơ này.')
     if (!['ADMIN', 'TEACHER', 'STUDENT'].includes(current.role)) fail(403, 'Bạn không có quyền xem hồ sơ này.')
     return state.masteryHistory.filter(item => item.masteryId === masteryId)
   }
@@ -869,7 +904,8 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     const requestedClass = url.searchParams.get('classroomId')
     const belongsToStudent = item => item.studentId === studentId
     const matchesClass = item => requestedClass == null || item.classroomId === Number(requestedClass)
-    const visiblePaths = state.learningPaths.filter(item => belongsToStudent(item) && matchesClass(item) && !item.deleted)
+    const visiblePaths = state.learningPaths.filter(item => belongsToStudent(item) && matchesClass(item) && !item.deleted
+      && (current.role !== 'TEACHER' || teacherClassroomIds(current).includes(item.classroomId)))
     if (current.role === 'STUDENT' && current.id !== studentId) fail(403, 'Bạn chỉ có thể xem lộ trình của mình.')
     if (current.role === 'TEACHER' && !state.classrooms.some(item => item.teacherId === current.id && item.studentIds.includes(studentId)
       && (requestedClass == null || item.id === Number(requestedClass)))) fail(403, 'Bạn không có quyền xem lộ trình này.')
@@ -883,10 +919,15 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     }
     if (match[4] && method === 'POST') {
       requireActor(['ADMIN', 'TEACHER'])
-      const gaps = state.knowledgeGaps.filter(item => item.studentId === studentId && item.status !== 'RESOLVED')
-      const activePath = visiblePaths.find(item => item.status === 'ACTIVE')
+      const available = studentClassroomIds(studentId).filter(id => teacherClassroomIds(current).includes(id)
+        && (requestedClass == null || id === Number(requestedClass)))
+      if (available.length !== 1) fail(400, 'Vui lòng chọn một lớp để tạo lộ trình.')
+      const classroomId = available[0]
+      const gaps = state.knowledgeGaps.filter(item => item.studentId === studentId && item.classroomId === classroomId && item.status !== 'RESOLVED')
+      const classPaths = visiblePaths.filter(item => item.classroomId === classroomId)
+      const activePath = classPaths.find(item => item.status === 'ACTIVE')
       if (!gaps.length) {
-        if (activePath) return pathView(activePath)
+        if (activePath) { activePath.status = 'ARCHIVED'; activePath.updatedAt = new Date().toISOString() }
         fail(409, 'Học sinh hiện không có khoảng trống cần ôn.')
       }
       const activeLessonIds = (activePath?.steps || []).map(step => Number(step.lessonId)).sort((a, b) => a - b)
@@ -895,11 +936,10 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
         && activeLessonIds.every((id, index) => id === currentLessonIds[index])) {
         return pathView(activePath)
       }
-      visiblePaths.filter(item => item.status === 'ACTIVE')
+      classPaths.filter(item => item.status === 'ACTIVE')
         .forEach(item => { item.status = 'ARCHIVED'; item.updatedAt = new Date().toISOString() })
-      const version = Math.max(0, ...state.learningPaths.filter(item => item.studentId === studentId).map(item => Number(item.version) || 0)) + 1
-      const classroomId = state.classrooms.find(item => item.studentIds.includes(studentId)
-        && (requestedClass == null || item.id === Number(requestedClass)))?.id ?? null
+      const version = Math.max(0, ...state.learningPaths.filter(item => item.studentId === studentId
+        && item.classroomId === classroomId).map(item => Number(item.version) || 0)) + 1
       const pathItem = { id: nextId++, studentId, classroomId, status: 'ACTIVE', version, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), steps: gaps.map((gap, index) => ({ id: nextId++, stepOrder: index + 1, status: index === 0 ? 'IN_PROGRESS' : 'LOCKED', targetScore: masteryDefaults.gapThreshold, lessonId: gap.lessonId, lessonName: lessonById(gap.lessonId)?.name || '' })) }
       state.learningPaths.unshift(pathItem)
       gaps.forEach(item => { item.status = 'IN_REMEDIATION' })
@@ -974,14 +1014,16 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     if (isExercise && !exerciseIds.length) fail(409, 'Bước học chưa có bài tập được duyệt.')
     const assessmentId = isExercise ? null : Number(match[1])
     const assessment = state.assessments.find(item => item.id === assessmentId)
-    if (!isExercise && (!assessment?.published || !assessment.classroomIds.includes(user.classroomId))) fail(403, 'Bài kiểm tra chưa được giao cho em.')
+    const matchingClasses = isExercise ? [stepContext.pathItem.classroomId] : (assessment?.classroomIds || []).filter(id => studentClassroomIds(user.id).includes(id))
+    if (!isExercise && (!assessment?.published || !matchingClasses.length)) fail(403, 'Bài kiểm tra chưa được giao cho em.')
+    if (matchingClasses.length !== 1 || !studentClassroomIds(user.id).includes(matchingClasses[0])) fail(409, 'Không xác định được lớp của bài làm.')
     if (!isExercise) {
       const attempts = state.attempts.filter(item => item.assessmentId === assessmentId && item.studentId === user.id)
       const draft = attempts.find(item => item.status === 'IN_PROGRESS')
       if (draft) return attemptSummary(draft)
       if (assessment.maxAttempts != null && attempts.length >= assessment.maxAttempts) fail(409, 'Em đã dùng hết lượt làm bài.')
     }
-    const created = { id: nextId++, assessmentId, learningStepId: isExercise ? Number(match[2]) : null, exerciseQuestionIds: isExercise ? exerciseIds : [], studentId: user.id, status: 'IN_PROGRESS', startedAt: new Date().toISOString(), submittedAt: null, totalScore: 0, answers: [] }
+    const created = { id: nextId++, assessmentId, classroomId: matchingClasses[0], learningStepId: isExercise ? Number(match[2]) : null, exerciseQuestionIds: isExercise ? exerciseIds : [], studentId: user.id, status: 'IN_PROGRESS', startedAt: new Date().toISOString(), submittedAt: null, totalScore: 0, answers: [] }
     if (isExercise) {
       const draft = state.attempts.find(item => item.studentId === user.id && item.learningStepId === exerciseStepId && item.status === 'IN_PROGRESS')
       if (draft) return attemptSummary(draft)
@@ -1034,6 +1076,8 @@ export async function mockRequest(path, { method = 'GET', body, signal } = {}) {
     }
     if (match[3] && method === 'PUT') {
       if (attempt.status !== 'IN_PROGRESS') fail(409, 'Bài làm đã được nộp.')
+      const duration = state.assessments.find(item => item.id === attempt.assessmentId)?.durationMinutes
+      if (duration != null && Date.now() > new Date(attempt.startedAt).getTime() + duration * 60000) fail(409, 'Đã hết thời gian làm bài.')
       const question = questionForAttempt(attempt, body.questionId)
       if (!question) fail(400, 'Câu hỏi không thuộc lượt làm này.')
       const draft = { questionId: Number(body.questionId), selectedOptionIds: body.selectedOptionIds || [], blankAnswers: body.blankAnswers || [], content: body.content ?? null, correct: false, awardedScore: null }

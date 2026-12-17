@@ -6,13 +6,13 @@ import com.tlcn.backend.user.dto.UserSummary;
 import java.util.List;
 
 public interface MasteryService {
-    List<KnowledgeMastery> profile(Long studentId);
+    List<KnowledgeMastery> profile(Long studentId, UserSummary actor);
 
     List<MasteryHistory> history(Long masteryId);
 
-    List<StudentError> errors(Long studentId);
+    List<StudentError> errors(Long studentId, UserSummary actor);
 
-    List<KnowledgeGap> gaps(Long studentId);
+    List<KnowledgeGap> gaps(Long studentId, UserSummary actor);
 
     KnowledgeMastery save(KnowledgeMastery value);
 
@@ -23,6 +23,7 @@ public interface MasteryService {
     void analyze(AssessmentAttempt attempt);
 
     void requireCanView(Long studentId, UserSummary actor);
+    void requireCanViewClassroom(Long studentId, Long classroomId, UserSummary actor);
 
     void requireCanViewMastery(Long masteryId, UserSummary actor);
 

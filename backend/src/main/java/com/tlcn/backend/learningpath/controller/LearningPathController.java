@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 
 @RestController
 @RequestMapping("/api/students/{studentId}/learning-paths")
@@ -92,10 +94,13 @@ public class LearningPathController {
 
     @PostMapping("/generate")
     @Transactional
-    public PathView generate(@PathVariable Long studentId,
+    public ResponseEntity<?> generate(@PathVariable Long studentId,
             @RequestParam(required = false) Long classroomId,
             @AuthenticationPrincipal UserSummary actor) {
-        return PathView.from(service.generate(studentId, classroomId, actor));
+        LearningPath path = service.generate(studentId, classroomId, actor);
+        if (path == null) return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                java.util.Map.of("message", "Không còn khoảng trống kiến thức cần lập lộ trình. Lộ trình cũ đã được lưu vào lịch sử."));
+        return ResponseEntity.ok(PathView.from(path));
     }
 
     @GetMapping("/{pathId}")

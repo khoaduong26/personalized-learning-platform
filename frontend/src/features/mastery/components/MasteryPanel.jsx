@@ -98,9 +98,9 @@ export default function MasteryPanel({ students, classroomId }) {
     if (!selectedStudentId) return undefined
     const controller = new AbortController()
     Promise.all([
-      getMasteryProfile(selectedStudentId),
-      getKnowledgeGaps(selectedStudentId),
-      getStudentErrors(selectedStudentId),
+      getMasteryProfile(selectedStudentId, classroomId),
+      getKnowledgeGaps(selectedStudentId, classroomId),
+      getStudentErrors(selectedStudentId, classroomId),
     ])
       .then(([masteries, knowledgeGaps, studentErrors]) => {
         if (controller.signal.aborted) return
@@ -109,19 +109,19 @@ export default function MasteryPanel({ students, classroomId }) {
         setErrors(studentErrors)
         setMessage('')
         setState('ready')
-        setLoadedStudentId(selectedStudentId)
+        setLoadedStudentId(`${classroomId}:${selectedStudentId}`)
       })
       .catch(error => {
         if (controller.signal.aborted) return
         setMessage(error.message)
         setState('error')
-        setLoadedStudentId(selectedStudentId)
+        setLoadedStudentId(`${classroomId}:${selectedStudentId}`)
       })
     return () => controller.abort()
-  }, [selectedStudentId, revision])
+  }, [selectedStudentId, classroomId, revision])
 
   const selected = students.find(student => String(student.id) === selectedStudentId)
-  const isLoading = Boolean(selectedStudentId) && (loadedStudentId !== selectedStudentId || state === 'loading')
+  const isLoading = Boolean(selectedStudentId) && (loadedStudentId !== `${classroomId}:${selectedStudentId}` || state === 'loading')
   const scored = profile.filter(item => item.score != null && item.level !== 'NOT_STARTED')
   const average = scored.length
     ? Number((scored.reduce((sum, item) => sum + Number(item.score), 0) / scored.length).toFixed(2))

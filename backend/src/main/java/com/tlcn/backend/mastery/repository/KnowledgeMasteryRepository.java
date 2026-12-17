@@ -10,11 +10,11 @@ import java.util.Optional;
 public interface KnowledgeMasteryRepository extends JpaRepository<KnowledgeMastery, Long> {
     List<KnowledgeMastery> findByStudentId(Long studentId);
 
-    @Query("select distinct m from KnowledgeMastery m left join m.student.additionalClassrooms extra "
-            + "where m.student.classroom.id = :classroomId or extra.id = :classroomId")
+    @Query("select m from KnowledgeMastery m where m.classroom.id = :classroomId")
     List<KnowledgeMastery> findByStudentClassroomId(@Param("classroomId") Long classroomId);
+    List<KnowledgeMastery> findByClassroomId(Long classroomId);
 
-    Optional<KnowledgeMastery> findByStudentIdAndLessonId(Long studentId, Long lessonId);
+    Optional<KnowledgeMastery> findByStudentIdAndLessonIdAndClassroomId(Long studentId, Long lessonId, Long classroomId);
 
     boolean existsByLessonId(Long lessonId);
 }

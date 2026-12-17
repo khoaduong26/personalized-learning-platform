@@ -1,5 +1,7 @@
 package com.tlcn.backend.exercise.service.impl;
 
+import com.tlcn.backend.academic.service.ClassroomLearningAccess;
+
 import com.tlcn.backend.academic.entity.Lesson;
 import com.tlcn.backend.academic.repository.LessonRepository;
 import com.tlcn.backend.assessment.dto.QuestionRequest;
@@ -323,6 +325,9 @@ public class ExerciseServiceImpl implements ExerciseService {
         if (step.getPath().getStatus() == LearningPathStatus.DELETED) throw notFound("Không tìm thấy bước học.");
         if (actor.role() == Role.ADMIN)
             return;
+        if (!ClassroomLearningAccess.allows(step.getPath().getClassroom(), step.getLesson())
+                || !step.getPath().getStudent().belongsToClassroom(step.getPath().getClassroom().getId()))
+            throw forbidden();
         if (actor.role() == Role.STUDENT && step.getPath().getStudent().getId().equals(actor.id())) {
             if (step.getPath().getStatus() != LearningPathStatus.ACTIVE
                     || step.getStatus() != LearningStepStatus.IN_PROGRESS)
@@ -345,7 +350,9 @@ public class ExerciseServiceImpl implements ExerciseService {
 
     private boolean ownsStudent(LearningStep step, UserSummary teacher) {
         var classroom = step.getPath().getClassroom();
-        return classroom != null && classroom.getTeacher().getId().equals(teacher.id());
+        return classroom != null && classroom.getTeacher().getId().equals(teacher.id())
+                && step.getPath().getStudent().belongsToClassroom(classroom.getId())
+                && ClassroomLearningAccess.allows(classroom, step.getLesson());
     }
 
     private void requireTeacher(UserSummary actor) {

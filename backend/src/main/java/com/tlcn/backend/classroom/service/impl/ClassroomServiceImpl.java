@@ -11,6 +11,8 @@ import com.tlcn.backend.academic.repository.SubjectRepository;
 import com.tlcn.backend.assessment.repository.AssessmentRepository;
 import com.tlcn.backend.assessment.repository.AssessmentAttemptRepository;
 import com.tlcn.backend.learningpath.repository.LearningPathRepository;
+import com.tlcn.backend.mastery.repository.KnowledgeMasteryRepository;
+import com.tlcn.backend.mastery.repository.KnowledgeGapRepository;
 import com.tlcn.backend.user.dto.UserSummary;
 import com.tlcn.backend.user.entity.Role;
 import com.tlcn.backend.user.entity.Student;
@@ -37,11 +39,13 @@ public class ClassroomServiceImpl implements ClassroomService {
     private final LearningPathRepository learningPaths;
     private final ClassroomSubjectAssignmentRepository curriculumAssignments;
     private final SubjectRepository subjects;
+    private final KnowledgeMasteryRepository mastery;
+    private final KnowledgeGapRepository gaps;
 
     public ClassroomServiceImpl(ClassroomRepository classrooms, TeacherRepository teachers,
             StudentRepository students, AssessmentRepository assessments, AssessmentAttemptRepository attempts,
             LearningPathRepository learningPaths, ClassroomSubjectAssignmentRepository curriculumAssignments,
-            SubjectRepository subjects) {
+            SubjectRepository subjects, KnowledgeMasteryRepository mastery, KnowledgeGapRepository gaps) {
         this.classrooms = classrooms;
         this.teachers = teachers;
         this.students = students;
@@ -50,6 +54,8 @@ public class ClassroomServiceImpl implements ClassroomService {
         this.learningPaths = learningPaths;
         this.curriculumAssignments = curriculumAssignments;
         this.subjects = subjects;
+        this.mastery = mastery;
+        this.gaps = gaps;
     }
 
     @Transactional(readOnly = true)
@@ -108,6 +114,11 @@ public class ClassroomServiceImpl implements ClassroomService {
         var classPaths = learningPaths.findByClassroomId(id);
         classPaths.forEach(path -> path.setClassroom(null));
         learningPaths.saveAll(classPaths);
+
+        // Keep historical results while removing references to the deleted class.
+        mastery.findByClassroomId(id).forEach(record -> record.setClassroom(null));
+        gaps.findByClassroomId(id).forEach(gap -> gap.setClassroom(null));
+        attempts.findByClassroomId(id).forEach(attempt -> attempt.setClassroom(null));
 
         curriculumAssignments.deleteByClassroom_Id(id);
 
