@@ -495,9 +495,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
       </div>
     </section>}
 
-    {!result && isTeacher && <nav className="assessment-section-nav" aria-label="Công việc kiểm tra">
-      <a href="#ngan-hang-cau-hoi">Ngân hàng câu hỏi</a><a href="#soan-de">Soạn đề</a><a href="#kho-de">Kho đề</a><a href="#ket-qua-hoc-sinh">Kết quả học sinh</a>
-    </nav>}
+    {!result && isTeacher && <AssessmentSectionNavigation />}
     {canManageQuestionBank && <div className="assessment-teacher-grid" hidden={Boolean(result)}>
       <section className="assessment-panel"><PanelTitle title={editingQuestionId ? 'Sửa câu hỏi' : 'Tạo câu hỏi'} detail="Mỗi câu hỏi gắn với một bài học để phân tích kết quả." />
         {!questionSubjects.length ? <div className="assessment-private-subject-empty">
@@ -590,6 +588,51 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
       busy={busy} onOpenAttempt={openAttempt} onOpenResult={openResult} />}
     {user?.role !== 'ADMIN' && !showStudentOverview && <footer className="assessment-footer">Câu trả lời được chấm theo đáp án và quy tắc của từng dạng câu hỏi.</footer>}
   </WorkspacePage>
+}
+
+const assessmentSections = [
+  ['ngan-hang-cau-hoi', 'Ngân hàng câu hỏi'], ['soan-de', 'Soạn đề'],
+  ['kho-de', 'Kho đề'], ['ket-qua-hoc-sinh', 'Kết quả học sinh'],
+]
+
+function AssessmentSectionNavigation() {
+  const nav = useRef(null)
+  const [current, setCurrent] = useState(assessmentSections[0][0])
+  useEffect(() => {
+    let frame = 0
+    const navigation = nav.current
+    const shell = navigation?.closest('.assessment-shell')
+    function updateOffset() {
+      if (navigation && shell) shell.style.setProperty('--assessment-nav-offset', `${navigation.offsetHeight + 16}px`)
+    }
+    function update() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const threshold = (nav.current?.offsetHeight || 0) + 24
+        const passed = assessmentSections.map(([id]) => ({ id, top: document.getElementById(id)?.getBoundingClientRect().top }))
+          .filter(item => item.top != null && item.top <= threshold).sort((a, b) => b.top - a.top)
+        const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+        setCurrent(atBottom ? assessmentSections.at(-1)[0] : passed[0]?.id || assessmentSections[0][0])
+      })
+    }
+    updateOffset()
+    update()
+    const observer = new ResizeObserver(() => { updateOffset(); update() })
+    if (navigation) observer.observe(navigation)
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      observer.disconnect()
+      shell?.style.removeProperty('--assessment-nav-offset')
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+  return <nav ref={nav} className="assessment-section-nav" aria-label="Công việc kiểm tra">
+    {assessmentSections.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={current === id ? 'location' : undefined}
+      onClick={() => setCurrent(id)}>{label}</a>)}
+  </nav>
 }
 
 function Select({ label, value, items, onChange, placeholder = 'Chọn', disabled = false }) { return <label>{label}<select value={value} disabled={disabled} onChange={event => onChange(event.target.value)}><option value="">{placeholder}</option>{items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> }

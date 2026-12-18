@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { logoutAccount } from '../../auth/services/authApi'
 import { initials, roleNames } from '../../profile/utils/profile'
 import ProfileIcon from '../../profile/components/ProfileIcon'
-import { notifyAccountChanged } from '../../../shared/services/accountEvents'
+import { ACCOUNT_LOGOUT_FAILED, BEFORE_ACCOUNT_LOGOUT, notifyAccountChanged } from '../../../shared/services/accountEvents'
 import { profilePathFor } from '../../../shared/utils/profilePath'
 import WorkspaceNavigation from '../../../shared/components/navigation/WorkspaceNavigation'
 import BrandLink from '../../../shared/components/navigation/BrandLink'
@@ -18,10 +18,11 @@ function AccountAvatar({ user }) {
   </span>
 }
 
-export default function HomeHeader({ user, onLogout, publicShell = false }) {
+export default function HomeHeader({ user, onLogout, publicShell = false, sessionState = 'ready', onRetrySession }) {
   const navigate = useNavigate()
   const { key, pathname, hash } = useLocation()
   const menu = useRef(null)
+  const header = useRef(null)
   const navigationButton = useRef(null)
   const navigationId = useId()
   const [openMenuAt, setOpenMenuAt] = useState(null)
@@ -45,12 +46,21 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
       document.removeEventListener('keydown', escape)
     }
   }, [])
+  useEffect(() => {
+    if (!navigationOpen) return
+    function closeNavigation(event) {
+      if (!header.current?.contains(event.target)) setOpenMenuAt(null)
+    }
+    document.addEventListener('pointerdown', closeNavigation)
+    return () => document.removeEventListener('pointerdown', closeNavigation)
+  }, [navigationOpen])
 
   function closeMenu() {
     menu.current?.removeAttribute('open')
   }
 
   async function logout() {
+    if (!window.dispatchEvent(new Event(BEFORE_ACCOUNT_LOGOUT, { cancelable: true }))) return
     setSigningOut(true)
     setLogoutError('')
     try {
@@ -59,6 +69,7 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
       notifyAccountChanged()
       navigate('/login', { replace: true })
     } catch (error) {
+      window.dispatchEvent(new Event(ACCOUNT_LOGOUT_FAILED))
       setLogoutError(error.message)
     } finally {
       setSigningOut(false)
@@ -66,19 +77,24 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
   }
   const navigation = (
     <>
-      {user ? <WorkspaceNavigation role={user.role} /> : (
+      {user && sessionState === 'ready' ? <WorkspaceNavigation role={user.role} /> : (
         <nav aria-label="Điều hướng chính">
           <ul className="site-nav-links">
             <li><Link to="/#thu-suc" aria-current={pathname === '/' && hash === '#thu-suc' ? 'location' : undefined}>Thử bài Toán</Link></li>
-            <li><Link to="/#huong-dan-giao-vien" aria-current={pathname === '/' && hash === '#huong-dan-giao-vien' ? 'location' : undefined}>Dành cho thầy cô</Link></li>
+            <li><Link to="/#huong-dan-giao-vien" aria-current={pathname === '/' && hash === '#huong-dan-giao-vien' ? 'location' : undefined}>Hướng dẫn cho thầy cô</Link></li>
+            {sessionState === 'ready' && <li className="site-mobile-register"><Link to="/register">Tạo tài khoản</Link></li>}
           </ul>
         </nav>
       )}
       <div className="home-account-actions">
+        {sessionState === 'checking' && <span className="site-session-status" role="status">Đang kiểm tra tài khoản…</span>}
+        {sessionState === 'error' && <button className="site-session-status" type="button" onClick={onRetrySession}>Thử kiểm tra tài khoản</button>}
+        {sessionState === 'ready' && <>
         {user && <NotificationCenter key={key} />}
         {user ? <details ref={menu} className="home-account-menu">
           <summary aria-label={`Tài khoản của ${user.fullName}`}><AccountAvatar user={user} />
             <span className="home-account-label"><span className="home-account-name">{user.fullName}</span><small>{roleNames[user.role]}</small></span>
+            <span className="home-account-mobile-label">Tài khoản</span>
             <span className="home-account-chevron"><ProfileIcon name="chevron" /></span>
           </summary>
           <div className="home-account-dropdown">
@@ -92,6 +108,7 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
           </div>
         </details> : <Link className="home-text-link" to="/login">Đăng nhập</Link>}
         {!user && <Link className="home-button home-button-small" to="/register">Tạo tài khoản</Link>}
+        </>}
       </div>
     </>
   )
@@ -100,6 +117,7 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
     <>
       <a className="home-skip" href="#noi-dung">Đến nội dung chính</a>
       <header
+        ref={header}
         className={`home-header site-header${publicShell ? ' public-header' : ''}`}
         onKeyDown={event => {
           if (event.key === 'Escape' && navigationOpen && navigationButton.current?.offsetParent && !menu.current?.open) {
@@ -119,7 +137,7 @@ export default function HomeHeader({ user, onLogout, publicShell = false }) {
             onClick={() => setOpenMenuAt(navigationOpen ? null : key)}
           >
             <Icon name="menu" />
-            Menu
+            Các mục
           </button>
           <div
             className="site-header-navigation"

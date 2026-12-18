@@ -37,7 +37,7 @@ public class LearningPathController {
     public record StepView(Long id, Integer order, String status, Double targetScore, Long lessonId,
             Long topicId, String topicName, String lessonName, String lessonDescription, int minDistinctQuestions, int minValidAttempts) {
         static StepView from(LearningStep step) {
-            return new StepView(step.getId(), step.getStepOrder(), step.getStatus().name(), MasteryPolicy.target(step.getTargetScore()),
+            return new StepView(step.getId(), step.getStepOrder(), step.getStatus().name(), MasteryPolicy.targetForStep(step),
                     step.getLesson().getId(), step.getLesson().getTopic().getId(),
                     step.getLesson().getTopic().getName(), step.getLesson().getName(),
                     step.getLesson().getDescription(), MasteryPolicy.MIN_DISTINCT_QUESTIONS,

@@ -16,7 +16,9 @@ const links = [
 
 export default function WorkspaceNavigation({ role }) {
   const isStaff = role === 'TEACHER' || role === 'ADMIN'
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const fromPath = Boolean(matchPath('/curriculum/lessons/:lessonId', pathname) &&
+    /^[1-9]\d*$/.test(new URLSearchParams(search).get('stepId') || ''))
   const visibleLinks = links.filter(link => (
     (!link.staffOnly || isStaff) &&
     (!link.teacherOnly || role === 'TEACHER') &&
@@ -29,8 +31,10 @@ export default function WorkspaceNavigation({ role }) {
       <ul className="site-nav-links">
         {visibleLinks.map(link => {
           const match = matchPath({ path: link.to, end: Boolean(link.end) }, pathname)
-          const related = link.relatedPath && matchPath(link.relatedPath, pathname)
-          const current = match || related ? (pathname === link.to ? 'page' : 'location') : undefined
+          const related = (link.relatedPath && matchPath(link.relatedPath, pathname)) ||
+            (link.to === '/my-learning-path' && fromPath)
+          const current = (match && !(link.to === '/curriculum' && fromPath)) || related
+            ? (pathname === link.to ? 'page' : 'location') : undefined
           return <li key={link.to}><Link to={link.to} aria-current={current}>{link.labels?.[role] ?? link.label}</Link></li>
         })}
       </ul>

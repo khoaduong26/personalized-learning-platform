@@ -1,6 +1,6 @@
 import PracticeFeedback from '../../mastery/components/PracticeFeedback'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { masteryDefaults } from '../../../shared/utils/mastery'
 import Tabs from '../../../shared/components/ui/Tabs'
 import { getAssessmentSession, getAttemptDraft, getAttemptQuestions, getAttemptHistory } from '../../assessments/services/assessmentApi'
@@ -11,10 +11,31 @@ import {
 } from '../services/exerciseApi'
 import { createExerciseDraft, toExerciseUpdate, validateExerciseUpdate } from '../services/exerciseDraft'
 import { restoreExerciseAnswers, toExerciseAnswerPayload } from '../services/exerciseAttempt'
+import { ACCOUNT_LOGOUT_FAILED, BEFORE_ACCOUNT_LOGOUT } from '../../../shared/services/accountEvents'
 import '../styles/exercises.css'
 
 const kindName = { MULTIPLE_CHOICE: 'Trắc nghiệm', FILL_BLANK: 'Điền khuyết', SHORT_ANSWER: 'Trả lời ngắn' }
 const blankAnswers = question => question.blankCount ? Array(question.blankCount).fill('') : ['']
+
+function UnsavedAnswersDialog({ busy, error, onStay, onLeave, onSave }) {
+  const dialog = useRef(null)
+  useEffect(() => {
+    const element = dialog.current
+    element.showModal()
+    return () => element.close()
+  }, [])
+  return <dialog ref={dialog} className="exercise-leave-dialog" aria-labelledby="exercise-leave-title"
+    onCancel={event => { event.preventDefault(); if (!busy) onStay() }}>
+    <h2 id="exercise-leave-title">Em muốn rời bài?</h2>
+    <p>Câu trả lời mới chưa được lưu. Em có thể ở lại, lưu rồi rời bài, hoặc bỏ các thay đổi này.</p>
+    {error && <p className="exercise-error" role="alert">{error}</p>}
+    <div className="exercise-actions">
+      <button type="button" className="exercise-primary" disabled={busy} autoFocus onClick={onStay}>Ở lại làm bài</button>
+      <button type="button" className="exercise-secondary" disabled={busy} onClick={onSave}>{busy ? 'Đang lưu…' : 'Lưu rồi rời bài'}</button>
+      <button type="button" className="exercise-secondary" disabled={busy} onClick={onLeave}>Bỏ thay đổi và rời bài</button>
+    </div>
+  </dialog>
+}
 
 export default function ExercisesPage({ WorkspacePage, SystemPage }) {
   const { stepId } = useParams()
@@ -31,6 +52,9 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
   const [pendingStudentId, setPendingStudentId] = useState(null)
   const [pendingClassroomId, setPendingClassroomId] = useState(null)
   const [answers, setAnswers] = useState({})
+  const [savedSnapshot, setSavedSnapshot] = useState('{}')
+  const dirtyRef = useRef(false)
+  const leavingRef = useRef(false)
   const [attempt, setAttempt] = useState(null)
   const [draftAttempt, setDraftAttempt] = useState(null)
   const [submittedId, setSubmittedId] = useState(null)
@@ -47,6 +71,33 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
   const resultHeading = useRef(null)
   const question = questions[questionIndex]
   const isTeacher = user?.role === 'TEACHER'
+  const dirty = Boolean(attempt) && JSON.stringify(answers) !== savedSnapshot
+  dirtyRef.current = dirty && !leavingRef.current
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirtyRef.current && currentLocation.pathname !== nextLocation.pathname)
+
+  useEffect(() => {
+    if (!dirty) return
+    function beforeUnload(event) {
+      if (!dirtyRef.current) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    function beforeLogout(event) {
+      if (!dirtyRef.current) return
+      if (!window.confirm('Câu trả lời chưa được lưu. Em vẫn muốn đăng xuất?')) { event.preventDefault(); return }
+      leavingRef.current = true
+      dirtyRef.current = false
+    }
+    function logoutFailed() { leavingRef.current = false; dirtyRef.current = true }
+    window.addEventListener('beforeunload', beforeUnload)
+    window.addEventListener(BEFORE_ACCOUNT_LOGOUT, beforeLogout)
+    window.addEventListener(ACCOUNT_LOGOUT_FAILED, logoutFailed)
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload)
+      window.removeEventListener(BEFORE_ACCOUNT_LOGOUT, beforeLogout)
+      window.removeEventListener(ACCOUNT_LOGOUT_FAILED, logoutFailed)
+    }
+  }, [dirty])
   const reviewClassroomGroups = reviewClassrooms.reduce((groups, classroom) => {
     const id = String(classroom.id)
     groups[id] = { id, name: classroom.name, items: [] }
@@ -140,13 +191,15 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
     if (!assigned.length) throw new Error('Chưa có câu hỏi được giao cho lượt này.')
     setQuestions(assigned)
     const saved = draftAttempt ? restoreExerciseAnswers(await getAttemptDraft(active.id)) : {}
-    setAttempt(active); setResult(null); setAnswers(saved); setQuestionIndex(0)
+    setAttempt(active); setResult(null); setAnswers(saved); setSavedSnapshot(JSON.stringify(saved)); setQuestionIndex(0)
   })
   const saveDraft = async () => {
     for (const question of questions) {
       const answer = answers[question.id] || {}
       await saveExerciseAnswer(attempt.id, toExerciseAnswerPayload(question, answer))
     }
+    setSavedSnapshot(JSON.stringify(answers))
+    dirtyRef.current = false
   }
   const submit = () => run(async () => {
     await saveDraft()
@@ -197,7 +250,7 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
     backTo={stepId ? '/my-learning-path' : undefined} backLabel="Về lộ trình của em">
     <section className="exercise-heading">
       <h1>{stepId ? 'Bài luyện tập của em' : 'Duyệt bài tập'}</h1>
-      <p>{stepId ? 'Em làm từng câu rồi nộp bài để xem kết quả nhé.' : 'Kiểm tra và duyệt từng câu do AI tạo. Thầy cô có thể bổ sung câu khác trong kế hoạch củng cố.'}</p>
+      <p>{stepId ? 'Em làm từng câu rồi nộp bài để xem kết quả nhé.' : 'Kiểm tra và duyệt từng câu do AI tạo. Thầy cô có thể bổ sung câu khác trong lộ trình ôn tập.'}</p>
     </section>
     {isTeacher && <Link className="ui-button" to="/learning-paths">Bổ sung bài tập theo bước</Link>}
     {notice && <p className="exercise-notice" role="status">{notice}</p>}
@@ -259,6 +312,7 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
     </section>}
 
     {stepId && attempt && <section className="exercise-list">
+      <p className="exercise-save-status" role="status">{dirty ? 'Có câu trả lời chưa lưu. Hãy lưu nếu em muốn làm tiếp sau.' : 'Không có thay đổi chưa lưu.'}</p>
       <article className="exercise-card" key={question.id}>
         <h2 ref={questionHeading} tabIndex={-1}><span className="exercise-question-number">Câu {questionIndex + 1} / {questions.length}</span>{question.content}</h2>
         {question.kind === 'MULTIPLE_CHOICE' && <fieldset className="exercise-options" disabled={busy}><legend>{question.allowMultiple ? 'Chọn tất cả đáp án đúng' : 'Chọn một đáp án'}</legend>{question.options.map(option => <label key={option.id}><input type={question.allowMultiple ? 'checkbox' : 'radio'} name={`question-${question.id}`} checked={(answers[question.id]?.selectedOptionIds || []).includes(option.id)} onChange={event => {
@@ -278,6 +332,11 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
           : <button type="button" className="exercise-primary" disabled={busy} onClick={submit}>{busy ? 'Đang nộp…' : 'Nộp bài'}</button>}
       </div>
     </section>}
+
+    {blocker.state === 'blocked' && <UnsavedAnswersDialog busy={busy} error={actionError}
+      onStay={() => { setActionError(''); blocker.reset() }}
+      onLeave={() => blocker.proceed()}
+      onSave={() => run(async () => { await saveDraft(); blocker.proceed() })} />}
 
     {result && <section className="exercise-list">
       <article className="exercise-card exercise-result">

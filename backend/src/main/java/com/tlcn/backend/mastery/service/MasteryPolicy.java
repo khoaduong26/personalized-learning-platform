@@ -3,6 +3,9 @@ package com.tlcn.backend.mastery.service;
 import com.tlcn.backend.mastery.entity.GapPriority;
 import com.tlcn.backend.mastery.entity.GapStatus;
 import com.tlcn.backend.mastery.entity.MasteryLevel;
+import com.tlcn.backend.learningpath.entity.LearningPathStatus;
+import com.tlcn.backend.learningpath.entity.LearningStep;
+import com.tlcn.backend.learningpath.entity.LearningStepStatus;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +21,14 @@ public final class MasteryPolicy {
 
     public static double target(Double configured) {
         return configured == null ? STEP_TARGET_SCORE : configured;
+    }
+
+    public static double targetForStep(LearningStep step) {
+        if (step.getPath().getStatus() == LearningPathStatus.ACTIVE
+                && step.getStatus() != LearningStepStatus.COMPLETED) {
+            return STEP_TARGET_SCORE;
+        }
+        return target(step.getTargetScore());
     }
 
     public static double score(long correct, int assigned) {

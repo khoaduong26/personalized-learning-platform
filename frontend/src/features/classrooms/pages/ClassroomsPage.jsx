@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import SystemPage from '../../../app/layouts/SystemPage'
 import {
   createClassroom, deleteClassroom, enrollStudent, findStudentCandidate, getClassroomSession, getClassroomStudents,
@@ -20,7 +21,7 @@ const emptyClassForm = () => ({ name: '', schoolYear: currentSchoolYear(), teach
 const classroomTabs = [
   { id: 'roster', label: 'Danh sách học sinh' },
   { id: 'progress', label: 'Theo dõi tiến độ' },
-  { id: 'plan', label: 'Kế hoạch củng cố' },
+  { id: 'plan', label: 'Lộ trình ôn tập' },
 ]
 
 function currentSchoolYear() {
@@ -30,6 +31,9 @@ function currentSchoolYear() {
 }
 
 export default function ClassroomsPage() {
+  const [params] = useSearchParams()
+  const [requestedClassroomId] = useState(() => /^[1-9]\d*$/.test(params.get('classroomId') || '') ? Number(params.get('classroomId')) : null)
+  const [requestedStudentId] = useState(() => params.get('studentId') || '')
   const [user, setUser] = useState(null)
   const [access, setAccess] = useState('loading')
   const [classes, setClasses] = useState([])
@@ -37,7 +41,7 @@ export default function ClassroomsPage() {
   const [privatePrograms, setPrivatePrograms] = useState(null)
   const [teachers, setTeachers] = useState([])
   const [selectedId, setSelectedId] = useState(null)
-  const [classroomTab, setClassroomTab] = useState('roster')
+  const [classroomTab, setClassroomTab] = useState(() => params.get('tab') === 'plan' ? 'plan' : 'roster')
   const [students, setStudents] = useState([])
   const [rosterRevision, setRosterRevision] = useState(0)
   const [roster, setRoster] = useState({ key: '', state: 'idle', error: '' })
@@ -51,15 +55,16 @@ export default function ClassroomsPage() {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const editingClass = classEditor === 'edit'
-  const rosterKey = `${selectedId ?? ''}:${rosterRevision}:${studentSearch}`
+  const rosterSearch = classroomTab === 'roster' ? studentSearch : ''
+  const rosterKey = `${selectedId ?? ''}:${rosterRevision}:${rosterSearch}`
 
   const loadClasses = useCallback(async preferredId => {
     const items = await getClassrooms()
     setClasses(items)
-    setSelectedId(current => items.some(item => item.id === (preferredId ?? current))
-      ? (preferredId ?? current)
+    setSelectedId(current => items.some(item => item.id === (preferredId ?? current ?? requestedClassroomId))
+      ? (preferredId ?? current ?? requestedClassroomId)
       : (items[0]?.id ?? null))
-  }, [])
+  }, [requestedClassroomId])
 
   useEffect(() => {
     document.title = 'Lớp học và học sinh · TLCN'
@@ -81,8 +86,8 @@ export default function ClassroomsPage() {
 
   const refreshStudents = useCallback(async () => {
     if (!selectedId) return []
-    return getClassroomStudents(selectedId, studentSearch)
-  }, [selectedId, studentSearch])
+    return getClassroomStudents(selectedId, rosterSearch)
+  }, [selectedId, rosterSearch])
 
   useEffect(() => {
     if (access !== 'allowed' || !selectedId) return
@@ -308,10 +313,12 @@ export default function ClassroomsPage() {
                 </>
               </div>
               <div id="class-panel-progress" role="tabpanel" aria-labelledby="class-tab-progress" hidden={classroomTab !== 'progress'}>
-                {rosterState === 'ready' ? <MasteryPanel students={students} classroomId={selectedId} /> : rosterFeedback}
+                {rosterState === 'ready' ? <MasteryPanel key={selectedId} students={students} classroomId={selectedId} canOpenLearningPath={user?.role === 'TEACHER'} /> : rosterFeedback}
               </div>
               <div id="class-panel-plan" role="tabpanel" aria-labelledby="class-tab-plan" hidden={classroomTab !== 'plan'}>
-                {rosterState === 'ready' ? <LearningPathPanel students={students} classroomId={selectedId} classroomName={selected.name} /> : rosterFeedback}
+                {rosterState === 'ready' ? <LearningPathPanel key={selectedId} students={students} classroomId={selectedId} classroomName={selected.name}
+                  initialStudentId={selectedId === requestedClassroomId ? requestedStudentId : ''} inClassroom
+                  canOpenStandalone={user?.role === 'TEACHER'} /> : rosterFeedback}
               </div>
             </> : <SystemState variant="empty" title="Chưa có lớp để xem"
               description="Tạo lớp đầu tiên để quản lý danh sách học sinh." />}

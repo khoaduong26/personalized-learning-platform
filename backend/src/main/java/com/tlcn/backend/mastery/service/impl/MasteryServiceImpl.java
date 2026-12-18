@@ -262,11 +262,13 @@ public class MasteryServiceImpl implements MasteryService {
 
     private void loadEvidence(KnowledgeMastery record) {
         List<Long> ids = history.verifiedAttemptIds(record.getId());
-        long distinct = ids.isEmpty() ? 0 : answers
+        List<StudentAnswer> validAnswers = ids.isEmpty() ? List.of() : answers
                 .findByAttemptIdInAndQuestionLessonIdAndAwardedScoreIsNotNull(ids, record.getLesson().getId())
-                .stream().filter(this::answered).map(answer -> answer.getQuestion().getId()).distinct().count();
-        record.setEvidence(ids.size(), distinct);
-        if (!ids.isEmpty() && record.getMasteryLevel() == MasteryLevel.NOT_STARTED)
+                .stream().filter(this::answered).toList();
+        long validAttempts = validAnswers.stream().map(answer -> answer.getAttempt().getId()).distinct().count();
+        long distinct = validAnswers.stream().map(answer -> answer.getQuestion().getId()).distinct().count();
+        record.setEvidence(validAttempts, distinct);
+        if (validAttempts > 0 && record.getMasteryLevel() == MasteryLevel.NOT_STARTED)
             record.setMasteryLevel(MasteryPolicy.level(record.getMasteryScore()));
     }
 
@@ -302,12 +304,14 @@ public class MasteryServiceImpl implements MasteryService {
     private void updatePathProgress(AssessmentAttempt attempt, double score, KnowledgeMastery record, GapStatus gap) {
         LearningStep step = attempt.getLearningStep();
         LearningPath path = step.getPath();
-        var blockers = MasteryPolicy.blockers(score, step.getTargetScore(), record.getMasteryScore(),
+        double target = MasteryPolicy.targetForStep(step);
+        var blockers = MasteryPolicy.blockers(score, target, record.getMasteryScore(),
                 record.isSufficientEvidence(), gap);
         List<LearningStep> ordered = learningSteps.findByPathIdOrderByStepOrderAsc(path.getId());
         var pending = ordered.stream().filter(item -> item.getStatus() != LearningStepStatus.COMPLETED).toList();
         if (pending.isEmpty() || !pending.getFirst().getId().equals(step.getId())) blockers.add("EARLIER_STEP");
         if (blockers.isEmpty()) {
+            step.setTargetScore(target);
             step.setStatus(LearningStepStatus.COMPLETED);
             if (pending.size() == 1) path.setStatus(LearningPathStatus.COMPLETED);
             else if (pending.get(1).getStatus() == LearningStepStatus.LOCKED)
@@ -317,7 +321,7 @@ public class MasteryServiceImpl implements MasteryService {
         }
         attempt.setPracticeResult(new PracticeResult(score, record.getMasteryScore(), record.getMasteryLevel().name(),
                 record.getEvidenceCount(), record.getDistinctQuestionCount(), record.isSufficientEvidence(),
-                gap == null ? null : gap.name(), step.getStatus().name(), MasteryPolicy.target(step.getTargetScore()),
+                gap == null ? null : gap.name(), step.getStatus().name(), target,
                 String.join(",", blockers)));
     }
 
@@ -367,7 +371,7 @@ public class MasteryServiceImpl implements MasteryService {
                 .filter(record -> students.isMemberOfClassroom(record.getStudent().getId(), classroomId))
                 .filter(record -> actor.role() == Role.ADMIN || ClassroomLearningAccess.allows(classroom, record.getLesson()))
                 .filter(record -> {
-                    if (record.getMasteryLevel() == MasteryLevel.NOT_STARTED) loadEvidence(record);
+                    loadEvidence(record);
                     return record.getMasteryLevel() != MasteryLevel.NOT_STARTED;
                 }).toList();
         records.forEach(record -> {

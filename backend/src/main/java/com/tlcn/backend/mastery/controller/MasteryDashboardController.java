@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/mastery/classrooms/{classroomId}/dashboard")
 public class MasteryDashboardController {
     public record LessonSummary(Long lessonId, String lessonName, double averageMastery, long studentsTracked,
-            long studentsNeedingReview, int gapThreshold) {}
+            long studentsNeedingReview, long studentsNeedingEvidence, int gapThreshold) {}
 
     private final MasteryService service;
 
@@ -32,6 +32,7 @@ public class MasteryDashboardController {
                         entry.getValue().stream().mapToDouble(value -> value.getMasteryScore()).average().orElse(0),
                         entry.getValue().size(),
                         entry.getValue().stream().filter(value -> value.getMasteryScore() < MasteryPolicy.GAP_THRESHOLD).count(),
+                        entry.getValue().stream().filter(value -> !value.isSufficientEvidence()).count(),
                         MasteryPolicy.GAP_THRESHOLD))
                 .toList();
     }

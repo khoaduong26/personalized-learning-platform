@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import SystemState from '../../../shared/components/ui/SystemState'
 import { getClassroomStudents, getClassrooms } from '../../classrooms/services/classroomApi'
 import LearningPathPanel from '../components/LearningPathPanel'
@@ -7,6 +7,10 @@ import { getMySession } from '../services/learningPathApi'
 import '../styles/learningpath.css'
 
 export default function TeacherLearningPathsPage({ WorkspacePage, SystemPage }) {
+  const [params] = useSearchParams()
+  const requestedClassroomId = params.get('classroomId') || ''
+  const studentId = params.get('studentId') || ''
+  const requestedStudentId = /^[1-9]\d*$/.test(studentId) ? studentId : ''
   const [teacher, setTeacher] = useState(null)
   const [classrooms, setClassrooms] = useState([])
   const [classroomId, setClassroomId] = useState('')
@@ -27,7 +31,7 @@ export default function TeacherLearningPathsPage({ WorkspacePage, SystemPage }) 
         const items = await getClassrooms()
         if (!active) return
         setClassrooms(items)
-        const firstClassroomId = String(items[0]?.id ?? '')
+        const firstClassroomId = String(items.find(item => String(item.id) === requestedClassroomId)?.id ?? items[0]?.id ?? '')
         setClassroomId(firstClassroomId)
         if (firstClassroomId) setRosterState('loading')
         setAccess('ready')
@@ -38,7 +42,7 @@ export default function TeacherLearningPathsPage({ WorkspacePage, SystemPage }) 
       if (active) setAccess(loadError.status === 401 ? 'signed-out' : loadError.status === 403 ? 'forbidden' : 'error')
     })
     return () => { active = false }
-  }, [])
+  }, [requestedClassroomId])
 
   useEffect(() => {
     if (!classroomId || access !== 'ready') return
@@ -66,10 +70,13 @@ export default function TeacherLearningPathsPage({ WorkspacePage, SystemPage }) 
     description={error || 'Hãy thử tải lại để mở danh sách lớp.'} retry={() => window.location.reload()} />
 
   const selectedClassroom = classrooms.find(item => String(item.id) === classroomId)
-  return <WorkspacePage className="teacher-learning-paths-shell" user={teacher} onLogout={() => setTeacher(null)}>
+  const classReturn = requestedClassroomId && requestedClassroomId === classroomId
+    ? `/classrooms?classroomId=${classroomId}&studentId=${requestedStudentId}&tab=plan` : '/classrooms'
+  return <WorkspacePage className="teacher-learning-paths-shell" user={teacher} onLogout={() => setTeacher(null)}
+    backTo={classReturn} backLabel="Về lớp học">
     <section className="teacher-learning-paths-heading">
       <h1>Lộ trình học sinh</h1>
-      <p>Chọn lớp và học sinh để xem các bước củng cố và tiến độ.</p>
+      <p>Chọn lớp và học sinh để xem lộ trình ôn tập. Thầy cô cũng có thể mở lộ trình này trong từng lớp học.</p>
     </section>
     {classrooms.length > 0 ? <>
       <section className="teacher-learning-paths-filter">
@@ -83,7 +90,8 @@ export default function TeacherLearningPathsPage({ WorkspacePage, SystemPage }) 
       {rosterState === 'error' && <SystemState variant="error" title="Chưa tải được danh sách học sinh" description={error}
         actions={<button type="button" className="ui-button" onClick={() => { setRosterState('loading'); setRosterRevision(value => value + 1) }}>Thử tải lại</button>} />}
       {rosterState === 'loading' ? <p className="teacher-learning-paths-state" role="status">Đang tải danh sách học sinh…</p>
-        : rosterState === 'ready' ? <LearningPathPanel key={classroomId} students={students} classroomId={classroomId} classroomName={selectedClassroom?.name || ''} />
+        : rosterState === 'ready' ? <LearningPathPanel key={classroomId} students={students} classroomId={classroomId} classroomName={selectedClassroom?.name || ''}
+          initialStudentId={classroomId === requestedClassroomId ? requestedStudentId : ''} />
           : null}
     </> : <SystemState variant="empty" title="Chưa có lớp học" description="Tạo lớp hoặc tham gia quản lý một lớp để xem lộ trình học sinh."
       actions={<Link className="ui-button ui-button--primary" to="/classrooms">Mở trang lớp học</Link>} />}

@@ -144,7 +144,31 @@ class MasteryFlowTests {
         addQuestions(5);
         submit(0, 5);
         assertEquals(MasteryLevel.BEGINNING, record().getMasteryLevel());
+        assertEquals(1, record().getEvidenceCount());
         assertEquals(GapPriority.HIGH, gap().getPriority());
+    }
+
+    @Test void blankSubmissionDoesNotCountAsEvidence() {
+        addQuestions(5);
+        submit(0, 0);
+        assertEquals(0, record().getEvidenceCount());
+        assertEquals(0, record().getDistinctQuestionCount());
+        submit(4, 5);
+        assertEquals(1, record().getEvidenceCount());
+        assertEquals(5, record().getDistinctQuestionCount());
+        assertFalse(record().isSufficientEvidence());
+        assertEquals(LearningStepStatus.IN_PROGRESS, step.getStatus());
+    }
+
+    @Test void activeStepUsesAndRecordsCurrentTargetOnCompletion() {
+        addQuestions(10);
+        step.setTargetScore(90.0);
+        submit(8, 10);
+        assertEquals(90.0, step.getTargetScore());
+        var result = submit(8, 10).getPracticeResult();
+        assertEquals(75.0, result.practiceTarget());
+        assertEquals(LearningStepStatus.COMPLETED, step.getStatus());
+        assertEquals(75.0, step.getTargetScore());
     }
 
     @Test void lowMasteryBlocksProgress() {

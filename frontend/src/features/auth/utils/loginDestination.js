@@ -18,17 +18,33 @@ const destinationRoles = new Map([
   ['/assessments', ['STUDENT', 'TEACHER', 'ADMIN']],
 ])
 
+function rolesForDestination(value) {
+  if (destinationRoles.has(value)) return destinationRoles.get(value)
+  if (typeof value !== 'string' || value.length > 200) return undefined
+  if (/^\/exercises\/steps\/[1-9]\d*$/.test(value)) return ['STUDENT']
+  const lesson = value.match(/^\/curriculum\/lessons\/[1-9]\d*(?:\?([^#]+))?$/)
+  if (!lesson) return undefined
+  if (lesson[1]) {
+    const params = new URLSearchParams(lesson[1])
+    for (const [key, id] of params) {
+      if (!['stepId', 'classroom', 'program'].includes(key) || !/^[1-9]\d*$/.test(id) || params.getAll(key).length !== 1) return undefined
+    }
+    if (!/^(?:[a-zA-Z]+=[1-9]\d*)(?:&[a-zA-Z]+=[1-9]\d*)*$/.test(lesson[1])) return undefined
+  }
+  return ['STUDENT']
+}
+
 export function loginReturnParams(params) {
   const result = new URLSearchParams()
   if (params.get('next') === 'profile') result.set('next', 'profile')
   const returnTo = params.get('returnTo')
-  if (destinationRoles.has(returnTo)) result.set('returnTo', returnTo)
+  if (rolesForDestination(returnTo)) result.set('returnTo', returnTo)
   return result
 }
 
 export function loginDestination(role, params) {
   if (params.get('next') === 'profile') return profilePathFor(role)
   const returnTo = params.get('returnTo')
-  if (destinationRoles.get(returnTo)?.includes(role)) return returnTo
+  if (rolesForDestination(returnTo)?.includes(role)) return returnTo
   return workspaceByRole[role]?.to || '/'
 }
