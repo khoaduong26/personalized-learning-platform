@@ -300,7 +300,9 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     private boolean isQuestionInUse(Long questionId) {
-        return assessments.existsByQuestions_Id(questionId) || attempts.existsByAnswers_Question_Id(questionId);
+        return assessments.existsByQuestions_Id(questionId) || attempts.existsByAnswers_Question_Id(questionId)
+                || attempts.existsByAssignedQuestions_Id(questionId)
+                || questions.isAttachedToStep(questionId);
     }
 
     private Question newQuestion(String kind) {
@@ -405,13 +407,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         List<AssessmentAttempt> found = attempts.findByStudentIdOrderByStartedAtDesc(studentId);
         if (actor.role() == Role.TEACHER || (actor.role() == Role.ADMIN && requestedClassroomId != null)) {
             List<Long> classroomIds = teacherClassrooms.stream().map(Classroom::getId).toList();
-            found = found.stream().filter(attempt -> {
-                if (attempt.getLearningStep() != null)
-                    return attempt.getLearningStep().getPath().getClassroom() != null
-                            && classroomIds.contains(attempt.getLearningStep().getPath().getClassroom().getId());
-                return attempt.getAssessment() != null && attempt.getAssessment().getClassrooms().stream()
-                        .anyMatch(assigned -> classroomIds.contains(assigned.getId()));
-            }).toList();
+            found = found.stream().filter(attempt -> attempt.getClassroom() != null
+                    && classroomIds.contains(attempt.getClassroom().getId())).toList();
         }
         return found;
     }

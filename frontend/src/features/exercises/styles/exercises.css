@@ -101,3 +101,11 @@
 .exercise-result-score h2 { margin: 0; }
 .exercise-result-score strong { font-size: clamp(1.1rem, 3vw, 1.6rem); }
 .exercise-page .exercise-actions { flex-wrap: wrap; }
+
+.exercise-save-status { padding: 10px 14px; border-inline-start: 3px solid var(--color-border-control); background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 1rem; line-height: 1.5; }
+.exercise-leave-dialog { box-sizing: border-box; width: min(460px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--color-border-control); border-radius: 16px; background: var(--color-surface); color: var(--color-text); }
+.exercise-leave-dialog::backdrop { background: #30203b66; }
+.exercise-leave-dialog h2 { margin: 0; font-size: 1.4rem; }
+.exercise-leave-dialog p { line-height: 1.6; }
+.exercise-leave-dialog .exercise-actions { justify-content: flex-start; }
+.exercise-leave-dialog :is(button, a):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }

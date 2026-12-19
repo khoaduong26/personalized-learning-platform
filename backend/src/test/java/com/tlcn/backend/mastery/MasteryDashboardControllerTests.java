@@ -18,7 +18,7 @@ class MasteryDashboardControllerTests {
     private final MasteryDashboardController controller = new MasteryDashboardController(service);
 
     @Test
-    void dashboardGroupsByLessonAndCountsScoresBelowSeventyForReview() {
+    void dashboardCountsLowScoresAndInsufficientEvidenceSeparately() {
         Lesson lesson = mock(Lesson.class);
         when(lesson.getId()).thenReturn(22L);
         when(lesson.getName()).thenReturn("Cộng có nhớ trong phạm vi 100");
@@ -35,12 +35,14 @@ class MasteryDashboardControllerTests {
         assertEquals(70.0, result.get(0).averageMastery());
         assertEquals(2L, result.get(0).studentsTracked());
         assertEquals(1L, result.get(0).studentsNeedingReview());
+        assertEquals(1L, result.get(0).studentsNeedingEvidence());
     }
 
     private KnowledgeMastery mastery(Lesson lesson, double score) {
         KnowledgeMastery record = new KnowledgeMastery();
         record.setLesson(lesson);
         record.setMasteryScore(score);
+        record.setEvidence(score >= 75 ? 1 : 2, 5);
         return record;
     }
 }

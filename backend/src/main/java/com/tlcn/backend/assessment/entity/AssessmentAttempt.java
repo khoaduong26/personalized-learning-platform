@@ -1,6 +1,7 @@
 package com.tlcn.backend.assessment.entity;
 
 import com.tlcn.backend.user.entity.Student;
+import com.tlcn.backend.classroom.entity.Classroom;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,10 +26,28 @@ public class AssessmentAttempt {
     @JoinColumn(name = "student_id")
     private Student student;
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "classroom_id")
+    private Classroom classroom;
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "learning_step_id")
     private com.tlcn.backend.learningpath.entity.LearningStep learningStep;
     @OneToMany(mappedBy = "attempt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StudentAnswer> answers = new ArrayList<>();
+
+    // Question versions referenced by a submitted or running attempt must remain immutable.
+    @ManyToMany
+    @JoinTable(name = "attempt_questions", joinColumns = @JoinColumn(name = "attempt_id"),
+            inverseJoinColumns = @JoinColumn(name = "question_id"),
+            uniqueConstraints = @UniqueConstraint(columnNames = { "attempt_id", "question_id" }))
+    @OrderColumn(name = "display_order")
+    private List<Question> assignedQuestions = new ArrayList<>();
+
+    @Embedded
+    private PracticeResult practiceResult;
+
+    public List<Question> getAssignedQuestions() { return assignedQuestions; }
+    public PracticeResult getPracticeResult() { return practiceResult; }
+    public void setPracticeResult(PracticeResult value) { practiceResult = value; }
 
     public AssessmentAttempt() {
     }
@@ -77,6 +96,9 @@ public class AssessmentAttempt {
     public void setStudent(Student value) {
         student = value;
     }
+
+    public Classroom getClassroom() { return classroom; }
+    public void setClassroom(Classroom value) { classroom = value; }
 
     public com.tlcn.backend.learningpath.entity.LearningStep getLearningStep() {
         return learningStep;

@@ -9,8 +9,9 @@ export default function PageBack({ to, label = 'Về trang chủ', className = '
   const classes = `ui-button page-back ${className}`.trim()
   const arrow = <Icon name="arrow" className="page-back-arrow" />
 
+  if (to) return <Link className={classes} to={to}>{arrow}{label}</Link>
   if (hasPreviousPage) {
     return <button type="button" className={classes} onClick={() => navigate(-1)}>{arrow}Quay lại trang trước</button>
   }
-  return to ? <Link className={classes} to={to} replace>{arrow}{label}</Link> : null
+  return <Link className={classes} to="/">{arrow}{label}</Link>
 }

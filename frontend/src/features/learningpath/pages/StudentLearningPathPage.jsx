@@ -1,3 +1,4 @@
+import { masteryDefaults } from '../../../shared/utils/mastery'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Field from '../../../shared/components/ui/Field'
@@ -17,6 +18,7 @@ export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
   const [selectedClassroomId, setSelectedClassroomId] = useState('')
   const [state, setState] = useState('loading')
   const [revision, setRevision] = useState(0)
+  const [exerciseRevision, setExerciseRevision] = useState(0)
 
   useEffect(() => {
     document.title = 'Lộ trình của em · EduLearn'
@@ -56,7 +58,7 @@ export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
       .then(items => { if (active) setExercisesByStep(previous => ({ ...previous, [nextStepId]: { items } })) })
       .catch(() => { if (active) setExercisesByStep(previous => ({ ...previous, [nextStepId]: { error: true } })) })
     return () => { active = false }
-  }, [nextStepId, revision])
+  }, [nextStepId, revision, exerciseRevision])
 
   function retry() {
     setState('loading')
@@ -84,7 +86,7 @@ export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
       <div><p>Bước đang học</p><h2 id="student-next-title">{nextStep.lessonName}</h2>
         {nextStep.targetScore != null && <p>Mục tiêu luyện tập {nextStep.targetScore}%</p>}
       </div>
-      <a className="ui-button" href={`#learning-step-${nextStep.id}`}>Xem bước này</a>
+      {nextStep.lessonId && <Link className="ui-button ui-button--primary" to={`/curriculum/lessons/${nextStep.lessonId}?stepId=${nextStep.id}`}>Mở bài học</Link>}
     </section>}
     {state === 'error' && <div className="ui-card student-learning-card">
       <SystemState variant="error" title="Chưa tải được lộ trình" description="Em có thể thử tải lại ngay tại đây."
@@ -95,6 +97,7 @@ export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
       <div className="learning-path-progress student-progress" role="progressbar" aria-labelledby="student-progress-title" aria-valuenow={currentPath.progress.percentage}>
         <span style={{ width: `${currentPath.progress.percentage}%` }} />
       </div>
+      <p>Các bước dưới đây được xếp theo thứ tự ôn tập của em.</p>
       <div className="student-learning-topics" aria-label="Các chủ đề cần học lại">
         {topicGroups.map((group, index) => <details className="student-learning-topic" key={group.id}
           open={group.steps.some(step => step.status === 'IN_PROGRESS') || (!currentPath.steps.some(step => step.status === 'IN_PROGRESS') && index === 0)}>
@@ -106,6 +109,7 @@ export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
             <article>
               <div className="student-step-heading">
                 <div>
+                  <span className="student-step-order">Bước {step.order}</span>
                   <span className="ui-badge" data-tone={step.status === 'COMPLETED' ? 'success' : undefined}>{stepLabels[step.status] ?? stepLabels.LOCKED}</span>
                   <h3>{step.lessonName}</h3>
                 </div>
@@ -113,15 +117,20 @@ export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
               {step.lessonDescription && <p>{step.lessonDescription}</p>}
               {step.status === 'LOCKED' && <p>Bài luyện tập mở sau khi em học xong bước trước. Em vẫn có thể xem nội dung để ôn bài.</p>}
               {step.lessonId && <div className="student-step-actions">
-                <Link className="ui-button" to={`/curriculum/lessons/${step.lessonId}?stepId=${step.id}`}>Xem bài học chi tiết</Link>
+                <Link className="ui-button" to={`/curriculum/lessons/${step.lessonId}?stepId=${step.id}`}>Mở bài học</Link>
               </div>}
               {step.status === 'IN_PROGRESS' && <>
                 {step.targetScore != null && <p>Mục tiêu của bài này là đạt {step.targetScore}%.</p>}
+                <p>Để xác nhận, em cần ít nhất {step.minValidAttempts ?? masteryDefaults.minValidAttempts} lượt đánh giá và trả lời {step.minDistinctQuestions ?? masteryDefaults.minDistinctQuestions} câu khác nhau trong bài học này.</p>
                 {exercisesByStep[step.id]?.items?.length === 0 && <p>Thầy cô chưa giao bài luyện tập cho bước này. Em có thể xem lại bài học.</p>}
+                {!exercisesByStep[step.id] && <p role="status">Đang xem bài luyện tập…</p>}
+                {exercisesByStep[step.id]?.error && <p role="alert">Chưa xem được bài luyện tập.</p>}
                 <div className="student-step-actions">
-                  {exercisesByStep[step.id]?.items?.length !== 0 && <Link className="ui-button ui-button--primary" to={`/exercises/steps/${step.id}`}>
-                    {exercisesByStep[step.id]?.error ? 'Thử mở bài luyện tập' : 'Mở bài luyện tập'}
-                  </Link>}
+                  {exercisesByStep[step.id]?.items?.length > 0 && <Link className="ui-button ui-button--primary" to={`/exercises/steps/${step.id}`}>Mở bài luyện tập</Link>}
+                  {exercisesByStep[step.id]?.error && <button className="ui-button" type="button" onClick={() => {
+                    setExercisesByStep(previous => ({ ...previous, [step.id]: null }))
+                    setExerciseRevision(value => value + 1)
+                  }}>Thử lại</button>}
                 </div>
               </>}
             </article>

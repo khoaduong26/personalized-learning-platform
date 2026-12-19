@@ -13,6 +13,7 @@ import com.tlcn.backend.assessment.repository.AssessmentRepository;
 import com.tlcn.backend.assessment.repository.AssessmentAttemptRepository;
 import com.tlcn.backend.assessment.entity.Question;
 import com.tlcn.backend.learningpath.repository.LearningStepRepository;
+import com.tlcn.backend.learningpath.entity.LearningPathStatus;
 import com.tlcn.backend.mastery.repository.KnowledgeGapRepository;
 import com.tlcn.backend.mastery.repository.KnowledgeMasteryRepository;
 import com.tlcn.backend.mastery.repository.StudentErrorRepository;
@@ -21,14 +22,18 @@ import com.tlcn.backend.academic.service.AcademicConflictException;
 import com.tlcn.backend.academic.service.AcademicNotFoundException;
 import com.tlcn.backend.academic.service.LessonService;
 import com.tlcn.backend.academic.service.CurriculumAccessService;
+import com.tlcn.backend.academic.service.ClassroomLearningAccess;
 import com.tlcn.backend.academic.service.LessonImageStorage;
 import com.tlcn.backend.config.AcademicRedisCache;
 import com.tlcn.backend.academic.util.LessonImageFile;
 import com.tlcn.backend.user.dto.UserSummary;
 import com.tlcn.backend.user.entity.Role;
+import com.tlcn.backend.user.repository.StudentRepository;
 import java.util.List;
 import java.net.URI;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -40,6 +45,7 @@ public class LessonServiceImpl implements LessonService {
     private final AssessmentRepository assessments;
     private final AssessmentAttemptRepository attempts;
     private final LearningStepRepository learningSteps;
+    private final StudentRepository students;
     private final KnowledgeMasteryRepository mastery;
     private final KnowledgeGapRepository gaps;
     private final StudentErrorRepository studentErrors;
@@ -49,7 +55,7 @@ public class LessonServiceImpl implements LessonService {
 
     public LessonServiceImpl(LessonRepository repository, TopicRepository topics,
             QuestionRepository questions, AssessmentRepository assessments, AssessmentAttemptRepository attempts,
-            LearningStepRepository learningSteps,
+            LearningStepRepository learningSteps, StudentRepository students,
             KnowledgeMasteryRepository mastery, KnowledgeGapRepository gaps,
             StudentErrorRepository studentErrors, LessonImageStorage imageStorage,
             CurriculumAccessService curriculumAccess, AcademicRedisCache cache) {
@@ -59,6 +65,7 @@ public class LessonServiceImpl implements LessonService {
         this.assessments = assessments;
         this.attempts = attempts;
         this.learningSteps = learningSteps;
+        this.students = students;
         this.mastery = mastery;
         this.gaps = gaps;
         this.studentErrors = studentErrors;
@@ -80,6 +87,24 @@ public class LessonServiceImpl implements LessonService {
     public LessonResponse get(Long id, UserSummary actor) {
         Lesson lesson = requireLesson(id, actor);
         return cache.get("lesson:" + id, LessonResponse.class, () -> response(lesson));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public LessonResponse getForStep(Long id, Long stepId, UserSummary actor) {
+        if (actor == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        if (actor.role() != Role.STUDENT) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var missing = new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài học.");
+        var step = learningSteps.findById(stepId).orElseThrow(() -> missing);
+        var path = step.getPath();
+        var classroom = path.getClassroom();
+        var lesson = step.getLesson();
+        if (path.getStatus() == LearningPathStatus.DELETED || !actor.id().equals(path.getStudent().getId())
+                || classroom == null || !students.isMemberOfClassroom(actor.id(), classroom.getId())
+                || lesson == null || !id.equals(lesson.getId()) || !ClassroomLearningAccess.allows(classroom, lesson)) {
+            throw missing;
+        }
+        return response(lesson);
     }
 
     @Override

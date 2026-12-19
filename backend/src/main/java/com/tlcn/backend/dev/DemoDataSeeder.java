@@ -1,5 +1,6 @@
 package com.tlcn.backend.dev;
 
+import com.tlcn.backend.mastery.service.MasteryPolicy;
 import com.tlcn.backend.academic.entity.Lesson;
 import com.tlcn.backend.academic.entity.Subject;
 import com.tlcn.backend.academic.entity.Topic;
@@ -156,6 +157,7 @@ public class DemoDataSeeder implements CommandLineRunner {
 
         AssessmentAttempt attempt = new AssessmentAttempt();
         attempt.setAssessment(assessment);
+        attempt.setClassroom(classroom);
         attempt.setStudent(an);
         attempt.setStatus(AttemptStatus.SUBMITTED);
         attempt.setSubmittedAt(Instant.now());
@@ -164,17 +166,17 @@ public class DemoDataSeeder implements CommandLineRunner {
         attempt.addAnswer(answer(q3, true, 5, "25", null));
         attempt = attempts.save(attempt);
 
-        addMastery(an, addition, 82, MasteryLevel.PROFICIENT, 0.8);
-        addMastery(an, subtraction, 62, MasteryLevel.DEVELOPING, 0.6);
-        addMastery(an, wordProblem, 90, MasteryLevel.MASTERED, 0.8);
-        KnowledgeMastery binhAddition = addMastery(binh, addition, 38, MasteryLevel.BEGINNING, 0.4);
-        addMastery(binh, subtraction, 55, MasteryLevel.DEVELOPING, 0.4);
+        addMastery(an, classroom, addition, 82, MasteryLevel.PROFICIENT, 0.8);
+        addMastery(an, classroom, subtraction, 62, MasteryLevel.DEVELOPING, 0.6);
+        addMastery(an, classroom, wordProblem, 90, MasteryLevel.MASTERED, 0.8);
+        KnowledgeMastery binhAddition = addMastery(binh, classroom, addition, 38, MasteryLevel.BEGINNING, 0.4);
+        addMastery(binh, classroom, subtraction, 55, MasteryLevel.DEVELOPING, 0.4);
 
-        addGap(an, subtraction, GapPriority.MEDIUM,
+        addGap(an, classroom, subtraction, GapPriority.MEDIUM,
                 "Còn nhầm thao tác mượn khi trừ qua chục.", GapStatus.IDENTIFIED);
-        addGap(binh, addition, GapPriority.HIGH,
+        addGap(binh, classroom, addition, GapPriority.HIGH,
                 "Chưa cộng phần nhớ vào hàng chục sau khi cộng hàng đơn vị.", GapStatus.IN_REMEDIATION);
-        addGap(binh, subtraction, GapPriority.MEDIUM,
+        addGap(binh, classroom, subtraction, GapPriority.MEDIUM,
                 "Cần thực hành mượn một chục khi trừ qua chục.", GapStatus.IN_REMEDIATION);
 
         MasteryHistory history = new MasteryHistory();
@@ -195,6 +197,7 @@ public class DemoDataSeeder implements CommandLineRunner {
 
         LearningPath path = new LearningPath();
         path.setStudent(binh);
+        path.setClassroom(classroom);
         path.setVersion(1);
         path.setUpdatedAt(Instant.now());
         LearningStep firstStep = step(path, 1, LearningStepStatus.IN_PROGRESS, addition);
@@ -287,10 +290,11 @@ public class DemoDataSeeder implements CommandLineRunner {
         return answer;
     }
 
-    private KnowledgeMastery addMastery(Student student, Lesson lesson, double score,
+    private KnowledgeMastery addMastery(Student student, Classroom classroom, Lesson lesson, double score,
             MasteryLevel level, double confidence) {
         KnowledgeMastery value = new KnowledgeMastery();
         value.setStudent(student);
+        value.setClassroom(classroom);
         value.setLesson(lesson);
         value.setMasteryScore(score);
         value.setMasteryLevel(level);
@@ -299,9 +303,10 @@ public class DemoDataSeeder implements CommandLineRunner {
         return mastery.save(value);
     }
 
-    private void addGap(Student student, Lesson lesson, GapPriority priority, String cause, GapStatus status) {
+    private void addGap(Student student, Classroom classroom, Lesson lesson, GapPriority priority, String cause, GapStatus status) {
         KnowledgeGap gap = new KnowledgeGap();
         gap.setStudent(student);
+        gap.setClassroom(classroom);
         gap.setLesson(lesson);
         gap.setPriority(priority);
         gap.setRootCause(cause);
@@ -314,7 +319,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         step.setPath(path);
         step.setStepOrder(order);
         step.setStatus(status);
-        step.setTargetScore(70.0);
+        step.setTargetScore((double) MasteryPolicy.STEP_TARGET_SCORE);
         step.setLesson(lesson);
         return step;
     }

@@ -1,9 +1,11 @@
 package com.tlcn.backend.assessment.controller;
 
 import com.tlcn.backend.assessment.dto.AnswerRequest;
+import com.tlcn.backend.assessment.dto.QuestionView;
 import com.tlcn.backend.assessment.entity.*;
 import com.tlcn.backend.assessment.service.AssessmentService;
 import com.tlcn.backend.assessment.service.AttemptService;
+import com.tlcn.backend.assessment.service.AssessmentReviewPolicy;
 import com.tlcn.backend.user.dto.UserSummary;
 import jakarta.validation.Valid;
 import java.time.Instant;
@@ -19,14 +21,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class AttemptController {
     public record AttemptResult(Long id, Long assessmentId, String assessmentTitle, Long learningStepId, Long studentId,
             String studentName, String status, Instant startedAt, Instant submittedAt,
-            double totalScore, double maxScore) {
+            double totalScore, double maxScore, PracticeResult practiceResult) {
         static AttemptResult from(AssessmentAttempt a, List<Question> questions) {
             double max = questions.stream().mapToDouble(Question::getScore).sum();
             return new AttemptResult(a.getId(), a.getAssessment() == null ? null : a.getAssessment().getId(),
                     a.getAssessment() == null ? null : a.getAssessment().getTitle(),
                     a.getLearningStep() == null ? null : a.getLearningStep().getId(),
                     a.getStudent().getId(), a.getStudent().getFullName(), a.getStatus().name(), a.getStartedAt(),
-                    a.getSubmittedAt(), a.getStatus() == AttemptStatus.SUBMITTED ? a.totalScore() : 0, max);
+                    a.getSubmittedAt(), a.getStatus() == AttemptStatus.SUBMITTED ? a.totalScore() : 0, max, a.getPracticeResult());
         }
     }
 
@@ -34,7 +36,7 @@ public class AttemptController {
             double score, double awardedScore, List<String> submitted, List<String> expected, String explanation) {
     }
 
-    public record AssessmentResult(AttemptResult attempt, List<AnswerDetail> answers) {
+    public record AssessmentResult(AttemptResult attempt, List<AnswerDetail> answers, boolean answersRevealed) {
     }
 
     public record AnswerDraft(Long questionId, List<Long> selectedOptionIds, List<String> blankAnswers,
@@ -43,10 +45,12 @@ public class AttemptController {
 
     private final AttemptService attempts;
     private final AssessmentService assessments;
+    private final AssessmentReviewPolicy reviewPolicy;
 
-    public AttemptController(AttemptService attempts, AssessmentService assessments) {
+    public AttemptController(AttemptService attempts, AssessmentService assessments, AssessmentReviewPolicy reviewPolicy) {
         this.attempts = attempts;
         this.assessments = assessments;
+        this.reviewPolicy = reviewPolicy;
     }
 
     @PostMapping("/assessments/{assessmentId}/attempts")
@@ -63,6 +67,12 @@ public class AttemptController {
     public AttemptResult startExercise(@PathVariable Long stepId, @AuthenticationPrincipal UserSummary actor) {
         AssessmentAttempt attempt = attempts.startExercise(stepId, actor);
         return AttemptResult.from(attempt, attempts.questionsForAttempt(attempt));
+    }
+
+    @GetMapping("/attempts/{id}/questions")
+    @Transactional
+    public List<QuestionView> questions(@PathVariable Long id, @AuthenticationPrincipal UserSummary actor) {
+        return attempts.assignedQuestions(id, actor).stream().map(QuestionView::from).toList();
     }
 
     @PutMapping("/attempts/{id}/answers")
@@ -123,6 +133,7 @@ public class AttemptController {
         AssessmentAttempt attempt = attempts.get(id, actor);
         if (attempt.getStatus() != AttemptStatus.SUBMITTED)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Kết quả sẽ hiển thị sau khi nộp bài.");
+        boolean reveal = reviewPolicy.mayReveal(attempt, actor);
         Map<Long, StudentAnswer> saved = new HashMap<>();
         attempt.getAnswers().forEach(answer -> saved.put(answer.getQuestion().getId(), answer));
         List<Question> questions = attempts.questionsForAttempt(attempt);
@@ -156,9 +167,9 @@ public class AttemptController {
                         "Không hỗ trợ dạng câu hỏi của bài làm này.");
             }
             return new AnswerDetail(question.getId(), question.getContent(), kind, answer != null && answer.isCorrect(),
-                    question.getScore(), answer == null ? 0 : answer.score(), submitted, expected,
-                    question.getExplanation());
+                    question.getScore(), answer == null ? 0 : answer.score(), submitted, reveal ? expected : List.of(),
+                    reveal ? question.getExplanation() : null);
         }).toList();
-        return new AssessmentResult(AttemptResult.from(attempt, questions), details);
+        return new AssessmentResult(AttemptResult.from(attempt, questions), details, reveal);
     }
 }

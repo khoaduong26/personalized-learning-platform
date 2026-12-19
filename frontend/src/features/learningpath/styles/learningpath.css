@@ -191,3 +191,22 @@
 .student-next-step p { margin: 0; color: var(--color-text-secondary); }
 .student-learning-steps > li { scroll-margin-top: 6rem; }
 .student-learning-steps > li:target { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+
+.student-step-order { display: inline-block; margin-inline-end: 8px; color: var(--color-text-secondary); font-size: .875rem; font-weight: 700; }
+.learning-path-context-link, .learning-path-results-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text); font-size: .9375rem; text-decoration: underline; text-underline-offset: .2em; }
+.learning-path-explanation, .learning-path-heading p { color: var(--color-text-secondary); font-size: .9375rem; line-height: 1.55; }
+.learning-path-toolbar { flex-wrap: wrap; }
+.learning-path-toolbar p { color: var(--color-text-secondary); font-size: .9375rem; }
+.learning-path-toolbar button, .learning-path-ai-button, .learning-path-manual-button,
+.learning-path-manual-add, .learning-path-manual-cancel, .learning-path-manual-remove, .learning-path-delete-button {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: .9375rem;
+}
+.learning-path-heading label, .learning-path-heading select, .learning-path-steps strong,
+.learning-path-steps small, .learning-path-steps em, .learning-path-card > p { font-size: .9375rem; }
+.learning-path-heading select { min-height: 44px; }
+.learning-path-step-actions { gap: 10px; }
+.learning-path-panel :is(a, button, select):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.learning-path-heading { align-items: flex-start; }
+.learning-path-heading h3 { color: var(--color-text); font-size: 1.25rem; }

@@ -1,6 +1,7 @@
 package com.tlcn.backend.notification;
 
 import com.tlcn.backend.user.dto.UserSummary;
+import com.tlcn.backend.auth.service.LoginTokenService;
 import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,14 +21,16 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(NotificationWebSocketHandler.class);
     private final ConcurrentHashMap<Long, Set<WebSocketSession>> sessions = new ConcurrentHashMap<>();
     private final JsonMapper mapper;
+    private final LoginTokenService tokens;
 
-    public NotificationWebSocketHandler(JsonMapper mapper) {
+    public NotificationWebSocketHandler(JsonMapper mapper, LoginTokenService tokens) {
         this.mapper = mapper;
+        this.tokens = tokens;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
-        UserSummary user = authenticatedUser(session);
+        UserSummary user = liveUser(session);
         if (user != null) {
             sessions.computeIfAbsent(user.id(), ignored -> new CopyOnWriteArraySet<>()).add(session);
             return;
@@ -67,7 +70,13 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
             try {
                 synchronized (session) {
                     if (session.isOpen()) {
-                        session.sendMessage(new TextMessage(payload));
+                        UserSummary user = liveUser(session);
+                        if (user == null || !user.id().equals(userId)) {
+                            session.close(CloseStatus.POLICY_VIOLATION);
+                            userSessions.remove(session);
+                        } else {
+                            session.sendMessage(new TextMessage(payload));
+                        }
                     } else {
                         removeSession(session);
                     }
@@ -99,5 +108,18 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
             return user;
         }
         return null;
+    }
+
+    private UserSummary liveUser(WebSocketSession session) {
+        Object token = session.getAttributes().get(NotificationHandshakeInterceptor.TOKEN_ATTRIBUTE);
+        if (!(token instanceof String value)) return null;
+        try {
+            UserSummary user = tokens.authenticate(value).orElse(null);
+            UserSummary principal = authenticatedUser(session);
+            return user != null && principal != null && user.id().equals(principal.id()) ? user : null;
+        } catch (RuntimeException exception) {
+            log.warn("Could not validate notification session.");
+            return null;
+        }
     }
 }

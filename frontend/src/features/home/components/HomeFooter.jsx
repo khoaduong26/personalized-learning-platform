@@ -4,17 +4,17 @@ import Icon from '../../../shared/components/ui/Icon'
 
 const guides = [
   { title: 'Dành cho học sinh', description: 'Đăng nhập để xem lộ trình của em và bài kiểm tra thầy cô giao. Em cũng có thể thử bài Toán ngay trên trang chủ.' },
-  { id: 'huong-dan-giao-vien', title: 'Dành cho giáo viên', description: 'Mở Lớp học để xem tiến độ, Kiểm tra để giao bài và Duyệt bài tập để xem đề xuất.' },
+  { id: 'huong-dan-giao-vien', title: 'Hướng dẫn cho thầy cô', description: 'Sau khi đăng nhập, mở Lớp học để xem học sinh và tiến độ. Mở Kiểm tra để giao bài, hoặc Duyệt bài tập để xem câu hỏi chờ duyệt.' },
   { title: 'Câu hỏi thường gặp', description: 'Em có thể luyện thử mà không cần tài khoản. Kết quả luyện thử không được lưu.' },
 ]
 
 const policies = [
-  { id: 'footer-privacy', title: 'Bảo mật & dữ liệu học sinh', description: 'Chính sách bảo mật và bảo vệ dữ liệu học sinh chưa được công bố.' },
+  { id: 'footer-privacy', title: 'Bảo mật & dữ liệu học sinh', description: 'Chính sách bảo mật và bảo vệ dữ liệu học sinh chưa được công bố. Phụ huynh và học sinh có thể hỏi giáo viên phụ trách trước khi cung cấp thông tin.' },
   { id: 'footer-terms', title: 'Điều khoản sử dụng', description: 'Điều khoản sử dụng đang được chuẩn bị.' },
   { id: 'footer-ai', title: 'Vai trò của AI', description: 'AI hỗ trợ phân tích và gợi ý bài học. Giáo viên xem xét và duyệt bài tập trước khi học sinh sử dụng.' },
 ]
 
-export default function HomeFooter() {
+export default function HomeFooter({ user }) {
   const { hash, key } = useLocation()
   const teacherGuide = useRef(null)
   const year = new Intl.DateTimeFormat('vi-VN', { year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
@@ -52,6 +52,9 @@ export default function HomeFooter() {
                 >
                   <summary>{title}</summary>
                   <p>{description}</p>
+                  {id === 'huong-dan-giao-vien' && <Link className="footer-link" to={user?.role === 'TEACHER' ? '/classrooms' : '/login?returnTo=%2Fclassrooms'}>
+                    {user?.role === 'TEACHER' ? 'Mở lớp học' : user ? 'Chuyển sang tài khoản giáo viên' : 'Đăng nhập bằng tài khoản giáo viên'}
+                  </Link>}
                 </details>
               ))}
             </div>

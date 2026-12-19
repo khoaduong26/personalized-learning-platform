@@ -162,6 +162,10 @@
   background: var(--color-primary);
 }
 
+.site-mobile-register, .home-account-mobile-label { display: none; }
+.site-session-status { color: var(--color-text-secondary); font-size: var(--text-sm); }
+button.site-session-status { min-height: var(--control-height); border: 1px solid var(--color-border-control); border-radius: var(--radius-md); background: var(--color-surface); padding-inline: var(--space-3); cursor: pointer; }
+
 .site-header :is(a, button, summary):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -173,23 +177,26 @@
 
 @media (max-width: 1199px) {
   .site-header > .home-header-inner {
+    position: relative;
     flex-wrap: wrap;
     gap: var(--space-2);
   }
 
-  .site-menu-toggle { display: inline-flex; }
+  .site-menu-toggle { display: inline-flex; order: 2; }
+  .site-header .home-brand { order: 0; margin-inline-end: auto; }
 
   .site-header-navigation {
+    display: contents;
+  }
+
+  .site-header-navigation > nav {
     display: none;
+    order: 3;
     flex: 1 0 100%;
     padding-block: var(--space-2);
     border-top: 1px solid var(--color-border);
   }
-
-  .site-header-navigation[data-expanded="true"] {
-    display: grid;
-    gap: var(--space-2);
-  }
+  .site-header-navigation[data-expanded="true"] > nav { display: block; }
 
   .site-nav-links {
     display: grid;
@@ -198,23 +205,52 @@
   }
 
   .site-header .home-account-actions {
-    position: relative;
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--color-border);
+    order: 1;
   }
 
-  .site-header .notification-center { position: static; margin: 0; }
+  .site-header .home-account-menu, .site-header .notification-center { position: static; }
+  .site-header .notification-center { margin: 0; }
 
   .site-header .notification-popover {
-    top: calc(100% + var(--space-2));
+    top: calc(100% + 4px);
     right: 0;
-    width: min(100%, 360px);
+    width: min(360px, calc(100vw - 24px));
+    max-width: 100%;
+    z-index: 51;
   }
 
   .site-header .home-account-dropdown {
+    top: calc(100% + 4px);
     right: 0;
     transform: none;
+    max-width: 100%;
+    z-index: 51;
   }
+}
+
+@media (max-width: 600px) {
+  .site-header > .home-header-inner { position: relative; }
+  .site-header .home-account-menu, .site-header .notification-center { position: static; }
+  .site-header .home-account-dropdown, .site-header .notification-popover {
+    top: calc(100% + 4px);
+    right: 0;
+    max-width: 100%;
+    z-index: 51;
+  }
+  .site-header .home-account-label, .site-header .home-account-chevron,
+  .site-header .home-button-small { display: none; }
+  .site-header .home-account-mobile-label, .site-header .site-mobile-register { display: block; }
+  .site-header .home-account-menu summary { padding: 6px 9px; }
+  .site-header .home-account-menu summary .home-account-avatar { display: none; }
+  .site-header .home-account-dropdown { right: 0; transform: none; }
+  .site-header .home-brand { font-size: 18px; }
+  .site-header .brand-symbol { width: 34px; height: 34px; }
+  .site-header .home-account-actions > .home-text-link { padding-inline: 4px; }
+}
+
+@media (max-width: 370px) {
+  .site-header .site-menu-toggle svg { display: none; }
+  .site-header > .home-header-inner { gap: 5px; }
 }
 
 @media (min-width: 600px) and (max-width: 1199px) {

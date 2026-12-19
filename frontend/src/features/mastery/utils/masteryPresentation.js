@@ -1,5 +1,5 @@
 const masteryLevels = {
-  NOT_STARTED: 'Chưa đánh giá',
+  NOT_STARTED: 'Chưa có dữ liệu',
   BEGINNING: 'Bắt đầu',
   DEVELOPING: 'Đang phát triển',
   PROFICIENT: 'Thành thạo',
@@ -12,8 +12,21 @@ const gapStatuses = {
   RESOLVED: 'Đã củng cố',
 }
 
-export function masteryLevelLabel(level) {
+const gapPriorities = { HIGH: 'Cao', MEDIUM: 'Trung bình', LOW: 'Thấp' }
+
+export function formatMasteryScore(score) {
+  return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(Number(score))
+}
+
+export function masteryLevelLabel(level, sufficientEvidence) {
+  if (sufficientEvidence === false && ['BEGINNING', 'DEVELOPING', 'PROFICIENT', 'MASTERED'].includes(level)) {
+    return masteryLevels[level] + ' (ước lượng tạm thời)'
+  }
   return masteryLevels[level] || 'Chưa xác định'
+}
+
+export function gapPriorityLabel(priority) {
+  return gapPriorities[priority] || 'Chưa xác định'
 }
 
 export function gapStatusLabel(status) {
@@ -25,11 +38,16 @@ export function openGapCount(gaps) {
 }
 
 export function triggerSourceLabel(source) {
-  if (!source) return 'Lần đánh giá'
-  if (source.startsWith('ASSESSMENT_')) return `Bài kiểm tra ${source.slice('ASSESSMENT_'.length)}`
-  if (source.startsWith('LEARNING_STEP_')) {
-    const match = source.match(/^LEARNING_STEP_(\d+)_ATTEMPT_(\d+)$/)
-    return match ? `Luyện tập bước ${match[1]} · lượt ${match[2]}` : `Luyện tập ${source.slice('LEARNING_STEP_'.length)}`
-  }
-  return source
+  if (source?.startsWith('ASSESSMENT_')) return 'Bài kiểm tra'
+  if (source?.startsWith('LEARNING_STEP_')) return 'Bài luyện tập'
+  return 'Lần đánh giá'
+}
+
+export function historyScoreLabel(oldScore, newScore) {
+  const current = formatMasteryScore(newScore) + '/100'
+  if (oldScore == null) return 'Điểm ban đầu ' + current
+  const previous = formatMasteryScore(oldScore)
+  if (previous === formatMasteryScore(newScore)) return 'Điểm không đổi ' + current
+  const increased = Number(newScore) > Number(oldScore)
+  return 'Điểm ' + (increased ? 'tăng' : 'giảm') + ' từ ' + previous + '/100 ' + (increased ? 'lên ' : 'xuống ') + current
 }

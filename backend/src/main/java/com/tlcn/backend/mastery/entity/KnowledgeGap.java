@@ -1,6 +1,7 @@
 package com.tlcn.backend.mastery.entity;
 
 import com.tlcn.backend.academic.entity.Lesson;
+import com.tlcn.backend.classroom.entity.Classroom;
 import com.tlcn.backend.user.entity.Student;
 import jakarta.persistence.*;
 import java.time.Instant;
@@ -17,6 +18,9 @@ public class KnowledgeGap {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "lesson_id")
     private Lesson lesson;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "classroom_id")
+    private Classroom classroom;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private GapPriority priority;
@@ -50,6 +54,9 @@ public class KnowledgeGap {
     public void setLesson(Lesson value) {
         lesson = value;
     }
+
+    public Classroom getClassroom() { return classroom; }
+    public void setClassroom(Classroom value) { classroom = value; }
 
     public GapPriority getPriority() {
         return priority;

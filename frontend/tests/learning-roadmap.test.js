@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createServer } from 'vite'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 let server
 let request
@@ -79,6 +81,9 @@ test('review decisions gate practice; manual fallback and saved answers reach th
   }
   const attempt = await request(`${step}/attempts`, { method: 'POST' })
   const attemptUrl = `/api/attempts/${attempt.id}`
+  const assigned = await request(attemptUrl + '/questions')
+  assert.equal(assigned.length, approved.length)
+  assert.ok(assigned.every(item => !('expectedAnswers' in item)))
   const answer = { questionId: pending.questionId, blankAnswers: ['32'] }
   await request(`${attemptUrl}/answers`, { method: 'PUT', body: answer })
   assert.deepEqual((await request(`${attemptUrl}/draft`))[0].blankAnswers, ['32'])
@@ -90,7 +95,28 @@ test('review decisions gate practice; manual fallback and saved answers reach th
   const submitted = await request(`${attemptUrl}/submit`, { method: 'POST' })
   assert.equal(submitted.status, 'SUBMITTED')
   const result = await request(`${attemptUrl}/result`)
+  assert.equal(result.attempt.practiceResult.stepStatus, 'IN_PROGRESS')
+  assert.equal(result.attempt.practiceResult.distinctQuestionCount, 1)
+  assert.equal(result.attempt.practiceResult.sufficientEvidence, false)
+  await assert.rejects(request(attemptUrl + '/submit', { method: 'POST' }), { status: 409 })
   assert.equal(result.answers.find(item => item.questionId === pending.questionId)?.correct, true)
+})
+
+test('feedback shows separate scores, provisional level and backend blockers', async () => {
+  const { default: Feedback } = await server.ssrLoadModule('/src/features/mastery/components/PracticeFeedback.jsx')
+  const feedback = {
+    attemptScore: 90, masteryScore: 75, practiceTarget: 75, masteryLevel: 'PROFICIENT',
+    evidenceCount: 1, distinctQuestionCount: 2, gapStatus: 'IN_REMEDIATION',
+    stepStatus: 'IN_PROGRESS', sufficientEvidence: false, blockers: 'INSUFFICIENT_EVIDENCE,OPEN_GAP',
+  }
+  const html = renderToStaticMarkup(createElement(Feedback, { feedback }))
+  assert.match(html, /lần này 90/)
+  assert.match(html, /thành thạo 75/)
+  assert.match(html, /ước lượng tạm thời/)
+  assert.match(html, /Đang ôn tập/)
+  assert.match(html, /Cần thêm lượt/)
+  assert.doesNotMatch(html, /Đã hoàn thành/)
+  assert.equal(renderToStaticMarkup(createElement(Feedback, {})), '')
 })
 
 test('admin can create, filter, paginate, edit and lock accounts while other roles are denied', async () => {

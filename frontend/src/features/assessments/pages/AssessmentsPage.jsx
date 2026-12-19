@@ -1,3 +1,4 @@
+import PracticeFeedback from '../../mastery/components/PracticeFeedback'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../../../shared/components/ui/Icon'
@@ -6,7 +7,7 @@ import { getLessons, getSubjects, getTopics } from '../../academic/services/acad
 import { getClassroomStudents } from '../../classrooms/services/classroomApi'
 import {
   createAssessmentInBank, createQuestion, deleteAssessmentFromBank, deleteQuestion, getAssessment, getAssessmentClassrooms, getAssessmentSession,
-  getAssessments, getAttemptDraft, getAttemptHistory, getAttemptResult, getQuestionBank, getQuestionForEditing,
+  getAssessments, getAttemptDraft, getAttemptQuestions, getAttemptHistory, getAttemptResult, getQuestionBank, getQuestionForEditing,
   publishAssessment, saveAnswer, startAttempt, submitAttempt, updateQuestion,
 } from '../services/assessmentApi'
 import '../styles/assessments.css'
@@ -43,6 +44,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const [submittedAttemptId, setSubmittedAttemptId] = useState(null)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
   const [attemptAction, setAttemptAction] = useState('')
+  const [autosaveWarning, setAutosaveWarning] = useState('')
   const [studentAssessments, setStudentAssessments] = useState(pendingStudentList)
   const [studentHistory, setStudentHistory] = useState(pendingStudentList)
   const [assessmentRevision, setAssessmentRevision] = useState(0)
@@ -57,6 +59,9 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
   const actionPending = useRef(false)
+  const saveQueue = useRef(Promise.resolve())
+  const saveTimer = useRef(null)
+  const savedDrafts = useRef(new Map())
   const studentHeading = useRef(null)
   const resultHeading = useRef(null)
   const historyHeading = useRef(null)
@@ -340,28 +345,56 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     const isExistingAttempt = test.status === 'IN_PROGRESS'
     const attempt = isExistingAttempt ? test : await startAttempt(test.id)
     if (!isExistingAttempt) setHistoryRevision(current => current + 1)
-    const [assessment, saved] = await Promise.all([
+    const [assessment, saved, questions] = await Promise.all([
       isExistingAttempt ? getAssessment(test.assessmentId) : Promise.resolve(test),
       getAttemptDraft(attempt.id),
+      getAttemptQuestions(attempt.id),
     ])
     const drafts = Object.fromEntries(saved.map(item => [item.questionId, {
       selectedOptionIds: item.selectedOptionIds, blankAnswers: item.blankAnswers, content: item.content,
     }]))
-    setActiveAttempt({ ...attempt, assessment }); setAnswerDrafts(drafts); setResult(null)
+    savedDrafts.current.clear()
+    setAutosaveWarning('')
+    setActiveAttempt({ ...attempt, assessment: { ...assessment, questions } }); setAnswerDrafts(drafts); setResult(null)
   })
   const currentQuestions = activeAttempt?.assessment?.questions || []
   const answeredCount = currentQuestions.filter(question => isQuestionAnswered(question, answerDrafts[question.id])).length
   const setDraft = (questionId, update) => setAnswerDrafts(current => ({ ...current, [questionId]: { ...current[questionId], ...update } }))
-  const questionPayload = question => {
-    const draft = answerDrafts[question.id] || {}
+  const questionPayload = (question, drafts) => {
+    const draft = drafts[question.id] || {}
     if (question.kind === 'MULTIPLE_CHOICE') return { questionId: question.id, selectedOptionIds: draft.selectedOptionIds || [] }
     if (question.kind === 'FILL_BLANK') return { questionId: question.id, blankAnswers: blankValues(question, draft) }
     return { questionId: question.id, content: draft.content || '' }
   }
+  const enqueueDrafts = (attempt, drafts) => {
+    const job = saveQueue.current.catch(() => {}).then(async () => {
+      for (const question of attempt.assessment.questions || []) {
+        if (!drafts[question.id]) continue
+        const payload = questionPayload(question, drafts)
+        const key = `${attempt.id}:${question.id}`
+        const signature = JSON.stringify(payload)
+        if (savedDrafts.current.get(key) === signature) continue
+        await saveAnswer(attempt.id, payload)
+        savedDrafts.current.set(key, signature)
+      }
+    })
+    saveQueue.current = job
+    return job
+  }
+  useEffect(() => {
+    if (!activeAttempt || !Object.keys(answerDrafts).length) return
+    const timer = setTimeout(() => {
+      enqueueDrafts(activeAttempt, answerDrafts).then(() => setAutosaveWarning(''))
+        .catch(() => setAutosaveWarning('Chưa lưu được một số câu trả lời. Hãy lưu tạm khi còn thời gian.'))
+    }, 400)
+    saveTimer.current = timer
+    return () => clearTimeout(timer)
+  }, [activeAttempt, answerDrafts])
   const saveDraft = () => safeAction(async () => {
     setAttemptAction('save')
     try {
-      for (const question of currentQuestions) await saveAnswer(activeAttempt.id, questionPayload(question))
+      clearTimeout(saveTimer.current)
+      await enqueueDrafts(activeAttempt, answerDrafts)
       setNotice('Đã lưu tạm các câu trả lời.')
       setActiveAttempt(null)
     } finally { setAttemptAction('') }
@@ -369,7 +402,13 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const finishAttempt = () => safeAction(async () => {
     setAttemptAction('submit')
     try {
-      for (const question of currentQuestions) await saveAnswer(activeAttempt.id, questionPayload(question))
+      clearTimeout(saveTimer.current)
+      try {
+        await enqueueDrafts(activeAttempt, answerDrafts)
+      } catch (error) {
+        if (error.status !== 409) throw error
+        setNotice('Đã hết thời gian hoặc lượt làm thay đổi. Hệ thống sẽ nộp các câu đã lưu trên máy chủ.')
+      }
       const submitted = await submitAttempt(activeAttempt.id)
       setConfirmSubmit(false)
       setSubmittedAttemptId(submitted.id)
@@ -411,6 +450,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     {actionError && !confirmSubmit && <p className="assessment-notice is-error" role="alert">{actionError}</p>}
 
     {activeAttempt && <section className="assessment-panel assessment-take"><div className="assessment-panel-title"><div><h2>{activeAttempt.assessment.title}</h2><p>{types[activeAttempt.assessment.type]}</p></div></div>
+      {autosaveWarning && <p className="assessment-notice is-error" role="alert">{autosaveWarning}</p>}
       {currentQuestions.length > 0 && <nav className="assessment-answer-map" aria-label="Đi đến câu hỏi">
         <p><strong>{answeredCount}/{currentQuestions.length}</strong> câu đã trả lời</p>
         <ul>{currentQuestions.map((question, index) => {
@@ -455,9 +495,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
       </div>
     </section>}
 
-    {!result && isTeacher && <nav className="assessment-section-nav" aria-label="Công việc kiểm tra">
-      <a href="#ngan-hang-cau-hoi">Ngân hàng câu hỏi</a><a href="#soan-de">Soạn đề</a><a href="#kho-de">Kho đề</a><a href="#ket-qua-hoc-sinh">Kết quả học sinh</a>
-    </nav>}
+    {!result && isTeacher && <AssessmentSectionNavigation />}
     {canManageQuestionBank && <div className="assessment-teacher-grid" hidden={Boolean(result)}>
       <section className="assessment-panel"><PanelTitle title={editingQuestionId ? 'Sửa câu hỏi' : 'Tạo câu hỏi'} detail="Mỗi câu hỏi gắn với một bài học để phân tích kết quả." />
         {!questionSubjects.length ? <div className="assessment-private-subject-empty">
@@ -552,6 +590,51 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   </WorkspacePage>
 }
 
+const assessmentSections = [
+  ['ngan-hang-cau-hoi', 'Ngân hàng câu hỏi'], ['soan-de', 'Soạn đề'],
+  ['kho-de', 'Kho đề'], ['ket-qua-hoc-sinh', 'Kết quả học sinh'],
+]
+
+function AssessmentSectionNavigation() {
+  const nav = useRef(null)
+  const [current, setCurrent] = useState(assessmentSections[0][0])
+  useEffect(() => {
+    let frame = 0
+    const navigation = nav.current
+    const shell = navigation?.closest('.assessment-shell')
+    function updateOffset() {
+      if (navigation && shell) shell.style.setProperty('--assessment-nav-offset', `${navigation.offsetHeight + 16}px`)
+    }
+    function update() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const threshold = (nav.current?.offsetHeight || 0) + 24
+        const passed = assessmentSections.map(([id]) => ({ id, top: document.getElementById(id)?.getBoundingClientRect().top }))
+          .filter(item => item.top != null && item.top <= threshold).sort((a, b) => b.top - a.top)
+        const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+        setCurrent(atBottom ? assessmentSections.at(-1)[0] : passed[0]?.id || assessmentSections[0][0])
+      })
+    }
+    updateOffset()
+    update()
+    const observer = new ResizeObserver(() => { updateOffset(); update() })
+    if (navigation) observer.observe(navigation)
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      observer.disconnect()
+      shell?.style.removeProperty('--assessment-nav-offset')
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+  return <nav ref={nav} className="assessment-section-nav" aria-label="Công việc kiểm tra">
+    {assessmentSections.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={current === id ? 'location' : undefined}
+      onClick={() => setCurrent(id)}>{label}</a>)}
+  </nav>
+}
+
 function Select({ label, value, items, onChange, placeholder = 'Chọn', disabled = false }) { return <label>{label}<select value={value} disabled={disabled} onChange={event => onChange(event.target.value)}><option value="">{placeholder}</option>{items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> }
 function PanelTitle({ title, detail }) { return <header className="assessment-panel-title"><div><h2>{title}</h2>{detail && <p>{detail}</p>}</div></header> }
 function Empty({ text }) { return <p className="assessment-empty">{text}</p> }
@@ -584,8 +667,10 @@ function ResultCard({ result, isStudent, headingRef, onClose }) {
       </div>
       <div className="assessment-score">{attempt.totalScore}<small>trên {attempt.maxScore} điểm</small></div>
     </header>
+    <PracticeFeedback feedback={attempt.practiceResult} />
     <div className="assessment-result-answers">
       <h3>Chi tiết từng câu</h3>
+      {isStudent && result.answersRevealed === false && <p>Đáp án hiển thị khi em dùng hết số lượt được phép. Bài không giới hạn lượt sẽ giữ kín đáp án.</p>}
       {answers.map((answer, index) => <article className={`assessment-result-item ${answer.correct ? 'is-correct' : 'is-wrong'}`} key={answer.questionId}>
         <strong>{index + 1}. {answer.questionContent}</strong>
         <p><span className="assessment-answer-status">{answer.correct ? 'Đúng' : 'Chưa đúng'}</span> {answer.awardedScore}/{answer.score} điểm</p>
