@@ -19,9 +19,9 @@ test('open gap count excludes resolved knowledge gaps', () => {
   assert.equal(gapStatusLabel('RESOLVED'), 'Đã củng cố')
 })
 
-test('mastery history source is readable for assessment and practice', () => {
-  assert.equal(triggerSourceLabel('ASSESSMENT_9401'), 'Bài kiểm tra 9401')
-  assert.equal(triggerSourceLabel('LEARNING_STEP_8_ATTEMPT_12'), 'Luyện tập bước 8 · lượt 12')
+test('mastery history labels distinguish assessment and practice without internal IDs', () => {
+  assert.equal(triggerSourceLabel('ASSESSMENT_9401'), 'Bài kiểm tra')
+  assert.equal(triggerSourceLabel('LEARNING_STEP_8_ATTEMPT_12'), 'Bài luyện tập')
 })
 
 test('class dashboard aggregates lesson scores and counts scores below the 75 point review threshold', () => {

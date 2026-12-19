@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, Outlet, Route, RouterProvider, Routes } from 'react-router-dom'
 import { createServer } from 'vite'
 
 let server
@@ -250,7 +250,8 @@ test('demo curriculum includes only programs assigned to an enrolled student', a
 
 for (const [url, heading, content] of routes) {
   test(`route ${url} renders its intended page`, () => {
-    const html = renderToString(createElement(MemoryRouter, { initialEntries: [url] }, createElement(AppRoutes)))
+    const router = createMemoryRouter([{ path: '/*', element: createElement(AppRoutes) }], { initialEntries: [url] })
+    const html = renderToString(createElement(RouterProvider, { router }))
     assert.ok(html.includes(heading), `Expected ${heading}`)
     assert.ok(html.includes(content), `Expected ${content}`)
     if (url === '/') assert.ok(html.includes('id="thu-suc"'))
