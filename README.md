@@ -177,7 +177,9 @@ Trên macOS/Linux, dùng `npm` và `bash ./mvnw`. Backend test dùng H2 trong b�
 
 ## CI
 
-[Workflow CI](.github/workflows/ci.yml) chạy khi push lên nhánh `main`. Workflow chạy test và đóng gói backend, chạy test/lint/build frontend, sau đó xác minh migration Flyway trên MySQL. CI lưu JAR backend và bản build frontend dưới dạng artifact. Kết quả lint được báo trong workflow và job frontend vẫn tiếp tục nếu bước lint lỗi.
+[Workflow CI](.github/workflows/ci.yml) chạy khi push lên `main` hoặc khi mở, mở lại hay cập nhật mã trong pull request vào `develop` hoặc `main`.
+
+CI kiểm thử và build cả backend lẫn frontend, lưu JAR và bản build frontend dưới dạng artifact, kiểm tra Flyway trên MySQL và build hai Docker image. CI thất bại nếu ESLint báo lỗi hoặc cảnh báo, Gitleaks phát hiện secret, hoặc Trivy hay npm audit phát hiện lỗ hổng mức High hoặc Critical.
 
 ## Cấu trúc thư mục
 
