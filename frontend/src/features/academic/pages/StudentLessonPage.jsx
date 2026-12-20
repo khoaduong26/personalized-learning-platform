@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import WorkspacePage from '../../../app/layouts/WorkspacePage'
-import SystemPage from '../../../app/layouts/SystemPage'
 import LessonCurriculumToc from '../components/LessonCurriculumToc'
 import LessonReading from '../components/LessonReading'
 import { getAcademicSession, getLesson } from '../services/academicApi'
@@ -10,7 +8,7 @@ import { getStepExercises } from '../../exercises/services/exerciseApi'
 import '../styles/academic-lesson.css'
 import '../styles/student-curriculum.css'
 
-export default function StudentLessonPage() {
+export default function StudentLessonPage({ WorkspacePage, SystemPage }) {
   const { lessonId } = useParams()
   const [searchParams] = useSearchParams()
   const stepId = searchParams.get('stepId')
@@ -21,11 +19,11 @@ export default function StudentLessonPage() {
     if (value && /^[1-9]\d*$/.test(value)) curriculumParams.set(name, value)
   }
   const curriculumQuery = curriculumParams.size ? `?${curriculumParams}` : ''
-  return <StudentLesson key={`${lessonId}:${requestedStepId ?? ''}`} lessonId={lessonId} requestedStepId={requestedStepId}
+  return <StudentLesson WorkspacePage={WorkspacePage} SystemPage={SystemPage} key={`${lessonId}:${requestedStepId ?? ''}`} lessonId={lessonId} requestedStepId={requestedStepId}
     curriculumQuery={curriculumQuery} />
 }
 
-function StudentLesson({ lessonId, requestedStepId, curriculumQuery }) {
+function StudentLesson({ WorkspacePage, SystemPage, lessonId, requestedStepId, curriculumQuery }) {
   const { pathname, search } = useLocation()
   const curriculumUrl = `/curriculum${curriculumQuery}`
   const backTo = requestedStepId ? '/my-learning-path' : curriculumUrl

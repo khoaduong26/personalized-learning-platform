@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import WorkspacePage from '../../../app/layouts/WorkspacePage'
-import SystemPage from '../../../app/layouts/SystemPage'
 import LessonSectionsEditor from '../components/LessonSectionsEditor'
 import LessonCurriculumToc from '../components/LessonCurriculumToc'
 import LessonReading from '../components/LessonReading'
@@ -14,12 +12,12 @@ import '../styles/academic-lesson.css'
 
 const imageDefaults = { placement: 'AFTER_CONTENT', alignment: 'CENTER', displaySize: 'MEDIUM', altText: '', caption: '' }
 
-export default function AcademicLessonPage() {
+export default function AcademicLessonPage({ WorkspacePage, SystemPage }) {
   const { lessonId } = useParams()
-  return <AcademicLesson key={lessonId} lessonId={lessonId} />
+  return <AcademicLesson WorkspacePage={WorkspacePage} SystemPage={SystemPage} key={lessonId} lessonId={lessonId} />
 }
 
-function AcademicLesson({ lessonId }) {
+function AcademicLesson({ WorkspacePage, SystemPage, lessonId }) {
   const [user, setUser] = useState(null)
   const [lesson, setLesson] = useState(null)
   const [canEdit, setCanEdit] = useState(false)

@@ -3,11 +3,25 @@ name: CI
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [develop, main]
 
 permissions:
   contents: read
 
 jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check Git history for secrets
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" \
+            zricethezav/gitleaks:v8.28.0 git --redact --exit-code 1 /repo
+
   backend:
     runs-on: ubuntu-latest
     steps:
@@ -45,13 +59,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - run: npm ci
+      - run: npm ci --no-audit
 
       - run: npm test
-
-      - name: Report frontend lint issues
-        continue-on-error: true
-        run: npm run lint
 
       - run: npm run build
 
@@ -61,6 +71,85 @@ jobs:
           name: tlcn-frontend
           path: frontend/dist/
           if-no-files-found: error
+
+  frontend-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit
+        working-directory: frontend
+      - run: npm run lint -- --max-warnings=0
+        working-directory: frontend
+
+  frontend-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check lockfile including development dependencies
+        working-directory: frontend
+        run: npm audit --include=dev --audit-level=high
+
+  backend-audit:
+    needs: backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tlcn-backend
+          path: build/backend
+      - name: Select daily Trivy cache
+        id: trivy-date
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/trivy
+          key: trivy-0.69.3-${{ runner.os }}-${{ steps.trivy-date.outputs.day }}
+          restore-keys: |
+            trivy-0.69.3-${{ runner.os }}-
+      - name: Scan packaged libraries with Trivy
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/trivy"
+          docker run --rm -v "$GITHUB_WORKSPACE/build/backend:/scan:ro" \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+            aquasec/trivy:0.69.3 rootfs --timeout 15m --scanners vuln --pkg-types library \
+            --severity HIGH,CRITICAL --no-progress --format json --list-all-pkgs \
+            /scan > trivy.json
+          # Fail closed if a missing or unreadable JAR produced an empty report.
+          jq -e '[.Results[] | select(.Type == "jar") | .Packages[]] | length > 0' trivy.json
+          jq -r '.Results[].Vulnerabilities[]? |
+            [.Severity, .VulnerabilityID, .PkgName, .InstalledVersion, .FixedVersion] | @tsv' trivy.json
+          jq -e '[.Results[].Vulnerabilities[]?] | length == 0' trivy.json
+
+  docker:
+    name: Docker (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.component }}
+          push: false
+          load: true
+          tags: edulearn-${{ matrix.component }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
 
   mysql-migration:
     name: Verify Flyway migration on MySQL
@@ -97,7 +186,6 @@ jobs:
 
       - name: Start backend and verify migration V1
         env:
-          DB_URL: 'jdbc:mysql://127.0.0.1:${{ job.services.mysql.ports[3306] }}/tlcn_ci'
           DB_USERNAME: tlcn_ci
           DB_PASSWORD: tlcn_ci_password
           SPRING_FLYWAY_ENABLED: 'true'
@@ -107,11 +195,14 @@ jobs:
         run: |
           set -euo pipefail
 
+          mysql_port=$(docker inspect --format '{{(index (index .NetworkSettings.Ports "3306/tcp") 0).HostPort}}' "$MYSQL_CONTAINER_ID")
+          export DB_URL="jdbc:mysql://127.0.0.1:${mysql_port}/tlcn_ci"
+
           java -jar build/backend/backend-*.jar > backend-startup.log 2>&1 &
           app_pid=$!
           trap 'kill "$app_pid" 2>/dev/null || true' EXIT
 
-          for attempt in {1..60}; do
+          for _ in {1..60}; do
             if curl -fsS --max-time 3 \
               http://127.0.0.1:18080/api/auth/options > /dev/null 2>&1; then
 
