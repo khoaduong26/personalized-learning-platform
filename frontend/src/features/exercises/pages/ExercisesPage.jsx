@@ -1,5 +1,5 @@
 import PracticeFeedback from '../../mastery/components/PracticeFeedback'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { masteryDefaults } from '../../../shared/utils/mastery'
 import Tabs from '../../../shared/components/ui/Tabs'
@@ -72,7 +72,9 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
   const question = questions[questionIndex]
   const isTeacher = user?.role === 'TEACHER'
   const dirty = Boolean(attempt) && JSON.stringify(answers) !== savedSnapshot
-  dirtyRef.current = dirty && !leavingRef.current
+  useLayoutEffect(() => {
+    dirtyRef.current = dirty && !leavingRef.current
+  })
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirtyRef.current && currentLocation.pathname !== nextLocation.pathname)
 
   useEffect(() => {
