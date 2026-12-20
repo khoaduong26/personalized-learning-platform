@@ -7,8 +7,6 @@ import {
 } from '../services/academicApi'
 import '../styles/academic.css'
 import '../styles/academic-lesson.css'
-import WorkspacePage from '../../../app/layouts/WorkspacePage'
-import SystemPage from '../../../app/layouts/SystemPage'
 import Tabs from '../../../shared/components/ui/Tabs'
 import Icon from '../../../shared/components/ui/Icon'
 import Modal from '../../../shared/components/ui/Modal'
@@ -25,7 +23,7 @@ const collectionTabs = [
   { id: 'owned', label: 'Chương trình của tôi' },
 ]
 
-export default function AcademicPage() {
+export default function AcademicPage({ WorkspacePage, SystemPage }) {
   const [user, setUser] = useState(null)
   const [access, setAccess] = useState('loading')
   const [subjects, setSubjects] = useState([])

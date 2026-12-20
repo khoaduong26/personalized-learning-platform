@@ -1,5 +1,5 @@
 import PracticeFeedback from '../../mastery/components/PracticeFeedback'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../../../shared/components/ui/Icon'
 import Modal from '../../../shared/components/ui/Modal'
@@ -360,13 +360,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const currentQuestions = activeAttempt?.assessment?.questions || []
   const answeredCount = currentQuestions.filter(question => isQuestionAnswered(question, answerDrafts[question.id])).length
   const setDraft = (questionId, update) => setAnswerDrafts(current => ({ ...current, [questionId]: { ...current[questionId], ...update } }))
-  const questionPayload = (question, drafts) => {
-    const draft = drafts[question.id] || {}
-    if (question.kind === 'MULTIPLE_CHOICE') return { questionId: question.id, selectedOptionIds: draft.selectedOptionIds || [] }
-    if (question.kind === 'FILL_BLANK') return { questionId: question.id, blankAnswers: blankValues(question, draft) }
-    return { questionId: question.id, content: draft.content || '' }
-  }
-  const enqueueDrafts = (attempt, drafts) => {
+  const enqueueDrafts = useCallback((attempt, drafts) => {
     const job = saveQueue.current.catch(() => {}).then(async () => {
       for (const question of attempt.assessment.questions || []) {
         if (!drafts[question.id]) continue
@@ -380,7 +374,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     })
     saveQueue.current = job
     return job
-  }
+  }, [])
   useEffect(() => {
     if (!activeAttempt || !Object.keys(answerDrafts).length) return
     const timer = setTimeout(() => {
@@ -389,7 +383,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     }, 400)
     saveTimer.current = timer
     return () => clearTimeout(timer)
-  }, [activeAttempt, answerDrafts])
+  }, [activeAttempt, answerDrafts, enqueueDrafts])
   const saveDraft = () => safeAction(async () => {
     setAttemptAction('save')
     try {
@@ -638,6 +632,13 @@ function AssessmentSectionNavigation() {
 function Select({ label, value, items, onChange, placeholder = 'Chọn', disabled = false }) { return <label>{label}<select value={value} disabled={disabled} onChange={event => onChange(event.target.value)}><option value="">{placeholder}</option>{items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> }
 function PanelTitle({ title, detail }) { return <header className="assessment-panel-title"><div><h2>{title}</h2>{detail && <p>{detail}</p>}</div></header> }
 function Empty({ text }) { return <p className="assessment-empty">{text}</p> }
+
+function questionPayload(question, drafts) {
+  const draft = drafts[question.id] || {}
+  if (question.kind === 'MULTIPLE_CHOICE') return { questionId: question.id, selectedOptionIds: draft.selectedOptionIds || [] }
+  if (question.kind === 'FILL_BLANK') return { questionId: question.id, blankAnswers: blankValues(question, draft) }
+  return { questionId: question.id, content: draft.content || '' }
+}
 
 function blankValues(question, draft) {
   return Array.from({ length: question.blankCount }, (_, index) => draft.blankAnswers?.[index] ?? '')
