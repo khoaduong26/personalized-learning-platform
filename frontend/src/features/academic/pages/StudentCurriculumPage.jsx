@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import WorkspacePage from '../../../app/layouts/WorkspacePage'
-import SystemPage from '../../../app/layouts/SystemPage'
 import SystemState from '../../../shared/components/ui/SystemState'
 import Field from '../../../shared/components/ui/Field'
 import Icon from '../../../shared/components/ui/Icon'
 import { getAcademicSession, getAssignedProgramsByStudentClassroom, getLessons, getTopics } from '../services/academicApi'
 import '../styles/student-curriculum.css'
 
-export default function StudentCurriculumPage() {
+export default function StudentCurriculumPage({ WorkspacePage, SystemPage }) {
   const [student, setStudent] = useState(null)
   const [classrooms, setClassrooms] = useState([])
   const [params, setParams] = useSearchParams()

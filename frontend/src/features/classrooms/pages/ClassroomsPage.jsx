@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import SystemPage from '../../../app/layouts/SystemPage'
 import {
   createClassroom, deleteClassroom, enrollStudent, findStudentCandidate, getClassroomSession, getClassroomStudents,
   getClassroomTeachers, getClassrooms, removeStudent, updateClassroom, updateStudent,
@@ -30,7 +29,7 @@ function currentSchoolYear() {
   return `${start}-${start + 1}`
 }
 
-export default function ClassroomsPage() {
+export default function ClassroomsPage({ SystemPage }) {
   const [params] = useSearchParams()
   const [requestedClassroomId] = useState(() => /^[1-9]\d*$/.test(params.get('classroomId') || '') ? Number(params.get('classroomId')) : null)
   const [requestedStudentId] = useState(() => params.get('studentId') || '')
