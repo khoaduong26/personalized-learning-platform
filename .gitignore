@@ -30,3 +30,5 @@ sonar-project.properties
 .DS_Store
 Thumbs.db
 MASTERY_IMPLEMENTATION.md
+
+docs/
