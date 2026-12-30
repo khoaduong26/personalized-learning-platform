@@ -400,6 +400,8 @@ class MasteryFlowTests {
     }
 
     @Test void expiredAssessmentCanSubmitPreviouslySavedAnswers() {
+        em.flush();
+        em.refresh(classroom);
         addQuestions(5);
         Assessment assessment = new Assessment();
         assessment.setTitle("Timed assessment");
@@ -418,6 +420,7 @@ class MasteryFlowTests {
         attempts.saveAnswer(attempt.getId(), new AnswerRequest(question.getId(), null, null, "yes"), actor);
         org.springframework.test.util.ReflectionTestUtils.setField(attempt, "startedAt",
                 java.time.Instant.now().minusSeconds(120));
+        // Load the saved answer in a fresh persistence context, as a later request would.
         em.flush();
         em.clear();
         assertThrows(ResponseStatusException.class, () -> attempts.saveAnswer(attempt.getId(),
@@ -464,7 +467,10 @@ class MasteryFlowTests {
 
     @Test void concurrentSubmitOnlyRecordsOneAttempt() throws Exception {
         addQuestions(1);
-        Long id = start().getId();
+        AssessmentAttempt attempt = start();
+        Long id = attempt.getId();
+        Question question = attempts.questionsForAttempt(attempt).getFirst();
+        attempts.saveAnswer(id, new AnswerRequest(question.getId(), null, null, "yes"), actor);
         TestTransaction.flagForCommit();
         TestTransaction.end();
         CyclicBarrier barrier = new CyclicBarrier(2);
@@ -483,9 +489,8 @@ class MasteryFlowTests {
             assertEquals(java.util.Set.of(200, 409), java.util.Set.of(a.get(), b.get()));
         }
         assertEquals(1, mastery.history(record().getId()).size());
-        // An empty submission creates no verified answer evidence.
-        assertEquals(0, record().getEvidenceCount());
-        assertEquals(0, record().getDistinctQuestionCount());
+        assertEquals(1, record().getEvidenceCount());
+        assertEquals(1, record().getDistinctQuestionCount());
     }
     private UserSummary teacher() {
         Teacher teacher = new Teacher();

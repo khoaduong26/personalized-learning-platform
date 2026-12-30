@@ -74,7 +74,7 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
   const question = questions[questionIndex]
   const isTeacher = user?.role === 'TEACHER'
   const dirty = Boolean(attempt) && JSON.stringify(answers) !== savedSnapshot
-  useLayoutEffect(() => { dirtyRef.current = dirty && !leavingRef.current }, [dirty])
+  useLayoutEffect(() => { dirtyRef.current = dirty && !leavingRef.current })
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirtyRef.current && currentLocation.pathname !== nextLocation.pathname)
 
   useEffect(() => {

@@ -14,6 +14,11 @@ node_modules/
 target/
 dist/
 
+# SonarQube / SonarScanner
+.scannerwork/
+.sonar/
+sonar-project.properties
+
 # IDE
 .idea/
 .vscode/
@@ -24,3 +29,6 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+MASTERY_IMPLEMENTATION.md
+
+docs/
