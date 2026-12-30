@@ -13,6 +13,7 @@ import { createExerciseDraft, toExerciseUpdate, validateExerciseUpdate } from '.
 import { restoreExerciseAnswers, toExerciseAnswerPayload } from '../services/exerciseAttempt'
 import { ACCOUNT_LOGOUT_FAILED, BEFORE_ACCOUNT_LOGOUT } from '../../../shared/services/accountEvents'
 import '../styles/exercises.css'
+import '../styles/review-navigation.css'
 
 const kindName = { MULTIPLE_CHOICE: 'Trắc nghiệm', FILL_BLANK: 'Điền khuyết', SHORT_ANSWER: 'Trả lời ngắn' }
 const blankAnswers = question => question.blankCount ? Array(question.blankCount).fill('') : ['']
@@ -66,15 +67,14 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
   const [questionIndex, setQuestionIndex] = useState(0)
   const [loadError, setLoadError] = useState('')
   const [editingId, setEditingId] = useState(null)
+  const [reviewQuestionId, setReviewQuestionId] = useState(null)
   const [draft, setDraft] = useState(null)
   const questionHeading = useRef(null)
   const resultHeading = useRef(null)
   const question = questions[questionIndex]
   const isTeacher = user?.role === 'TEACHER'
   const dirty = Boolean(attempt) && JSON.stringify(answers) !== savedSnapshot
-  useLayoutEffect(() => {
-    dirtyRef.current = dirty && !leavingRef.current
-  })
+  useLayoutEffect(() => { dirtyRef.current = dirty && !leavingRef.current })
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirtyRef.current && currentLocation.pathname !== nextLocation.pathname)
 
   useEffect(() => {
@@ -120,21 +120,34 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
     return groups
   }, {})).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
   const activePendingStudent = pendingByStudent.find(group => group.id === pendingStudentId) || pendingByStudent[0]
+  const reviewItems = activePendingStudent?.items || []
+  const reviewIndex = Math.max(0, reviewItems.findIndex(item => item.questionId === reviewQuestionId))
+  const reviewQuestion = reviewItems[reviewIndex]
+
+  function selectReviewQuestion(index) {
+    if (!reviewItems[index] || index === reviewIndex) return
+    if (editingId && !window.confirm('Bỏ thay đổi chưa lưu của câu đang sửa?')) return
+    setEditingId(null); setDraft(null); setReviewQuestionId(reviewItems[index].questionId)
+  }
 
   function changeReviewClassroom(id) {
     if (id === activePendingClassroom?.id) return
+    if (editingId && !window.confirm('Bỏ thay đổi chưa lưu của câu đang sửa?')) return
     const firstStudentId = pendingByClassroom.find(group => group.id === id)?.items[0]?.studentId
     setPendingClassroomId(id)
     setPendingStudentId(firstStudentId == null ? null : String(firstStudentId))
     setEditingId(null)
     setDraft(null)
+    setReviewQuestionId(null)
   }
 
   function changeReviewStudent(id) {
     if (id === activePendingStudent?.id) return
+    if (editingId && !window.confirm('Bỏ thay đổi chưa lưu của câu đang sửa?')) return
     setPendingStudentId(id)
     setEditingId(null)
     setDraft(null)
+    setReviewQuestionId(null)
   }
 
   useEffect(() => {
@@ -229,6 +242,7 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
     setDraft(null)
     setNotice('Đã lưu chỉnh sửa. Bài tập vẫn đang chờ duyệt.')
   })
+  const saveReviewedQuestion = () => saveEdit(reviewQuestion)
 
   const review = (questionId, status) => run(async () => {
     let updated
@@ -238,6 +252,7 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
       throw error
     }
     setPending(items => items.filter(item => item.questionId !== questionId))
+    setReviewQuestionId((reviewItems[reviewIndex + 1] || reviewItems[reviewIndex - 1])?.questionId ?? null)
     if (editingId === questionId) { setEditingId(null); setDraft(null) }
     setNotice(updated.status === 'APPROVED' ? 'Đã duyệt bài tập.' : 'Đã từ chối bài tập.')
   })
@@ -249,7 +264,7 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
   if (access === 'error') return <SystemPage variant="error" title="Chưa mở được bài tập" description="Hãy thử tải lại trang." retry={() => window.location.reload()} />
 
   return <WorkspacePage className={stepId ? 'exercise-page exercise-student' : 'exercise-page exercise-review-page'} user={user} onLogout={() => setUser(null)}
-    backTo={stepId ? '/my-learning-path' : undefined} backLabel="Về lộ trình của em">
+    backTo={stepId ? '/my-learning-path' : undefined} backLabel={stepId ? 'Về lộ trình của em' : undefined}>
     <section className="exercise-heading">
       <h1>{stepId ? 'Bài luyện tập của em' : 'Duyệt bài tập'}</h1>
       <p>{stepId ? 'Em làm từng câu rồi nộp bài để xem kết quả nhé.' : 'Kiểm tra và duyệt từng câu do AI tạo. Thầy cô có thể bổ sung câu khác trong lộ trình ôn tập.'}</p>
@@ -275,20 +290,29 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
           id={`exercise-student-panel-${activePendingStudent.id}`}
           aria-labelledby={`exercise-student-tab-${activePendingStudent.id}`}>
           <div className="exercise-student-queue-heading"><div><span>HỒ SƠ ĐANG DUYỆT</span><h2>{activePendingStudent.name}</h2></div><small>{activePendingStudent.items.length} bài tập đang chờ</small></div>
-          {activePendingStudent.items.map(question => <article className="exercise-card" key={question.questionId}>
+          {reviewQuestion && <nav className="exercise-review-navigation" aria-label="Chọn câu chờ duyệt">
+            <span>Câu {reviewIndex + 1} / {reviewItems.length}</span>
+            <div>{reviewItems.map((item, index) => <button type="button" key={item.questionId}
+              aria-current={index === reviewIndex ? 'step' : undefined} onClick={() => selectReviewQuestion(index)}>{index + 1}</button>)}</div>
+          </nav>}
+          {reviewQuestion && [reviewQuestion].map(question => <article className="exercise-card" key={question.questionId}>
             <div className="exercise-card-meta"><span>{question.aiGenerated ? 'AI tạo' : 'Giáo viên tự soạn'} · {kindName[question.kind]}</span><span>{question.difficulty} · {question.score} điểm</span></div>
             {editingId === question.questionId && draft ? <div className="exercise-edit-form">
               <label>Nội dung câu hỏi<textarea rows="3" value={draft.content} onChange={event => setDraft(current => ({ ...current, content: event.target.value }))} /></label>
               <div className="exercise-edit-row"><label>Mức độ<select value={draft.difficulty} onChange={event => setDraft(current => ({ ...current, difficulty: event.target.value }))}><option value="EASY">Dễ</option><option value="MEDIUM">Vừa</option><option value="HARD">Khó</option></select></label><label>Điểm<input type="number" min="0.1" step="0.1" value={draft.score} onChange={event => setDraft(current => ({ ...current, score: event.target.value }))} /></label></div>
               {question.kind === 'MULTIPLE_CHOICE' ? <label>Các lựa chọn (mỗi dòng một lựa chọn, thêm * trước đáp án đúng)<textarea rows="4" value={draft.choices} onChange={event => setDraft(current => ({ ...current, choices: event.target.value }))} /></label> : <label>{question.kind === 'FILL_BLANK' ? 'Đáp án cho từng ô (mỗi dòng một đáp án)' : 'Đáp án chuẩn'}<textarea rows={question.kind === 'FILL_BLANK' ? 3 : 2} value={draft.expectedAnswers} onChange={event => setDraft(current => ({ ...current, expectedAnswers: event.target.value }))} /></label>}
               <label>Lời giải<textarea rows="2" value={draft.explanation} onChange={event => setDraft(current => ({ ...current, explanation: event.target.value }))} /></label>
-              <div className="exercise-actions"><button disabled={busy} onClick={() => { setEditingId(null); setDraft(null) }} className="exercise-secondary">Hủy sửa</button><button disabled={busy || !draft.content.trim() || !Number(draft.score)} onClick={() => saveEdit(question)} className="exercise-primary">Lưu chỉnh sửa</button></div>
+              <div className="exercise-actions"><button disabled={busy} onClick={() => { setEditingId(null); setDraft(null) }} className="exercise-secondary">Hủy sửa</button><button disabled={busy || !draft.content.trim() || !Number(draft.score)} onClick={saveReviewedQuestion} className="exercise-primary">Lưu chỉnh sửa</button></div>
             </div> : <>
               <h2>{question.content}</h2><p className="exercise-answer">Đáp án: {question.kind === 'MULTIPLE_CHOICE' ? question.options.filter(option => option.correct).map(option => option.name).join(', ') : question.expectedAnswers.join(', ')}</p>
               {question.explanation && <p className="exercise-explanation">{question.explanation}</p>}
               <div className="exercise-actions"><button disabled={busy} onClick={() => beginEdit(question)} className="exercise-secondary">Sửa câu hỏi</button><button disabled={busy} onClick={() => review(question.questionId, 'REJECTED')} className="exercise-secondary">Từ chối</button><button disabled={busy} onClick={() => review(question.questionId, 'APPROVED')} className="exercise-primary">Duyệt và giao</button></div>
             </>}
           </article>)}
+          {reviewQuestion && <div className="exercise-review-navigation">
+            <button type="button" disabled={reviewIndex === 0 || busy} onClick={() => selectReviewQuestion(reviewIndex - 1)}>← Câu trước</button>
+            <button type="button" disabled={reviewIndex >= reviewItems.length - 1 || busy} onClick={() => selectReviewQuestion(reviewIndex + 1)}>Câu tiếp →</button>
+          </div>}
         </section>}
         </>}
         </div>}

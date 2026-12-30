@@ -20,6 +20,10 @@ public class Lesson {
     @CollectionTable(name = "lesson_images", joinColumns = @JoinColumn(name = "lesson_id"))
     @OrderColumn(name = "display_order")
     private List<LessonImage> images = new ArrayList<>();
+    @ElementCollection
+    @CollectionTable(name = "lesson_activities", joinColumns = @JoinColumn(name = "lesson_id"))
+    @OrderColumn(name = "display_order")
+    private List<LessonActivity> activities = new ArrayList<>();
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "topic_id")
     private Topic topic;
@@ -67,6 +71,13 @@ public class Lesson {
     }
 
     public List<LessonImage> getImages() { return images; }
+
+    public List<LessonActivity> getActivities() { return activities; }
+
+    public void setActivities(List<LessonActivity> values) {
+        activities.clear();
+        if (values != null) activities.addAll(values);
+    }
 
     public void setImages(List<LessonImage> images) {
         if (this.images == null) this.images = new ArrayList<>();

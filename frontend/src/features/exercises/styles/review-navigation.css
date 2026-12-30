@@ -1,0 +1,6 @@
+.exercise-review-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.exercise-review-navigation > span { font-weight: 700; color: #634780; }
+.exercise-review-navigation > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.exercise-review-navigation button { padding: 8px 12px; border: 1px solid #dcd0e8; border-radius: 9px; background: #f7f1fc; color: #59426d; cursor: pointer; }
+.exercise-review-navigation button[aria-current="step"] { background: #674884; color: white; }
+.exercise-review-navigation button:disabled { opacity: .5; cursor: not-allowed; }

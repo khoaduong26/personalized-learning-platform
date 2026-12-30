@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import LessonSectionsEditor from '../components/LessonSectionsEditor'
+import LessonActivitiesEditor from '../components/LessonActivitiesEditor'
 import LessonCurriculumToc from '../components/LessonCurriculumToc'
 import LessonReading from '../components/LessonReading'
 import LessonImagePreview from '../components/LessonImagePreview'
-import { getAcademicSession, getLesson, getSubjects, updateLesson, uploadLessonImage } from '../services/academicApi'
+import { getAcademicSession, getLesson, getLessons, getSubjects, getTopics, updateLesson, uploadLessonImage } from '../services/academicApi'
 import { parseLearningSections, serializeLearningSections } from '../utils/lessonContent'
 import { MAX_LESSON_IMAGES, validateLessonImages } from '../utils/lessonImages'
 import '../styles/academic.css'
@@ -14,10 +15,12 @@ const imageDefaults = { placement: 'AFTER_CONTENT', alignment: 'CENTER', display
 
 export default function AcademicLessonPage({ WorkspacePage, SystemPage }) {
   const { lessonId } = useParams()
-  return <AcademicLesson WorkspacePage={WorkspacePage} SystemPage={SystemPage} key={lessonId} lessonId={lessonId} />
+  const [params] = useSearchParams()
+  return <AcademicLesson WorkspacePage={WorkspacePage} SystemPage={SystemPage} key={lessonId} lessonId={lessonId}
+    editActivities={params.get('edit') === 'activities'} />
 }
 
-function AcademicLesson({ WorkspacePage, SystemPage, lessonId }) {
+function AcademicLesson({ lessonId, WorkspacePage, SystemPage, editActivities }) {
   const [user, setUser] = useState(null)
   const [lesson, setLesson] = useState(null)
   const [canEdit, setCanEdit] = useState(false)
@@ -26,6 +29,9 @@ function AcademicLesson({ WorkspacePage, SystemPage, lessonId }) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(null)
+  const [sourceSubjectId, setSourceSubjectId] = useState(null)
+  const [importing, setImporting] = useState(false)
+  const [importMessage, setImportMessage] = useState('')
 
   useEffect(() => {
     document.title = 'Bài học · EduLearn'
@@ -40,12 +46,24 @@ function AcademicLesson({ WorkspacePage, SystemPage, lessonId }) {
       setUser(session)
       setLesson(item)
       setCanEdit(allowed)
+      const originalName = subject?.name.endsWith(' - copy') ? subject.name.slice(0, -7) : null
+      const originals = session.role === 'TEACHER' && allowed && originalName
+        ? subjects.filter(value => value.shared && value.name === originalName) : []
+      setSourceSubjectId(originals.length === 1 ? originals[0].id : null)
       setForm(toForm(item))
+      if (allowed && editActivities) setEditing(true)
       document.title = `${item.name} · EduLearn`
       setState('ready')
     }).catch(error => { if (active) setState(error.status === 401 ? 'signed-out' : error.status === 403 ? 'forbidden' : error.status === 404 ? 'not-found' : 'error') })
     return () => { active = false }
-  }, [lessonId])
+  }, [lessonId, editActivities])
+
+  useEffect(() => {
+    if (!editing || !editActivities || state !== 'ready') return
+    const section = document.getElementById('lesson-activity-editor')
+    section?.scrollIntoView({ block: 'start' })
+    section?.focus({ preventScroll: true })
+  }, [editing, editActivities, state])
 
   function beginEditing() {
     setForm(toForm(lesson))
@@ -53,9 +71,32 @@ function AcademicLesson({ WorkspacePage, SystemPage, lessonId }) {
     setEditing(true)
   }
 
+  async function importActivities() {
+    if (!sourceSubjectId || importing || form.activities.length) return
+    setImporting(true)
+    setNotice(null)
+    setImportMessage('')
+    try {
+      const topics = await getTopics(sourceSubjectId)
+      const matchingTopics = topics.filter(topic => topic.name === lesson.topicName)
+      if (matchingTopics.length !== 1) throw new Error('Không tìm thấy chủ đề tương ứng trong chương trình chung.')
+      const lessons = await getLessons(matchingTopics[0].id)
+      const matches = lessons.filter(item => item.name === lesson.name)
+      if (matches.length !== 1) throw new Error('Không tìm thấy bài học tương ứng trong chương trình chung.')
+      const source = await getLesson(matches[0].id)
+      if (!source.activities?.length) throw new Error('Bài học chung chưa có hoạt động tương tác.')
+      setForm(current => current.activities.length ? current : { ...current, activities: source.activities })
+      setImportMessage('Đã đưa hoạt động vào biểu mẫu. Hãy xem lại và lưu bài học để áp dụng.')
+    } catch (error) {
+      setImportMessage(error.message || 'Chưa lấy được hoạt động.')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   async function save(event) {
     event.preventDefault()
-    if (!canEdit || busy) return
+    if (!canEdit || busy || importing) return
     setBusy(true)
     setNotice(null)
     try {
@@ -67,7 +108,7 @@ function AcademicLesson({ WorkspacePage, SystemPage, lessonId }) {
         images.push(uploaded)
         setForm(current => ({ ...current, images: current.images.map(item => item.key === image.key ? uploaded : item) }))
       }
-      const saved = await updateLesson(lesson.id, form.name, form.description, serializeLearningSections(form.sections), images, lesson.topicId)
+      const saved = await updateLesson(lesson.id, form.name, form.description, serializeLearningSections(form.sections), images, lesson.topicId, form.activities)
       setLesson(saved)
       setForm(toForm(saved))
       setEditing(false)
@@ -86,7 +127,7 @@ function AcademicLesson({ WorkspacePage, SystemPage, lessonId }) {
   if (state === 'error') return <SystemPage variant="error" title="Chưa tải được bài học" retry={() => window.location.reload()} backTo="/academic" backLabel="Về chương trình học" />
 
   return <WorkspacePage className="academic-shell academic-lesson-shell" user={user} onLogout={() => setUser(null)}
-    backTo="/academic" backLabel="Về chương trình học">
+    backTo={`/academic?program=${lesson.subjectId}&collection=${user.role === 'TEACHER' && canEdit ? 'owned' : 'shared'}`} backLabel="Về chương trình học">
     <div className="academic-lesson-context">{lesson.subjectName} <b>›</b> {lesson.topicName}</div>
     {notice && <div className="academic-notice" data-tone={notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'}>
       <span>{notice.text}</span>
@@ -101,10 +142,20 @@ function AcademicLesson({ WorkspacePage, SystemPage, lessonId }) {
         {canEdit && !editing && <button className="ui-button ui-button--primary" type="button" onClick={beginEditing}>Chỉnh sửa bài học</button>}
       </header>
       {!canEdit && <p className="academic-lesson-readonly">Chương trình chung đang ở chế độ chỉ xem. Giáo viên có thể lưu một bản riêng để chỉnh sửa.</p>}
-      {editing ? <form onSubmit={save}><fieldset className="academic-lesson-editor" disabled={busy}>
+      {editing ? <form onSubmit={save}><fieldset className="academic-lesson-editor" disabled={busy || importing}>
         <label>Tên bài học<input required maxLength={160} value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} /></label>
         <label>Mô tả / nguồn<textarea maxLength={5000} rows="2" value={form.description} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} placeholder="Mục tiêu hoặc trang sách tham khảo" /></label>
         <LessonSectionsEditor sections={form.sections} onChange={sections => setForm(current => ({ ...current, sections }))} />
+        {sourceSubjectId && <div className="academic-lesson-import">
+          {!form.activities.length && <button type="button" className="ui-button"
+            disabled={importing || busy} onClick={importActivities}>
+            {importing ? 'Đang lấy hoạt động…' : 'Lấy hoạt động từ chương trình chung'}
+          </button>}
+          {importMessage && <p role="status">{importMessage}</p>}
+        </div>}
+        <LessonActivitiesEditor lessonId={lesson.id} activities={form.activities} onChange={activities => setForm(current => ({
+          ...current, activities: typeof activities === 'function' ? activities(current.activities) : activities,
+        }))} />
         <ImageEditor images={form.images} onChange={images => setForm(current => ({ ...current, images }))} />
         <div className="academic-lesson-editor-actions"><button className="ui-button ui-button--primary" type="submit" disabled={busy || !form.name.trim()}>{busy ? 'Đang lưu…' : 'Lưu bài học'}</button><button type="button" className="ui-button" onClick={() => { setForm(toForm(lesson)); setNotice(null); setEditing(false) }}>Hủy</button></div>
       </fieldset></form> : <LessonReading lesson={lesson} emptyTitle="Chưa có nội dung ôn tập"
@@ -118,6 +169,7 @@ function AcademicLesson({ WorkspacePage, SystemPage, lessonId }) {
 function toForm(lesson) {
   return {
     name: lesson.name || '', description: lesson.description || '', sections: parseLearningSections(lesson.learningContent),
+    activities: lesson.activities || [],
     images: (lesson.images || []).map((image, index) => ({ ...image, key: `saved-${lesson.id}-${index}` })),
   }
 }

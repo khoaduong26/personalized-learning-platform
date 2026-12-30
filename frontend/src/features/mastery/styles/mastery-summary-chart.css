@@ -1,0 +1,11 @@
+.mastery-summary-chart { display: grid; gap: 9px; padding: 14px; border: 1px solid #e5ddeb; border-radius: 12px; background: #faf7fd; }
+.mastery-summary-chart h5, .mastery-summary-chart ul { margin: 0; }
+.mastery-summary-chart-bar { display: flex; height: 15px; overflow: hidden; border-radius: 20px; }
+.mastery-summary-chart-bar span { flex-basis: 0; }
+.mastery-summary-chart .is-review { background: #b66d45; }
+.mastery-summary-chart .is-evidence { background: #c49b40; }
+.mastery-summary-chart .is-other { background: #789c65; }
+.mastery-summary-chart ul { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0; list-style: none; font-size: .85rem; }
+.mastery-summary-chart li { display: flex; align-items: center; gap: 6px; }
+.mastery-summary-chart i { width: 10px; height: 10px; border-radius: 50%; }
+.mastery-chart-actions { display: flex; flex-wrap: wrap; gap: 8px; }

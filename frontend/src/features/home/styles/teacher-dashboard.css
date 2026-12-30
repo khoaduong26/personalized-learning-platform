@@ -1,0 +1,26 @@
+.teacher-dashboard { box-sizing: border-box; max-width: 1240px; margin: 0 auto; padding: clamp(16px, 3vw, 40px); display: grid; gap: 22px; color: #40364a; }
+.teacher-dashboard-hero { padding: clamp(20px, 4vw, 42px); border-radius: 22px; background: linear-gradient(120deg, #eee4fa, #fff1dc); border: 1px solid #ded0eb; }
+.teacher-dashboard-hero h1 { margin: 6px 0; font-size: clamp(1.7rem, 3vw, 2.7rem); color: #493260; }
+.teacher-dashboard-hero p { color: #674884; font-weight: 700; }
+.teacher-dashboard-section { padding: clamp(16px, 2.5vw, 26px); border: 1px solid #e5ddeb; border-radius: 18px; background: white; display: grid; gap: 14px; }
+.teacher-dashboard-section h2, .teacher-dashboard-section header p { margin: 0; }
+.teacher-dashboard-section header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.teacher-dashboard-section header label { display: grid; gap: 4px; }
+.teacher-dashboard-section select { padding: 8px; border: 1px solid #dcd0e6; border-radius: 9px; background: white; }
+.teacher-dashboard-stats, .teacher-dashboard-classes, .teacher-dashboard-support, .teacher-dashboard-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
+.teacher-dashboard-section a { color: #62417d; text-decoration: none; font-weight: 650; }
+.teacher-dashboard-section a:hover { text-decoration: underline; }
+.teacher-dashboard-stats a, .teacher-dashboard-classes a, .teacher-dashboard-support a, .teacher-dashboard-quick a {
+  --tile-edge: #a88acb;
+  display: grid; align-content: start; gap: 8px; padding: 18px;
+  border: 1px solid var(--surface-edge); border-inline-start: 4px solid var(--tile-edge);
+  border-radius: 12px 18px 18px 12px; background: white; box-shadow: var(--card-shadow);
+}
+.teacher-dashboard-section :is(.teacher-dashboard-stats, .teacher-dashboard-classes, .teacher-dashboard-support, .teacher-dashboard-quick) a:hover {
+  background: var(--surface-raised); text-decoration: none;
+}
+.teacher-dashboard-section a:focus-visible { outline: 3px solid var(--action-primary); outline-offset: 3px; }
+.teacher-dashboard-stats svg, .teacher-dashboard-classes svg { width: 26px; height: 26px; }
+.teacher-dashboard-stats strong { font-size: 1.7rem; }
+.teacher-dashboard-classes a { --tile-edge: #8fae7b; }
+.teacher-dashboard-support a { --tile-edge: #d3a15d; }

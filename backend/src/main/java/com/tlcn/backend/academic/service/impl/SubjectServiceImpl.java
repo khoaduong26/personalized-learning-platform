@@ -151,6 +151,9 @@ public class SubjectServiceImpl implements SubjectService {
                 lessonCopy.setImages(sourceLesson.getImages().stream().map(image -> new com.tlcn.backend.academic.entity.LessonImage(
                         image.getUrl(), image.getAltText(), image.getCaption(), image.getPlacement(),
                         image.getAlignment(), image.getDisplaySize())).toList());
+                lessonCopy.setActivities(sourceLesson.getActivities().stream().map(activity ->
+                        new com.tlcn.backend.academic.entity.LessonActivity(activity.getType(), activity.getPrompt(),
+                                activity.getHint(), activity.getDifficulty(), activity.getConfig())).toList());
                 lessons.save(lessonCopy);
                 for (Question sourceQuestion : questions.findByLessonId(sourceLesson.getId())) {
                     questions.save(copyQuestion(sourceQuestion, lessonCopy));

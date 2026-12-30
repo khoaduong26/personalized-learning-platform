@@ -38,6 +38,12 @@
   --color-success-soft: #E8F5E9;
   --color-warning: #92400E;
   --color-warning-soft: #FFF4D9;
+  --action-primary: #65418e;
+  --action-hover: #523274;
+  --action-edge: #442760;
+  --surface-edge: #d9cce8;
+  --surface-raised: #f4eefa;
+  --card-shadow: 0 2px 0 #e5dced, 0 5px 14px rgb(63 40 92 / 6%);
   --font-body: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
   --text-sm: .875rem;
   --text-lg: 1.125rem;

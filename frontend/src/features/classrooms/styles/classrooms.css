@@ -76,15 +76,15 @@
   width: 100%;
   min-height: var(--control-height);
   padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--surface-edge);
+  border-radius: 14px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
   text-align: start;
   cursor: pointer;
 }
-.classrooms-class-card:hover:not(:disabled) { background: var(--color-surface-subtle); }
+.classrooms-class-card:hover:not(:disabled) { background: var(--surface-raised); border-color: #aa91c5; }
 .classrooms-class-card[aria-pressed="true"] {
   border-color: var(--color-border-control);
   border-inline-start: 3px solid var(--color-on-primary);
@@ -220,3 +220,8 @@
   .classrooms-roster-toolbar { grid-template-columns: minmax(0, 1fr); }
   .classrooms-student-actions { width: 100%; }
 }
+.classrooms-catalog { display: grid; gap: 16px; }
+.classrooms-catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 14px; padding: 0; list-style: none; }
+.classrooms-catalog-grid .classrooms-class-card { height: 100%; min-height: 110px; flex-wrap: wrap; }
+.classrooms-open-label, .classrooms-catalog-back { color: #664487; font-weight: 700; }
+.classrooms-catalog-back { justify-self: start; background: transparent; border: 0; cursor: pointer; padding: 6px 0; }

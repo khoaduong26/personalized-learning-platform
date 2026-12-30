@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getClassroomMasteryDashboard } from '../services/masteryApi'
 import { formatMasteryScore } from '../utils/masteryPresentation'
 import { masteryDefaults } from '../../../shared/utils/mastery'
+import '../styles/mastery-summary-chart.css'
 
 const visibleLimit = 6
 
@@ -33,7 +35,7 @@ function LessonProgress({ item }) {
   </li>
 }
 
-export default function ClassroomMasteryOverview({ classroomId }) {
+export default function ClassroomMasteryOverview({ classroomId, canOpenLearningPath = false }) {
   const [result, setResult] = useState({ state: 'loading', items: [], error: '' })
   const [revision, setRevision] = useState(0)
   const [filter, setFilter] = useState('all')
@@ -53,6 +55,9 @@ export default function ClassroomMasteryOverview({ classroomId }) {
   const reviewCount = items.filter(item => item.studentsNeedingReview > 0).length
   const evidenceKnown = items.every(item => item.studentsNeedingEvidence != null)
   const evidenceCount = items.filter(item => item.studentsNeedingEvidence > 0).length
+  const reviewLessons = items.filter(item => item.studentsNeedingReview > 0).length
+  const evidenceOnly = items.filter(item => !item.studentsNeedingReview && item.studentsNeedingEvidence > 0).length
+  const otherLessons = items.length - reviewLessons - evidenceOnly
   const lessons = items.filter(item => filter === 'all' ||
     (filter === 'review' && item.studentsNeedingReview > 0) ||
     (filter === 'evidence' && item.studentsNeedingEvidence > 0))
@@ -80,6 +85,24 @@ export default function ClassroomMasteryOverview({ classroomId }) {
         <div><strong>{reviewCount}</strong><span>Bài có học sinh cần ôn</span></div>
         <div><strong>{evidenceKnown ? evidenceCount : '—'}</strong><span>Bài cần thêm bằng chứng</span></div>
       </div>
+      <section className="mastery-summary-chart" aria-label="Phân bố bài học theo nhu cầu hỗ trợ">
+        <h5>Phân bố bài học</h5>
+        <div className="mastery-summary-chart-bar" role="img"
+          aria-label={`${reviewLessons} bài cần ôn, ${evidenceOnly} bài chỉ cần thêm bằng chứng, ${otherLessons} bài còn lại`}>
+          <span className="is-review" style={{ flex: reviewLessons }} />
+          <span className="is-evidence" style={{ flex: evidenceOnly }} />
+          <span className="is-other" style={{ flex: otherLessons }} />
+        </div>
+        <ul>
+          <li><i className="is-review" /> Có học sinh cần ôn · {reviewLessons}</li>
+          <li><i className="is-evidence" /> Chỉ cần thêm bằng chứng · {evidenceOnly}</li>
+          <li><i className="is-other" /> Bài còn lại · {otherLessons}</li>
+        </ul>
+        {reviewLessons > 0 && <div className="mastery-chart-actions">
+          <button type="button" className="ui-button" onClick={() => { setFilter('review'); setExpanded(false) }}>Xem bài cần ôn</button>
+          {canOpenLearningPath && <Link className="ui-button" to={`/learning-paths?classroomId=${classroomId}`}>Xem lộ trình lớp</Link>}
+        </div>}
+      </section>
       {!evidenceKnown && <p className="mastery-explanation">Máy chủ chưa cung cấp số liệu về bằng chứng của lớp.</p>}
       <p className="mastery-explanation">Vạch trên thanh điểm đánh dấu mốc {threshold}/100. Điểm dưới mốc cần ôn. Điểm trung bình chỉ tính học sinh đã có kết quả. Một bài có thể nằm trong cả hai nhóm cần chú ý.</p>
       <div className="mastery-list-toolbar">

@@ -2,7 +2,7 @@
 .academic-lesson-context { padding: 0 2px 14px; color: var(--color-text-secondary); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .academic-lesson-context b { padding: 0 6px; }
 .academic-lesson-card { max-width: 1240px; margin: 0 auto; padding: clamp(18px, 3vw, 30px); border: 1px solid #e8e3e9; border-radius: 16px; background: #fff; box-shadow: 0 8px 26px #44394d08; }
-.academic-lesson-layout { display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); align-items: start; gap: clamp(20px, 3vw, 38px); }
+.academic-lesson-layout { display: grid; grid-template-columns: minmax(220px, 270px) minmax(0, 1fr); align-items: start; gap: clamp(20px, 3vw, 38px); }
 .academic-lesson-layout.is-editing { grid-template-columns: minmax(0, 1fr); }
 .academic-lesson-main { min-width: 0; }
 .academic-lesson-toc { position: sticky; top: 18px; max-height: calc(100vh - 36px); overflow: auto; padding: 16px 14px; border: 1px solid #eae4ed; border-radius: 12px; background: #fcfbfd; }
@@ -90,6 +90,14 @@
 .academic-lesson-toc button.academic-lesson-toc-topic,
 .academic-lesson-toc a.academic-lesson-toc-lesson { min-height: var(--control-height); font-size: var(--text-sm); }
 .academic-lesson-toc :is(a, button):focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; }
+.academic-lesson-toc button.academic-lesson-toc-topic {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  line-height: 1.5;
+}
+.academic-lesson-toc-topic-meta { flex-wrap: wrap; }
+.academic-lesson-toc a.academic-lesson-toc-lesson { line-height: 1.5; }
 .academic-lesson-toc-program,
 .academic-lesson-toc-state,
 .academic-lesson-toc-topic-meta,
@@ -120,10 +128,12 @@
   font-size: var(--text-sm);
 }
 .academic-lesson-editor :is(input, select, textarea, button):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.academic-lesson-import { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.academic-lesson-import p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-sm); }
 .academic-lesson-sections-editor > header > button,
 .academic-lesson-section-actions button,
 .academic-lesson-editor .academic-lesson-image-actions button { min-height: var(--control-height); font-size: var(--text-sm); }
-@media (max-width: 650px) {
+@media (max-width: 800px) {
   .academic-lesson-layout { grid-template-columns: minmax(0, 1fr); gap: 15px; }
   .academic-lesson-toc { position: static; max-height: none; }
   .academic-lesson-heading { flex-direction: column; }

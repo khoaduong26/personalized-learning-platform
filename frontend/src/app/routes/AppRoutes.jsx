@@ -6,6 +6,7 @@ import AcademicLessonPage from '../../features/academic/pages/AcademicLessonPage
 import AccountsPage from '../../features/accounts/pages/AccountsPage'
 import AssessmentsPage from '../../features/assessments/pages/AssessmentsPage'
 import AssessmentDetailPage from '../../features/assessments/pages/AssessmentDetailPage'
+import AssessmentBuilderPage from '../../features/assessments/pages/AssessmentBuilderPage'
 import ClassroomsPage from '../../features/classrooms/pages/ClassroomsPage'
 import PublicLayout from '../layouts/PublicLayout'
 import SystemPage from '../layouts/SystemPage'
@@ -13,6 +14,8 @@ import WorkspacePage from '../layouts/WorkspacePage'
 import NotFoundPage from '../pages/NotFoundPage'
 import ProfilePage from '../../features/profile/pages/ProfilePage'
 import StudentLearningPathPage from '../../features/learningpath/pages/StudentLearningPathPage'
+import StudentDashboardPage from '../../features/home/pages/StudentDashboardPage'
+import TeacherDashboardPage from '../../features/home/pages/TeacherDashboardPage'
 import TeacherLearningPathsPage from '../../features/learningpath/pages/TeacherLearningPathsPage'
 import StudentCurriculumPage from '../../features/academic/pages/StudentCurriculumPage'
 import StudentLessonPage from '../../features/academic/pages/StudentLessonPage'
@@ -49,8 +52,11 @@ export default function AppRoutes() {
       <Route path="academic/lessons/:lessonId" element={<AcademicLessonPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
       <Route path="admin/accounts" element={<AccountsPage SystemPage={SystemPage} />} />
       <Route path="assessments" element={<AssessmentsPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
+      <Route path="assessments/new" element={<AssessmentBuilderPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
       <Route path="assessments/:assessmentId" element={<AssessmentDetailPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
       <Route path="my-learning-path" element={<StudentLearningPathPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
+      <Route path="student-dashboard" element={<StudentDashboardPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
+      <Route path="teacher-dashboard" element={<TeacherDashboardPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
       <Route path="learning-paths" element={<TeacherLearningPathsPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
       <Route path="curriculum" element={<StudentCurriculumPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />
       <Route path="curriculum/lessons/:lessonId" element={<StudentLessonPage WorkspacePage={WorkspacePage} SystemPage={SystemPage} />} />

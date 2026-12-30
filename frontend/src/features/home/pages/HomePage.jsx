@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useOutletContext } from 'react-router-dom'
+import { Link, Navigate, useLocation, useOutletContext } from 'react-router-dom'
 import Icon from '../../../shared/components/ui/Icon'
 import MathGarden from '../components/MathGarden'
 import PracticePreview from '../components/PracticePreview'
@@ -38,12 +38,6 @@ const staffContent = {
     ],
   },
 }
-
-const studentLinks = [
-  { to: '/my-learning-path', icon: 'route', title: 'Lộ trình của em', description: 'Xem bước đang học và bài luyện tập tiếp theo.' },
-  { to: '/assessments', icon: 'clipboard', title: 'Bài kiểm tra của em', description: 'Mở bài thầy cô giao và xem lại kết quả.' },
-  { to: '/curriculum', icon: 'book', title: 'Học lại chương trình', description: 'Chọn bài em muốn ôn lại.' },
-]
 
 function RoleHomeLink({ to, icon, title, description, action }) {
   return (
@@ -109,6 +103,7 @@ export default function HomePage() {
   }, [hash, key, user?.role])
 
   if (staff) {
+    if (user.role === 'TEACHER') return <Navigate to="/teacher-dashboard" replace />
     return (
       <main id="noi-dung" className="home-main home-role-home" data-role={user.role} tabIndex={-1}>
         <section id={user.role === 'TEACHER' ? 'giao-vien' : undefined} className="home-role-hero" aria-labelledby="hero-title" tabIndex={-1}>
@@ -141,26 +136,7 @@ export default function HomePage() {
   }
 
   if (user?.role === 'STUDENT') {
-    return (
-      <main id="noi-dung" className="home-main home-role-home" data-role="STUDENT" tabIndex={-1}>
-        <section className="home-role-hero" aria-labelledby="hero-title">
-          <div className="home-container home-role-hero-inner">
-            <div className="home-intro">
-              <h1 id="hero-title">Cùng em học Toán lớp 2</h1>
-              <p>Mỗi ngày, em có thể làm một bài thầy cô giao hoặc ôn lại bài mình muốn.</p>
-              <ul className="home-student-links">
-                {studentLinks.map(link => <li key={link.to}><RoleHomeLink {...link} /></li>)}
-              </ul>
-            </div>
-            <figure className="home-student-art">
-              <div aria-hidden="true"><MathGarden /></div>
-              <figcaption>Sai cũng được. Em thử cách khác nhé!</figcaption>
-            </figure>
-          </div>
-        </section>
-        <div className="home-container home-student-practice"><HomePractice /></div>
-      </main>
-    )
+    return <Navigate to="/student-dashboard" replace />
   }
 
   return (

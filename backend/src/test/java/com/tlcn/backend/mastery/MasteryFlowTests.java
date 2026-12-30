@@ -412,6 +412,9 @@ class MasteryFlowTests {
         step.getExercises().forEach(item -> assessment.getQuestions().add(item.getQuestion()));
         assessment.setPublished(true);
         em.persist(assessment);
+        // Reload the classroom membership through the owning side of the mapping.
+        em.flush();
+        em.clear();
         AssessmentAttempt attempt = attempts.start(assessment.getId(), actor);
         Question question = attempts.questionsForAttempt(attempt).getFirst();
         attempts.saveAnswer(attempt.getId(), new AnswerRequest(question.getId(), null, null, "yes"), actor);
@@ -422,7 +425,10 @@ class MasteryFlowTests {
         em.clear();
         assertThrows(ResponseStatusException.class, () -> attempts.saveAnswer(attempt.getId(),
                 new AnswerRequest(question.getId(), null, null, "no"), actor));
-        assertEquals(1, attempts.submit(attempt.getId(), actor).totalScore());
+        attempts.submit(attempt.getId(), actor);
+        em.flush();
+        em.clear();
+        assertEquals(1, attempts.get(attempt.getId(), actor).totalScore());
     }
 
     @Test void multiLessonAssessmentPreservesRemediation() {

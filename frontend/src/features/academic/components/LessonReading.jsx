@@ -1,4 +1,5 @@
 import { parseLearningSections } from '../utils/lessonContent'
+import LessonActivities from './LessonActivities'
 
 export default function LessonReading({ lesson, emptyTitle, emptyDescription }) {
   const images = lesson.images || []
@@ -17,6 +18,7 @@ export default function LessonReading({ lesson, emptyTitle, emptyDescription }) 
         <p>{emptyDescription}</p>
       </section>}
       <LessonImages title="Hình minh họa cuối bài" images={images.filter(image => image.placement === 'AFTER_CONTENT')} />
+      <LessonActivities activities={lesson.activities || []} />
     </div>
   )
 }

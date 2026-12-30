@@ -24,6 +24,11 @@ import com.tlcn.backend.academic.service.LessonService;
 import com.tlcn.backend.academic.service.CurriculumAccessService;
 import com.tlcn.backend.academic.service.ClassroomLearningAccess;
 import com.tlcn.backend.academic.service.LessonImageStorage;
+import com.tlcn.backend.academic.service.LessonActivityCodec;
+import com.tlcn.backend.academic.service.LessonActivitySuggestionService;
+import com.tlcn.backend.academic.dto.ActivitySuggestionRequest;
+import com.tlcn.backend.academic.dto.LessonActivityRequest;
+import com.tlcn.backend.mastery.entity.MasteryLevel;
 import com.tlcn.backend.config.AcademicRedisCache;
 import com.tlcn.backend.academic.util.LessonImageFile;
 import com.tlcn.backend.user.dto.UserSummary;
@@ -52,13 +57,16 @@ public class LessonServiceImpl implements LessonService {
     private final LessonImageStorage imageStorage;
     private final CurriculumAccessService curriculumAccess;
     private final AcademicRedisCache cache;
+    private final LessonActivityCodec activityCodec;
+    private final LessonActivitySuggestionService suggestions;
 
     public LessonServiceImpl(LessonRepository repository, TopicRepository topics,
             QuestionRepository questions, AssessmentRepository assessments, AssessmentAttemptRepository attempts,
             LearningStepRepository learningSteps, StudentRepository students,
             KnowledgeMasteryRepository mastery, KnowledgeGapRepository gaps,
             StudentErrorRepository studentErrors, LessonImageStorage imageStorage,
-            CurriculumAccessService curriculumAccess, AcademicRedisCache cache) {
+            CurriculumAccessService curriculumAccess, AcademicRedisCache cache, LessonActivityCodec activityCodec,
+            LessonActivitySuggestionService suggestions) {
         this.repository = repository;
         this.topics = topics;
         this.questions = questions;
@@ -72,6 +80,8 @@ public class LessonServiceImpl implements LessonService {
         this.imageStorage = imageStorage;
         this.curriculumAccess = curriculumAccess;
         this.cache = cache;
+        this.activityCodec = activityCodec;
+        this.suggestions = suggestions;
     }
 
     @Override
@@ -104,7 +114,20 @@ public class LessonServiceImpl implements LessonService {
                 || lesson == null || !id.equals(lesson.getId()) || !ClassroomLearningAccess.allows(classroom, lesson)) {
             throw missing;
         }
-        return response(lesson);
+        LessonResponse full = response(lesson);
+        // Select activities only after checking the student's classroom and step access.
+        var level = mastery.findByStudentIdAndLessonIdAndClassroomId(actor.id(), id, classroom.getId())
+                .map(item -> item.getMasteryLevel()).orElse(MasteryLevel.NOT_STARTED);
+        var preferred = switch (level) {
+            case NOT_STARTED, BEGINNING -> LessonActivityRequest.Difficulty.FOUNDATION;
+            case DEVELOPING -> LessonActivityRequest.Difficulty.STANDARD;
+            case PROFICIENT, MASTERED -> LessonActivityRequest.Difficulty.CHALLENGE;
+        };
+        var selected = full.activities().stream().filter(a -> a.difficulty() == preferred).toList();
+        // Older lessons or partially authored lessons may not have every level.
+        if (selected.isEmpty()) selected = full.activities();
+        return new LessonResponse(full.id(), full.name(), full.description(), full.learningContent(), full.images(),
+                full.topicId(), full.topicName(), full.subjectId(), full.subjectName(), selected);
     }
 
     @Override
@@ -116,6 +139,12 @@ public class LessonServiceImpl implements LessonService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public LessonActivityRequest suggestActivity(Long id, ActivitySuggestionRequest request, UserSummary actor) {
+        return suggestions.suggest(requireEditableLesson(id, actor), request, actor);
+    }
+
+    @Override
     @Transactional
     public LessonResponse create(LessonRequest request, UserSummary actor) {
         Topic topic = requireEditableTopic(request.topicId(), actor);
@@ -124,6 +153,7 @@ public class LessonServiceImpl implements LessonService {
         Lesson lesson = new Lesson(name, trimDescription(request.description()),
                 trimLearningContent(request.learningContent()), topic);
         if (request.images() != null) lesson.setImages(toImages(request.images()));
+        if (request.activities() != null) lesson.setActivities(activityCodec.encode(request.activities()));
         Lesson saved = repository.save(lesson);
         cache.invalidateAll();
         return response(saved);
@@ -141,6 +171,7 @@ public class LessonServiceImpl implements LessonService {
         lesson.setDescription(trimDescription(request.description()));
         lesson.setLearningContent(trimLearningContent(request.learningContent()));
         if (request.images() != null) lesson.setImages(toImages(request.images()));
+        if (request.activities() != null) lesson.setActivities(activityCodec.encode(request.activities()));
         lesson.setTopic(topic);
         Lesson saved = repository.save(lesson);
         cache.invalidateAll();
@@ -180,7 +211,7 @@ public class LessonServiceImpl implements LessonService {
                         image.getUrl(), image.getAltText(), image.getCaption(), image.getPlacement(),
                         image.getAlignment(), image.getDisplaySize())).toList(),
                 topic.getId(), topic.getName(),
-                topic.getSubject().getId(), topic.getSubject().getName());
+                topic.getSubject().getId(), topic.getSubject().getName(), activityCodec.decode(lesson.getActivities()));
     }
 
     private List<LessonImage> toImages(List<LessonImageRequest> images) {
@@ -220,6 +251,10 @@ public class LessonServiceImpl implements LessonService {
 
     private Topic requireEditableTopic(Long id, UserSummary actor) {
         Topic topic = requireTopic(id, actor);
+        if (actor == null || (actor.role() != Role.ADMIN && actor.role() != Role.TEACHER)
+                || (actor.role() == Role.ADMIN && topic.getSubject().getOwner() != null)) {
+            throw new AcademicNotFoundException("Không tìm thấy chủ đề có quyền chỉnh sửa.");
+        }
         if (topic.getSubject().getOwner() == null && (actor == null || actor.role() != Role.ADMIN)) {
             throw new AcademicConflictException("Chương trình chung chỉ đọc. Hãy lưu về bản riêng để chỉnh sửa.");
         }

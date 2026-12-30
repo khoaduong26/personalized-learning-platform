@@ -30,7 +30,15 @@ public class RedisAiRateLimiter {
     }
 
     public void checkExerciseGeneration(UserSummary actor) {
-        String key = "edulearn:rate:ai-exercise:" + actor.role().name() + ":" + actor.id();
+        check(actor, "exercise");
+    }
+
+    public void checkLessonActivityGeneration(UserSummary actor) {
+        check(actor, "lesson-activity");
+    }
+
+    private void check(UserSummary actor, String category) {
+        String key = "edulearn:rate:ai-" + category + ":" + actor.role().name() + ":" + actor.id();
         final Long count;
         try {
             count = redis.execute(INCREMENT_WITH_TTL, List.of(key), Long.toString(Math.max(1, window.toSeconds())));

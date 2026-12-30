@@ -33,7 +33,7 @@ export default function MasteryPanel({ students, classroomId, canOpenLearningPat
       items={views} value={view} onChange={setView} />
     <div className="mastery-view" id="mastery-view-panel-class" role="tabpanel"
       aria-labelledby="mastery-view-tab-class" hidden={view !== 'class'}>
-      <ClassroomMasteryOverview key={classroomId} classroomId={classroomId} />
+      <ClassroomMasteryOverview key={classroomId} classroomId={classroomId} canOpenLearningPath={canOpenLearningPath} />
       {students.length > 0 && <button type="button" className="ui-button mastery-view-action" onClick={() => openView('student')}>
         Xem tiến độ từng học sinh
       </button>}

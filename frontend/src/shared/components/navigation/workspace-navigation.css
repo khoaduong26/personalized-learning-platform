@@ -70,6 +70,15 @@
   font-size: 1rem;
 }
 
+.workspace-nav-group { position: relative; }
+.workspace-nav-group summary { display: flex; align-items: center; gap: 6px; min-height: var(--control-height); padding-inline: var(--space-3); cursor: pointer; list-style: none; font-size: var(--text-sm); font-weight: 650; border-radius: var(--radius-md); }
+.workspace-nav-group summary::-webkit-details-marker { display: none; }
+.workspace-nav-group[open] summary, .workspace-nav-group summary:hover { background: var(--color-primary-soft); }
+.workspace-nav-group > div { position: absolute; z-index: 20; min-width: 190px; padding: 6px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; box-shadow: var(--shadow-md); }
+@media (max-width: 850px) {
+  .workspace-nav-group > div { position: static; box-shadow: none; }
+}
+
 .site-header .site-nav-links a:hover,
 .site-header .home-account-actions > .home-text-link:hover,
 .site-header .notification-bell:hover,
