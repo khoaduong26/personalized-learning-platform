@@ -127,7 +127,8 @@
 .learning-path-manual-options legend { padding: 0 4px; color: #52604d; font-size: 11px; font-weight: 750; }
 .learning-path-manual-check { display: flex !important; grid-template-columns: none !important; align-items: center; gap: 7px !important; color: #586451; font-size: 11px; font-weight: 650 !important; }
 .learning-path-manual-check input { width: 16px; height: 16px; accent-color: #557a48; }
-.learning-path-manual-option { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.learning-path-manual-option { display: grid; grid-template-columns: minmax(0, 1fr) max-content auto; align-items: center; gap: 8px; }
+.learning-path-manual-option .learning-path-manual-check { white-space: nowrap; }
 .learning-path-manual-blank { display: grid; grid-column: 1 / -2; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; color: #65705f; font-size: 11px; }
 .learning-path-manual-remove { width: 30px; min-height: 30px; padding: 0; color: #9a4c44; }
 .learning-path-manual-add { justify-self: start; }
@@ -141,7 +142,7 @@
 .learning-path-delete-button:hover:not(:disabled) { background: #fff0ee; }
 .learning-path-delete-button:disabled { opacity: .55; cursor: wait; }
 @media (max-width: 560px) { .learning-path-card-heading { flex-wrap: wrap; }.learning-path-delete-button { margin-left: auto; } }
-@media (max-width: 620px) { .learning-path-manual-row { grid-template-columns: 1fr; }.learning-path-manual-option { grid-template-columns: minmax(0, 1fr) auto auto; }.learning-path-manual-blank { grid-column: 1 / -2; } }
+@media (max-width: 620px) { .learning-path-manual-row { grid-template-columns: 1fr; }.learning-path-manual-option { grid-template-columns: minmax(0, 1fr) max-content auto; }.learning-path-manual-blank { grid-column: 1 / -2; } }
 .learning-path-topics { display: grid; gap: 8px; margin-top: 14px; }
 .learning-path-topic { min-width: 0; border: 1px solid #e9e3ed; border-radius: 10px; background: #fff; }
 .learning-path-topic > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; color: #44384f; cursor: pointer; font-size: 12px; font-weight: 800; }

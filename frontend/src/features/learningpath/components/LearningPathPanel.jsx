@@ -185,12 +185,12 @@ export default function LearningPathPanel({ students, classroomId, classroomName
           <p className="learning-path-explanation">Dựa trên những kiến thức học sinh cần ôn từ kết quả đánh giá.</p>
           {state === 'saving' && <p className="learning-path-message" role="status">Đang sắp xếp các bài theo mức độ cần ôn…</p>}
           {activePath ? <PathSummary path={activePath} exercisesByStep={exercisesByStep} onDelete={removePath} deletingPathId={deletingPathId} onGenerate={createExercise} generatingStepId={generatingStepId}
+            generationError={generationError}
             onRetryExercises={retryStepExercises} retryingStepId={retryingStepId}
             failedStepId={failedStepId} manualStepId={manualStepId} onToggleManual={stepId => { setManualExerciseError(''); setManualStepId(current => current === stepId ? null : stepId) }}
             onCreateManual={saveManualExercise} savingManualStepId={savingManualStepId} manualExerciseError={manualExerciseError} />
             : <p className="learning-path-empty">Tạo lộ trình để sắp xếp các kiến thức cần ôn theo thứ tự ưu tiên.</p>}
           {generatingStepId !== null && <p className="learning-path-message" role="status">AI đang soạn bài tập. Nội dung sẽ được lưu ở trạng thái chờ thầy cô duyệt.</p>}
-          {generationError && <p className="learning-path-error" role="alert">AI chưa tạo được bài tập: {generationError} Thầy cô có thể soạn thủ công ngay tại bước học.</p>}
           {generatedExercise && <div className="learning-path-ai-result" role="status">
             <div><strong>{generatedExercise.demo ? 'Bài minh họa' : `Đã gọi ${generatedExercise.provider}`}</strong><span>{generatedExercise.notice}</span></div>
             <p>{generatedExercise.question.content}</p>
@@ -202,7 +202,7 @@ export default function LearningPathPanel({ students, classroomId, classroomName
   </section>
 }
 
-function PathSummary({ path, exercisesByStep = {}, onDelete, deletingPathId, onGenerate, generatingStepId, failedStepId, manualStepId, onToggleManual, onCreateManual, savingManualStepId, manualExerciseError, onRetryExercises, retryingStepId }) {
+function PathSummary({ path, exercisesByStep = {}, onDelete, deletingPathId, onGenerate, generatingStepId, generationError, failedStepId, manualStepId, onToggleManual, onCreateManual, savingManualStepId, manualExerciseError, onRetryExercises, retryingStepId }) {
   const progress = path.progress || { completed: 0, total: path.steps.length, percentage: 0 }
   const topicGroups = groupStepsByTopic(path.steps)
   return <article className="learning-path-card">
@@ -229,6 +229,9 @@ function PathSummary({ path, exercisesByStep = {}, onDelete, deletingPathId, onG
                 <button type="button" className="learning-path-manual-button" disabled={generatingStepId !== null || savingManualStepId !== null} onClick={() => onToggleManual(step.id)}>{manualStepId === step.id ? 'Đóng biểu mẫu' : failedStepId === step.id ? 'Soạn thủ công thay thế' : 'Tự soạn bài tập'}</button>
               </>}
             </div>
+            {failedStepId === step.id && generationError && <p className="learning-path-error" role="alert">
+              AI chưa tạo được bài tập. {generationError} Thầy cô có thể thử lại hoặc soạn thủ công.
+            </p>}
             {onCreateManual && manualStepId === step.id && <ManualExerciseForm step={step} saving={savingManualStepId === step.id}
               error={manualExerciseError} onCancel={() => onToggleManual(step.id)} onSubmit={body => onCreateManual(step, body)} />}
             {exercisesByStep[step.id] === null && <div>
