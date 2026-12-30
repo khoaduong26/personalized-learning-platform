@@ -38,8 +38,10 @@ export function openGapCount(gaps) {
 }
 
 export function triggerSourceLabel(source) {
-  if (source?.startsWith('ASSESSMENT_')) return 'Bài kiểm tra'
-  if (source?.startsWith('LEARNING_STEP_')) return 'Bài luyện tập'
+  const assessment = /^ASSESSMENT_(\d+)$/.exec(source || '')
+  if (assessment) return `Bài kiểm tra ${assessment[1]}`
+  const practice = /^LEARNING_STEP_(\d+)_ATTEMPT_(\d+)$/.exec(source || '')
+  if (practice) return `Luyện tập bước ${practice[1]} · lượt ${practice[2]}`
   return 'Lần đánh giá'
 }
 

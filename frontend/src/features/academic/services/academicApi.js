@@ -25,9 +25,19 @@ export const updateTopic = (id, name, subjectId) => academicRequest(`/api/topics
 export const deleteTopic = id => academicRequest(`/api/topics/${id}`, { method: 'DELETE' })
 export const getLessons = topicId => academicRequest(`/api/lessons?topicId=${topicId}`)
 const imagePayload = images => images?.map(({ url, altText, caption, placement, alignment, displaySize }) => ({ url, altText, caption, placement, alignment, displaySize }))
-export const createLesson = (name, description, learningContent, images, topicId) => academicRequest('/api/lessons', { method: 'POST', body: { name, description, learningContent, images: imagePayload(images), topicId } })
-export const updateLesson = (id, name, description, learningContent, images, topicId) => academicRequest(`/api/lessons/${id}`, { method: 'PUT', body: { name, description, learningContent, images: imagePayload(images), topicId } })
+const activityPayload = activities => activities?.map(a => {
+  const common = { type: a.type, prompt: a.prompt, hint: a.hint, difficulty: a.difficulty }
+  if (a.type === 'CHOICE') return { ...common, options: a.options, correctIndex: a.correctIndex }
+  if (a.type === 'MATCHING') return { ...common, pairs: a.pairs }
+  if (a.type === 'NUMBER') return { ...common, answer: a.answer }
+  return { ...common, answer: a.answer, start: a.start, end: a.end }
+})
+export const createLesson = (name, description, learningContent, images, topicId, activities) => academicRequest('/api/lessons', { method: 'POST', body: { name, description, learningContent, images: imagePayload(images), topicId, activities: activityPayload(activities) } })
+export const updateLesson = (id, name, description, learningContent, images, topicId, activities) => academicRequest(`/api/lessons/${id}`, { method: 'PUT', body: { name, description, learningContent, images: imagePayload(images), topicId, activities: activityPayload(activities) } })
 export const getLesson = (lessonId, stepId) => academicRequest(`/api/lessons/${lessonId}${stepId ? `?stepId=${encodeURIComponent(stepId)}` : ''}`)
+export const suggestLessonActivity = (id, type, difficulty) => academicRequest(`/api/lessons/${id}/activity-suggestion`, {
+  method: 'POST', body: { type, difficulty },
+})
 export async function uploadLessonImage(lessonId, file) {
   const csrf = await httpRequest('/api/csrf')
   const body = new FormData()

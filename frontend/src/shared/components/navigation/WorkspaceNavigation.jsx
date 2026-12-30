@@ -25,17 +25,39 @@ export default function WorkspaceNavigation({ role }) {
     (!link.adminOnly || role === 'ADMIN') &&
     (!link.studentOnly || role === 'STUDENT')
   ))
+  if (isStaff) {
+    const home = role === 'TEACHER' ? '/teacher-dashboard' : '/'
+    const groups = role === 'TEACHER' ? [
+      { label: 'Lớp và học sinh', items: [['/classrooms', 'Lớp học'], ['/learning-paths', 'Lộ trình học sinh']] },
+      { label: 'Nội dung và đánh giá', items: [['/academic', 'Chương trình'], ['/assessments', 'Kiểm tra'], ['/exercises/review', 'Duyệt bài tập']] },
+    ] : [
+      { label: 'Quản lý', items: [['/admin', 'Tổng quan'], ['/admin/accounts', 'Tài khoản'], ['/classrooms', 'Lớp học']] },
+      { label: 'Nội dung', items: [['/academic', 'Chương trình'], ['/assessments', 'Ngân hàng câu hỏi']] },
+    ]
+    return <nav className="workspace-navigation" data-role={role} aria-label="Điều hướng khu vực làm việc">
+      <ul className="site-nav-links">
+        <li><Link to={home} aria-current={pathname === home ? 'page' : undefined}>Trang chủ</Link></li>
+        {groups.map(group => <li key={group.label}><details key={pathname} className="workspace-nav-group">
+          <summary>{group.label} <span aria-hidden="true">⌄</span></summary>
+          <div>{group.items.map(([to, label]) => <Link key={to} to={to}
+            aria-current={matchPath({ path: to, end: to === '/admin' }, pathname) ? (pathname === to ? 'page' : 'location') : undefined}
+            onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}>{label}</Link>)}</div>
+        </details></li>)}
+      </ul>
+    </nav>
+  }
 
   return (
     <nav className="workspace-navigation" data-role={role} aria-label="Điều hướng khu vực học tập">
       <ul className="site-nav-links">
         {visibleLinks.map(link => {
-          const match = matchPath({ path: link.to, end: Boolean(link.end) }, pathname)
+          const to = role === 'STUDENT' && link.to === '/' ? '/student-dashboard' : link.to
+          const match = matchPath({ path: to, end: Boolean(link.end) }, pathname)
           const related = (link.relatedPath && matchPath(link.relatedPath, pathname)) ||
             (link.to === '/my-learning-path' && fromPath)
           const current = (match && !(link.to === '/curriculum' && fromPath)) || related
-            ? (pathname === link.to ? 'page' : 'location') : undefined
-          return <li key={link.to}><Link to={link.to} aria-current={current}>{link.labels?.[role] ?? link.label}</Link></li>
+            ? (pathname === to ? 'page' : 'location') : undefined
+          return <li key={link.to}><Link to={to} aria-current={current}>{link.labels?.[role] ?? link.label}</Link></li>
         })}
       </ul>
     </nav>

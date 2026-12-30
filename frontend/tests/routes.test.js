@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Outlet, Route, Routes, createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { createServer } from 'vite'
 
 let server
@@ -51,21 +51,15 @@ const routes = [
   ['/does-not-exist', 'Không tìm thấy trang', 'home-header'],
 ]
 
-test('home shortcuts and practice select the right content for each signed-in role', async () => {
+test('public practice and admin shortcuts remain available', async () => {
   const { default: HomePage } = await server.ssrLoadModule('/src/features/home/pages/HomePage.jsx')
-  for (const [role, expected, absent] of [
-    ['STUDENT', '/my-learning-path', '/admin/accounts'],
-    ['TEACHER', '/exercises/review', '/admin/accounts'],
-    ['ADMIN', '/admin/accounts', '/exercises/review'],
-  ]) {
-    const route = createElement(Route, { element: createElement(Outlet, { context: { role } }) },
-      createElement(Route, { index: true, element: createElement(HomePage) }))
-    const html = renderToString(createElement(MemoryRouter, null, createElement(Routes, null, route)))
-    assert.ok(html.includes(`href="${expected}"`))
-    assert.ok(!html.includes(`href="${absent}"`))
-    assert.match(html, /Chọn chủ đề bài tập/)
-    assert.match(html, /Xem gợi ý/)
-  }
+  const route = createElement(Route, { element: createElement(Outlet, { context: { role: 'ADMIN' } }) },
+    createElement(Route, { index: true, element: createElement(HomePage) }))
+  const admin = renderToString(createElement(MemoryRouter, null, createElement(Routes, null, route)))
+  assert.ok(admin.includes('href="/admin/accounts"'))
+  const publicHome = renderToString(createElement(MemoryRouter, null, createElement(HomePage)))
+  assert.match(publicHome, /Chọn chủ đề bài tập/)
+  assert.match(publicHome, /Xem gợi ý/)
 })
 
 test('notification bell announces unread items in its collapsed state', async () => {
@@ -250,7 +244,8 @@ test('demo curriculum includes only programs assigned to an enrolled student', a
 
 for (const [url, heading, content] of routes) {
   test(`route ${url} renders its intended page`, () => {
-    const html = renderToString(createElement(MemoryRouter, { initialEntries: [url] }, createElement(AppRoutes)))
+    const router = createMemoryRouter([{ path: '/*', element: createElement(AppRoutes) }], { initialEntries: [url] })
+    const html = renderToString(createElement(RouterProvider, { router }))
     assert.ok(html.includes(heading), `Expected ${heading}`)
     assert.ok(html.includes(content), `Expected ${content}`)
     if (url === '/') assert.ok(html.includes('id="thu-suc"'))

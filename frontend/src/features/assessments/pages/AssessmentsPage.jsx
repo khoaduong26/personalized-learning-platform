@@ -1,16 +1,17 @@
 import PracticeFeedback from '../../mastery/components/PracticeFeedback'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../../../shared/components/ui/Icon'
 import Modal from '../../../shared/components/ui/Modal'
 import { getLessons, getSubjects, getTopics } from '../../academic/services/academicApi'
 import { getClassroomStudents } from '../../classrooms/services/classroomApi'
 import {
-  createAssessmentInBank, createQuestion, deleteAssessmentFromBank, deleteQuestion, getAssessment, getAssessmentClassrooms, getAssessmentSession,
+  createQuestion, deleteAssessmentFromBank, deleteQuestion, getAssessment, getAssessmentClassrooms, getAssessmentSession,
   getAssessments, getAttemptDraft, getAttemptQuestions, getAttemptHistory, getAttemptResult, getQuestionBank, getQuestionForEditing,
   publishAssessment, saveAnswer, startAttempt, submitAttempt, updateQuestion,
 } from '../services/assessmentApi'
 import '../styles/assessments.css'
+import '../styles/assessment-builder.css'
 import StudentAssessmentOverview from '../components/StudentAssessmentOverview'
 
 const types = { DIAGNOSTIC: 'Khảo sát đầu vào', PERIODIC: 'Định kỳ', PRACTICE: 'Luyện tập' }
@@ -22,6 +23,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const [searchParams] = useSearchParams()
   const requestedClassroomId = searchParams.get('classroomId') || ''
   const requestedStudentId = searchParams.get('studentId') || ''
+  const bankMode = searchParams.get('bank') === '1'
   const [user, setUser] = useState(null)
   const [access, setAccess] = useState('loading')
   const [assessments, setAssessments] = useState([])
@@ -33,11 +35,8 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const [topicId, setTopicId] = useState('')
   const [lessonId, setLessonId] = useState('')
   const [bank, setBank] = useState([])
-  const [selectedQuestions, setSelectedQuestions] = useState([])
-  const [selectedClasses, setSelectedClasses] = useState([])
   const [questionForm, setQuestionForm] = useState(emptyQuestionForm)
   const [editingQuestionId, setEditingQuestionId] = useState('')
-  const [assessmentForm, setAssessmentForm] = useState({ title: '', type: 'DIAGNOSTIC', durationMinutes: 30, maxAttempts: '1' })
   const [activeAttempt, setActiveAttempt] = useState(null)
   const [answerDrafts, setAnswerDrafts] = useState({})
   const [result, setResult] = useState(null)
@@ -99,28 +98,6 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     })).sort((a, b) => new Date(b.attempts[0]?.submittedAt || b.attempts[0]?.startedAt)
       - new Date(a.attempts[0]?.submittedAt || a.attempts[0]?.startedAt))
   }, [teacherHistory])
-  const classAssessmentGroups = useMemo(() => {
-    const groups = Object.fromEntries(classrooms.map(classroom => [String(classroom.id), {
-      id: String(classroom.id), name: classroom.name, schoolYear: classroom.schoolYear, assessments: [],
-    }]))
-    assessments.forEach(test => {
-      const ids = test.classroomIds || []
-      if (!ids.length) {
-        if (!groups.unassigned) groups.unassigned = { id: 'unassigned', name: 'Chưa gắn lớp', assessments: [] }
-        groups.unassigned.assessments.push(test)
-        return
-      }
-      ids.forEach((classroomId, index) => {
-        const key = String(classroomId)
-        if (!groups[key]) groups[key] = {
-          id: key, name: test.classroomNames?.[index] || 'Lớp học', assessments: [],
-        }
-        if (!groups[key].assessments.some(item => item.id === test.id)) groups[key].assessments.push(test)
-      })
-    })
-    return Object.values(groups).filter(group => group.assessments.length)
-      .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
-  }, [classrooms, assessments])
 
   const changeResultClass = id => {
     if (id === resultClassId) return
@@ -289,7 +266,6 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
       if (editingQuestionId) {
         const previousId = Number(editingQuestionId)
         await updateQuestion(previousId, payload)
-        setSelectedQuestions(current => current.filter(id => id !== previousId))
         setEditingQuestionId('')
         setQuestionForm(emptyQuestionForm())
         setNotice('Đã cập nhật câu hỏi trong ngân hàng. Bài kiểm tra đã giao vẫn giữ nguyên phiên bản cũ.')
@@ -322,25 +298,9 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
         setQuestionForm(emptyQuestionForm())
       }
       setBank(await getQuestionBank(lessonId))
-      setSelectedQuestions(current => current.filter(id => id !== question.id))
       setNotice('Đã xóa câu hỏi khỏi ngân hàng. Nội dung trong bài kiểm tra đã giao vẫn được giữ nguyên.')
     })
   }
-  const saveAssessment = event => {
-    event.preventDefault()
-    safeAction(async () => {
-      const created = await createAssessmentInBank({ ...assessmentForm, durationMinutes: Number(assessmentForm.durationMinutes),
-        maxAttempts: assessmentForm.maxAttempts === '' ? null : Number(assessmentForm.maxAttempts),
-        questionIds: selectedQuestions, classroomIds: selectedClasses })
-      setAssessments(current => [created.master, ...created.assignments, ...current])
-      setAssessmentForm(current => ({ ...current, title: '' }))
-      setSelectedQuestions([]); setSelectedClasses([])
-      setNotice(created.assignments.length
-        ? `Đã lưu đề gốc vào kho và tạo ${created.assignments.length} bản nháp riêng cho lớp.`
-        : 'Đã lưu đề gốc vào kho bài kiểm tra.')
-    })
-  }
-  const toggleId = (setter, id) => setter(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])
   const openAttempt = test => safeAction(async () => {
     const isExistingAttempt = test.status === 'IN_PROGRESS'
     const attempt = isExistingAttempt ? test : await startAttempt(test.id)
@@ -360,13 +320,13 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
   const currentQuestions = activeAttempt?.assessment?.questions || []
   const answeredCount = currentQuestions.filter(question => isQuestionAnswered(question, answerDrafts[question.id])).length
   const setDraft = (questionId, update) => setAnswerDrafts(current => ({ ...current, [questionId]: { ...current[questionId], ...update } }))
-  const questionPayload = (question, drafts) => {
+  const questionPayload = useCallback((question, drafts) => {
     const draft = drafts[question.id] || {}
     if (question.kind === 'MULTIPLE_CHOICE') return { questionId: question.id, selectedOptionIds: draft.selectedOptionIds || [] }
     if (question.kind === 'FILL_BLANK') return { questionId: question.id, blankAnswers: blankValues(question, draft) }
     return { questionId: question.id, content: draft.content || '' }
-  }
-  const enqueueDrafts = (attempt, drafts) => {
+  }, [])
+  const enqueueDrafts = useCallback((attempt, drafts) => {
     const job = saveQueue.current.catch(() => {}).then(async () => {
       for (const question of attempt.assessment.questions || []) {
         if (!drafts[question.id]) continue
@@ -380,7 +340,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     })
     saveQueue.current = job
     return job
-  }
+  }, [questionPayload])
   useEffect(() => {
     if (!activeAttempt || !Object.keys(answerDrafts).length) return
     const timer = setTimeout(() => {
@@ -389,7 +349,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     }, 400)
     saveTimer.current = timer
     return () => clearTimeout(timer)
-  }, [activeAttempt, answerDrafts])
+  }, [activeAttempt, answerDrafts, enqueueDrafts])
   const saveDraft = () => safeAction(async () => {
     setAttemptAction('save')
     try {
@@ -422,7 +382,6 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
     returnToHistory.current = isTeacher
     setResult(null); setSubmittedAttemptId(null); setActionError('')
   }
-  const selectedCount = useMemo(() => selectedQuestions.length, [selectedQuestions])
 
   if (access === 'loading') return <SystemPage variant="loading" title="Đang mở trang kiểm tra…" />
   if (access === 'signed-out') return <SystemPage variant="signed-out" title="Đăng nhập để mở trang kiểm tra" description="Đăng nhập để xem bài kiểm tra và theo dõi kết quả." returnTo="/assessments" />
@@ -433,6 +392,8 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
 
   return <WorkspacePage className={`${isStudent ? 'assessment-shell assessment-student' : 'assessment-shell'}${user?.role === 'ADMIN' ? ' assessment-admin-bank' : ''}${showStudentOverview ? ' student-assessment-overview' : ''}`}
     user={user} onLogout={() => setUser(null)}
+    hideBack={Boolean(activeAttempt || result || submittedAttemptId != null)}
+    backTo={bankMode ? '/assessments' : undefined} backLabel={bankMode ? 'Về danh sách bài kiểm tra' : undefined}
     footer={showStudentOverview
       ? <footer className="student-assessment-footer"><p>Em có thể xem điểm và đáp án sau khi nộp bài.</p></footer>
       : undefined}>
@@ -495,8 +456,14 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
       </div>
     </section>}
 
-    {!result && isTeacher && <AssessmentSectionNavigation />}
+    {!result && isTeacher && <nav className="assessment-simple-nav" aria-label="Công việc kiểm tra">
+      {bankMode ? <Link to="/assessments">← Danh sách bài kiểm tra</Link> : <>
+        <a href="#kho-de">Danh sách bài kiểm tra</a><Link to="/assessments?bank=1">Ngân hàng câu hỏi</Link>
+        <a href="#ket-qua-hoc-sinh">Kết quả học sinh</a>
+      </>}
+    </nav>}
     {canManageQuestionBank && <div className="assessment-teacher-grid" hidden={Boolean(result)}>
+      {(!isTeacher || bankMode) && <>
       <section className="assessment-panel"><PanelTitle title={editingQuestionId ? 'Sửa câu hỏi' : 'Tạo câu hỏi'} detail="Mỗi câu hỏi gắn với một bài học để phân tích kết quả." />
         {!questionSubjects.length ? <div className="assessment-private-subject-empty">
           <strong>{user?.role === 'ADMIN' ? 'Chưa có chương trình chung để tạo câu hỏi.' : 'Chưa có chương trình riêng để tạo câu hỏi.'}</strong>
@@ -522,23 +489,19 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
         {bank.length ? <div className="assessment-bank-list">{bank.map(question => {
           const details = <span><strong>{question.content}</strong><small>{question.kind === 'MULTIPLE_CHOICE' ? 'Trắc nghiệm' : question.kind === 'FILL_BLANK' ? 'Điền khuyết' : 'Trả lời ngắn'} · {question.difficulty === 'EASY' ? 'Dễ' : question.difficulty === 'MEDIUM' ? 'Vừa' : 'Khó'} · {question.score} điểm</small></span>
           return <article className="assessment-bank-item" key={question.id}>
-            {isTeacher && <input type="checkbox" aria-label={`Chọn câu hỏi: ${question.content}`} checked={selectedQuestions.includes(question.id)} onChange={() => toggleId(setSelectedQuestions, question.id)} />}
             {details}
             <div className="assessment-bank-actions"><button type="button" className="assessment-secondary" disabled={busy} onClick={() => editQuestion(question.id)}>Sửa</button><button type="button" className="assessment-secondary" disabled={busy} onClick={() => removeQuestion(question)}>Xóa</button></div>
           </article>
         })}</div> : <Empty text="Bài học này chưa có câu hỏi trong ngân hàng." />}
-        {isTeacher && <form id="soan-de" tabIndex={-1} className="assessment-form assessment-create-form" onSubmit={saveAssessment}><PanelTitle title="Soạn đề kiểm tra" detail="Các câu đã chọn được giữ lại khi đổi bài học. Mỗi lớp được chọn sẽ nhận một bản nháp riêng." />
-          <label>Tên bài kiểm tra<input required maxLength="180" value={assessmentForm.title} onChange={e => setAssessmentForm({ ...assessmentForm, title: e.target.value })} placeholder="Ví dụ: Ôn tập phép cộng trong phạm vi 20" /></label>
-          <div className="assessment-form-row"><Select label="Loại bài" value={assessmentForm.type} items={Object.entries(types).map(([id, name]) => ({ id, name }))} onChange={type => setAssessmentForm({ ...assessmentForm, type })} /><label>Thời gian (phút)<input type="number" min="1" max="240" value={assessmentForm.durationMinutes} onChange={e => setAssessmentForm({ ...assessmentForm, durationMinutes: e.target.value })} /></label><label>Số lượt làm tối đa<input type="number" min="1" value={assessmentForm.maxAttempts} onChange={e => setAssessmentForm({ ...assessmentForm, maxAttempts: e.target.value })} placeholder="Để trống nếu không giới hạn" /><small>Để trống nếu cho phép làm không giới hạn.</small></label></div>
-          <div><p className="assessment-field-label">Tạo bản giao cho lớp</p><small className="assessment-muted">Đề gốc luôn được lưu trong kho. Mỗi lớp được chọn sẽ nhận một bản sao riêng để công bố.</small><div className="assessment-class-list">{classrooms.map(item => <label className="assessment-check" key={item.id}><input type="checkbox" checked={selectedClasses.includes(item.id)} onChange={() => toggleId(setSelectedClasses, item.id)} /> {item.name} · {item.schoolYear}</label>)}</div>{!classrooms.length && <small className="assessment-muted">Chưa có lớp; bạn vẫn có thể lưu đề vào kho.</small>}</div>
-          <div className="assessment-form-footer"><span>{selectedCount} câu · {selectedClasses.length} lớp</span><button className="assessment-primary" disabled={busy || !selectedCount}>Lưu vào kho</button></div>
-        </form>}
+
       </section>
-      {isTeacher && <section id="kho-de" tabIndex={-1} className="assessment-panel assessment-tests"><PanelTitle title="Kho bài kiểm tra" detail="Mỗi lớp có một bản riêng để công bố." />
-        {assessments.length ? <div className="assessment-class-assessment-groups">{classAssessmentGroups.map(group => <details className="assessment-class-assessment-group" key={group.id} open={classAssessmentGroups.length === 1}>
-          <summary><span><strong>{group.name}</strong>{group.schoolYear && <small>{group.schoolYear}</small>}</span><b>{group.assessments.length} đề <i aria-hidden="true">⌄</i></b></summary>
-          <div className="assessment-test-list">{group.assessments.map(test => <article className="assessment-test-item" key={test.id}>
-            <div><strong>{test.title}</strong><small>{types[test.type]} · {test.questions.length} câu</small></div>
+      </>}
+      {isTeacher && !bankMode && <section id="kho-de" tabIndex={-1} className="assessment-panel assessment-tests">
+        <header className="assessment-list-heading"><PanelTitle title="Danh sách bài kiểm tra" detail="Mở một đề để xem hoặc giao cho lớp." />
+          <Link className="assessment-primary" to="/assessments/new">+ Tạo bài kiểm tra</Link>
+        </header>
+        {assessments.length ? <div className="assessment-test-list">{assessments.map(test => <article className="assessment-test-item" key={test.id}>
+            <div><strong>{test.title}</strong><small>{types[test.type]} · {test.questions.length} câu{test.classroomNames?.length ? ` · ${test.classroomNames.join(', ')}` : ''}</small></div>
             <div className="assessment-test-actions"><span className={`assessment-status ${(test.published || (!test.sourceAssessmentId && !test.classroomIds?.length)) ? 'is-published' : ''}`}>{!test.sourceAssessmentId && !test.classroomIds?.length ? 'Trong kho' : test.published ? 'Đã giao' : 'Bản nháp riêng'}</span>
               <Link className="assessment-detail-link" to={`/assessments/${test.id}`}>Xem chi tiết <span aria-hidden="true">→</span></Link>
               {!test.published && (test.sourceAssessmentId || test.classroomIds?.length) && <button disabled={busy} className="assessment-secondary" onClick={() => safeAction(async () => { const updated = await publishAssessment(test.id); setAssessments(current => current.map(item => item.id === updated.id ? updated : item)); setNotice('Đã công bố bản kiểm tra riêng cho lớp.') })}>Công bố</button>}
@@ -551,10 +514,9 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
                 })
               }}>Xóa khỏi kho</button>}
             </div>
-          </article>)}</div>
-        </details>)}</div> : <Empty text="Chưa có bài kiểm tra. Hãy tạo bản nháp đầu tiên." />}
+          </article>)}</div> : <Empty text="Chưa có bài kiểm tra. Hãy tạo bản nháp đầu tiên." />}
       </section>}
-      {isTeacher && <section id="ket-qua-hoc-sinh" tabIndex={-1} ref={historyHeading} className="assessment-panel assessment-tests assessment-results-filter">
+      {isTeacher && !bankMode && <section id="ket-qua-hoc-sinh" tabIndex={-1} ref={historyHeading} className="assessment-panel assessment-tests assessment-results-filter">
           <PanelTitle title="Kết quả học sinh" detail="Chọn lớp và học sinh để xem các lần làm bài, điểm số và câu trả lời." />
           <div className="assessment-form-row assessment-result-selects">
             <Select label="Lớp học" placeholder="Chọn lớp học" value={resultClassId} items={classrooms} onChange={changeResultClass} />
@@ -588,51 +550,6 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
       busy={busy} onOpenAttempt={openAttempt} onOpenResult={openResult} />}
     {user?.role !== 'ADMIN' && !showStudentOverview && <footer className="assessment-footer">Câu trả lời được chấm theo đáp án và quy tắc của từng dạng câu hỏi.</footer>}
   </WorkspacePage>
-}
-
-const assessmentSections = [
-  ['ngan-hang-cau-hoi', 'Ngân hàng câu hỏi'], ['soan-de', 'Soạn đề'],
-  ['kho-de', 'Kho đề'], ['ket-qua-hoc-sinh', 'Kết quả học sinh'],
-]
-
-function AssessmentSectionNavigation() {
-  const nav = useRef(null)
-  const [current, setCurrent] = useState(assessmentSections[0][0])
-  useEffect(() => {
-    let frame = 0
-    const navigation = nav.current
-    const shell = navigation?.closest('.assessment-shell')
-    function updateOffset() {
-      if (navigation && shell) shell.style.setProperty('--assessment-nav-offset', `${navigation.offsetHeight + 16}px`)
-    }
-    function update() {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const threshold = (nav.current?.offsetHeight || 0) + 24
-        const passed = assessmentSections.map(([id]) => ({ id, top: document.getElementById(id)?.getBoundingClientRect().top }))
-          .filter(item => item.top != null && item.top <= threshold).sort((a, b) => b.top - a.top)
-        const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
-        setCurrent(atBottom ? assessmentSections.at(-1)[0] : passed[0]?.id || assessmentSections[0][0])
-      })
-    }
-    updateOffset()
-    update()
-    const observer = new ResizeObserver(() => { updateOffset(); update() })
-    if (navigation) observer.observe(navigation)
-    window.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('resize', update)
-    return () => {
-      observer.disconnect()
-      shell?.style.removeProperty('--assessment-nav-offset')
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', update)
-      window.removeEventListener('resize', update)
-    }
-  }, [])
-  return <nav ref={nav} className="assessment-section-nav" aria-label="Công việc kiểm tra">
-    {assessmentSections.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={current === id ? 'location' : undefined}
-      onClick={() => setCurrent(id)}>{label}</a>)}
-  </nav>
 }
 
 function Select({ label, value, items, onChange, placeholder = 'Chọn', disabled = false }) { return <label>{label}<select value={value} disabled={disabled} onChange={event => onChange(event.target.value)}><option value="">{placeholder}</option>{items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> }

@@ -5,10 +5,14 @@
   transform: rotate(180deg);
 }
 
-.page-back--quiet {
+.ui-button.page-back--quiet {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
+  justify-content: flex-start;
+  color: var(--color-text-secondary);
 }
+.ui-button.page-back--quiet:hover { border-color: var(--surface-edge); background: var(--surface-raised); color: var(--color-text); }
 
 .page-back--content {
   margin-block: var(--space-3) var(--space-2);

@@ -1,21 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import WorkspacePage from '../../../app/layouts/WorkspacePage'
-import SystemPage from '../../../app/layouts/SystemPage'
 import SystemState from '../../../shared/components/ui/SystemState'
 import Field from '../../../shared/components/ui/Field'
 import Icon from '../../../shared/components/ui/Icon'
 import { getAcademicSession, getAssignedProgramsByStudentClassroom, getLessons, getTopics } from '../services/academicApi'
 import '../styles/student-curriculum.css'
+import '../styles/academic-catalog.css'
 
-export default function StudentCurriculumPage() {
+export default function StudentCurriculumPage({ WorkspacePage, SystemPage }) {
   const [student, setStudent] = useState(null)
   const [classrooms, setClassrooms] = useState([])
   const [params, setParams] = useSearchParams()
   const selectedClassroom = classrooms.find(item => String(item.classroomId) === params.get('classroom')) || classrooms[0]
   const classroomId = String(selectedClassroom?.classroomId ?? '')
   const subjects = selectedClassroom?.programs || []
-  const selectedSubject = subjects.find(item => String(item.id) === params.get('program')) || subjects[0]
+  const selectedSubject = subjects.find(item => String(item.id) === params.get('program'))
   const subjectId = String(selectedSubject?.id ?? '')
   const [state, setState] = useState('loading')
   const [sessionRevision, setSessionRevision] = useState(0)
@@ -77,21 +76,30 @@ export default function StudentCurriculumPage() {
   return <WorkspacePage className="student-curriculum-shell student-program-page" user={student} onLogout={() => setStudent(null)}>
     <section className="student-curriculum-hero">
       <h1>Học lại chương trình</h1>
-      <p>Chọn lớp và chương trình, rồi mở bài em muốn ôn.</p>
+      <p>Chọn một chương trình để xem các bài học của em.</p>
     </section>
     {classrooms.length > 0 ? <>
       <section className="student-curriculum-toolbar">
         <Field label="Lớp học" name="curriculum-classroom" value={classroomId} onChange={event => selectClassroom(event.target.value)}>
             {classrooms.map(classroom => <option key={classroom.classroomId} value={classroom.classroomId}>{classroom.classroomName} · {classroom.schoolYear}</option>)}
         </Field>
-        <Field label="Chương trình được giao" name="curriculum-program" value={subjectId} disabled={!subjects.length}
-          onChange={event => setParams({ classroom: classroomId, program: event.target.value }, { replace: true })}>
-            {!subjects.length && <option value="">Chưa có chương trình</option>}
-            {subjects.map(subject => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
-        </Field>
         {currentContent && !currentContent.failed && <div className="student-curriculum-summary"><strong>{topics.length}</strong> chủ đề <span>·</span> <strong>{lessonCount}</strong> bài học</div>}
       </section>
-      {subjects.length ? <>
+      {subjects.length && !selectedSubject ? <section className="academic-catalog" aria-label="Chương trình được giao">
+        <h2>Chương trình của em</h2>
+        <div className="academic-catalog-grid">{subjects.map(subject => <article className="academic-catalog-card" key={subject.id}>
+          <button type="button" className="academic-catalog-card-main"
+            onClick={() => setParams({ classroom: classroomId, program: String(subject.id) })}>
+            <span className="academic-catalog-card-icon" aria-hidden="true">▤</span>
+            <strong>{subject.name}</strong><span className="academic-catalog-open">Xem bài học →</span>
+          </button>
+        </article>)}</div>
+      </section> : subjects.length ? <>
+        <header className="student-program-heading">
+          <button className="academic-catalog-back" type="button" onClick={() => setParams({ classroom: classroomId })}>← Tất cả chương trình</button>
+          <h2>{selectedSubject.name}</h2>
+          <p>Chọn một bài học trong từng chủ đề để bắt đầu.</p>
+        </header>
         {!currentContent && <SystemState variant="loading" title="Đang tải các bài học…" />}
         {currentContent?.failed && <SystemState variant="error" title="Chưa tải được bài học"
           description="Em có thể thử tải lại danh sách bài học."
@@ -102,11 +110,13 @@ export default function StudentCurriculumPage() {
             const lessons = lessonsByTopic[topic.id] || []
             return <section className="student-curriculum-topic" key={topic.id}>
               <header><span className="student-curriculum-topic-icon"><Icon name="book" /></span><div><h2>{topic.name}</h2><p>{lessons.length} bài học</p></div></header>
-              {lessons.length ? <ol>{lessons.map((lesson, lessonIndex) => <li key={lesson.id}>
-                <span className="student-curriculum-lesson-number">{lessonIndex + 1}</span>
-                <div className="student-curriculum-lesson-copy"><h3>{lesson.name}</h3><p>{lesson.learningContent ? 'Có nội dung ôn tập' : 'Nội dung ôn tập đang được cập nhật'}</p></div>
-                <Link className="ui-button ui-button--primary" to={`/curriculum/lessons/${lesson.id}?${new URLSearchParams({ classroom: classroomId, program: subjectId })}`} aria-label={`Mở bài ${lesson.name}`}>Học bài</Link>
-              </li>)}</ol> : <p className="student-curriculum-empty-topic">Chủ đề này chưa có bài học.</p>}
+              {lessons.length ? <div className="academic-catalog-grid">{lessons.map((lesson, lessonIndex) => <article className="academic-catalog-card academic-catalog-lesson" key={lesson.id}>
+                <Link className="academic-catalog-card-main" to={`/curriculum/lessons/${lesson.id}?${new URLSearchParams({ classroom: classroomId, program: subjectId })}`}>
+                  <span className="academic-catalog-card-icon" aria-hidden="true">{lessonIndex + 1}</span>
+                  <strong>{lesson.name}</strong><small>{lesson.learningContent ? 'Có nội dung ôn tập' : 'Nội dung ôn tập đang được cập nhật'}</small>
+                  <span className="academic-catalog-open">Học bài →</span>
+                </Link>
+              </article>)}</div> : <p className="student-curriculum-empty-topic">Chủ đề này chưa có bài học.</p>}
             </section>
           })}
         </div>}

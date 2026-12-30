@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import SystemPage from '../../../app/layouts/SystemPage'
 import {
   createClassroom, deleteClassroom, enrollStudent, findStudentCandidate, getClassroomSession, getClassroomStudents,
   getClassroomTeachers, getClassrooms, removeStudent, updateClassroom, updateStudent,
@@ -30,7 +29,7 @@ function currentSchoolYear() {
   return `${start}-${start + 1}`
 }
 
-export default function ClassroomsPage() {
+export default function ClassroomsPage({ SystemPage }) {
   const [params] = useSearchParams()
   const [requestedClassroomId] = useState(() => /^[1-9]\d*$/.test(params.get('classroomId') || '') ? Number(params.get('classroomId')) : null)
   const [requestedStudentId] = useState(() => params.get('studentId') || '')
@@ -62,8 +61,7 @@ export default function ClassroomsPage() {
     const items = await getClassrooms()
     setClasses(items)
     setSelectedId(current => items.some(item => item.id === (preferredId ?? current ?? requestedClassroomId))
-      ? (preferredId ?? current ?? requestedClassroomId)
-      : (items[0]?.id ?? null))
+      ? (preferredId ?? current ?? requestedClassroomId) : null)
   }, [requestedClassroomId])
 
   useEffect(() => {
@@ -219,7 +217,7 @@ export default function ClassroomsPage() {
     <div className="classrooms-shell">
       <HomeHeader user={user} onLogout={() => setUser(null)} />
       <main id="noi-dung" tabIndex={-1} className="classrooms-content">
-        <PageBack className="page-back--quiet page-back--content" />
+        <PageBack to={user?.role === 'TEACHER' ? '/teacher-dashboard' : '/admin'} label="Về trang tổng quan" className="page-back--quiet page-back--content" />
         <header className="classrooms-heading">
           <div>
             <h1>Lớp học và học sinh</h1>
@@ -234,15 +232,15 @@ export default function ClassroomsPage() {
           <button type="button" className="ui-button ui-button--icon" onClick={() => setNotice('')} aria-label="Đóng thông báo">×</button>
         </div>}
 
-        <div className="classrooms-grid">
-          <aside className="ui-card classrooms-list-panel" aria-labelledby="classrooms-list-title">
+        <div className="classrooms-catalog">
+          {!selected && <section className="ui-card classrooms-list-panel" aria-labelledby="classrooms-list-title">
             <div className="classrooms-list-heading">
               <h2 id="classrooms-list-title">{user?.role === 'ADMIN' ? 'Danh sách lớp' : 'Lớp của tôi'}</h2>
               <span className="ui-badge">{classes.length} lớp</span>
             </div>
             {classes.length > 0 && <div className="classrooms-class-search"><Field label="Tìm lớp" name="class-search" type="search"
               value={classSearch} onChange={event => setClassSearch(event.target.value)} placeholder="Tên lớp, năm học hoặc giáo viên" /></div>}
-            {visibleClasses.length > 0 ? <ul className="classrooms-class-list">
+            {visibleClasses.length > 0 ? <ul className="classrooms-catalog-grid">
               {visibleClasses.map(item => (
                 <li key={item.id}>
                   <button type="button" className="classrooms-class-card" aria-pressed={selectedId === item.id}
@@ -252,14 +250,15 @@ export default function ClassroomsPage() {
                       <strong>{item.name}</strong>
                       <small>{item.schoolYear} · {item.studentCount ?? 0} học sinh</small>
                     </span>
-                    {selectedId === item.id && <Icon name="check" className="classrooms-selected-icon" />}
+                    <span className="classrooms-open-label">Mở lớp →</span>
                   </button>
                 </li>
               ))}
             </ul> : <p className="classrooms-muted" role="status">{classes.length ? 'Không tìm thấy lớp phù hợp.' : 'Chưa có lớp học.'}</p>}
-          </aside>
+          </section>}
 
-          <section id="classrooms-detail" className="ui-card classrooms-roster-panel" aria-label="Chi tiết lớp học">
+          {selected && <button type="button" className="classrooms-catalog-back" onClick={() => { setSelectedId(null); clearStudentSearch() }}>← Tất cả lớp học</button>}
+          {selected && <section id="classrooms-detail" className="ui-card classrooms-roster-panel" aria-label="Chi tiết lớp học">
             {selected ? <>
               <header className="classrooms-detail-heading">
                 <div>
@@ -322,7 +321,7 @@ export default function ClassroomsPage() {
               </div>
             </> : <SystemState variant="empty" title="Chưa có lớp để xem"
               description="Tạo lớp đầu tiên để quản lý danh sách học sinh." />}
-          </section>
+          </section>}
         </div>
       </main>
       <footer className="classrooms-footer">

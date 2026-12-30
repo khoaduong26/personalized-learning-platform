@@ -40,10 +40,11 @@
 .assessment-remove { border: 0; color: #a16f6f; background: transparent; font-size: 20px; cursor: pointer; }
 .assessment-text-button { justify-self: start; padding: 3px 0; border: 0; color: #765b8d; background: transparent; font-size: 11px; font-weight: 750; cursor: pointer; }
 .assessment-field-label { margin: 0; color: #615b66; font-size: 11px; font-weight: 750; }
-.assessment-primary, .assessment-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 13px; border-radius: 8px; font-size: 11px; font-weight: 750; cursor: pointer; }
-.assessment-primary { border: 1px solid var(--color-border-control); background: var(--color-primary); color: var(--color-on-primary); }
-.assessment-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
-.assessment-secondary { border: 1px solid #e6dfea; color: #665574; background: white; }
+.assessment-primary, .assessment-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 16px; border-radius: 11px; font-size: .875rem; font-weight: 700; cursor: pointer; }
+.assessment-primary { border: 1px solid var(--action-primary); background: var(--action-primary); color: white; box-shadow: 0 3px 0 var(--action-edge); }
+.assessment-primary:hover:not(:disabled) { background: var(--action-hover); }
+.assessment-secondary { border: 1px solid var(--surface-edge); color: #58496a; background: white; }
+.assessment-secondary:hover:not(:disabled) { background: var(--surface-raised); }
 .assessment-primary:disabled, .assessment-secondary:disabled { opacity: .48; cursor: not-allowed; }
 .assessment-bank-list, .assessment-test-list { display: grid; gap: 8px; padding-top: 13px; }
 .assessment-bank-item, .assessment-test-item { display: flex; align-items: flex-start; gap: 10px; border: 1px solid #eeebf0; border-radius: 9px; padding: 10px; }

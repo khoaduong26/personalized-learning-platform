@@ -24,9 +24,11 @@
 .exercise-edit-form > label, .exercise-edit-row label { display: grid; gap: 6px; color: #625a68; font-size: 12px; font-weight: 750; }
 .exercise-edit-form textarea, .exercise-edit-form input, .exercise-edit-form select { box-sizing: border-box; width: 100%; min-height: 40px; padding: 9px 10px; border: 1px solid #e4dfe7; border-radius: 8px; color: #38323f; background: white; font: inherit; font-size: 13px; font-weight: 450; resize: vertical; }
 .exercise-edit-row { display: grid; grid-template-columns: 1fr 150px; gap: 12px; }
-.exercise-primary, .exercise-secondary { display: inline-flex; justify-content: center; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
-.exercise-primary { border: 1px solid var(--color-border-control); background: var(--color-primary); color: var(--color-on-primary); }
-.exercise-secondary { border: 1px solid #e5dfea; color: #675574; background: #fff; }
+.exercise-primary, .exercise-secondary { display: inline-flex; justify-content: center; align-items: center; min-height: 42px; padding: 0 16px; border-radius: 11px; font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; }
+.exercise-primary { border: 1px solid var(--action-primary); background: var(--action-primary); color: white; box-shadow: 0 3px 0 var(--action-edge); }
+.exercise-primary:hover:not(:disabled) { background: var(--action-hover); }
+.exercise-secondary { border: 1px solid var(--surface-edge); color: #58496a; background: #fff; }
+.exercise-secondary:hover:not(:disabled) { background: var(--surface-raised); }
 .exercise-primary:disabled, .exercise-secondary:disabled { opacity: .5; cursor: wait; }
 .exercise-notice { padding: 11px 14px; border: 1px solid #dce8d2; border-radius: 9px; background: #edf3e7; color: #3f5a37; font-size: 13px; }
 .exercise-empty, .exercise-count { color: #89828d; font-size: 13px; }

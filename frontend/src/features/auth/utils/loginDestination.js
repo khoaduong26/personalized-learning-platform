@@ -1,12 +1,14 @@
 import { profilePathFor } from '../../../shared/utils/profilePath.js'
 
 export const workspaceByRole = {
-  STUDENT: { to: '/my-learning-path', label: 'Mở lộ trình của em', roleLabel: 'Học sinh' },
-  TEACHER: { to: '/classrooms', label: 'Mở lớp học', roleLabel: 'Giáo viên' },
+  STUDENT: { to: '/student-dashboard', label: 'Mở trang tổng quan', roleLabel: 'Học sinh' },
+  TEACHER: { to: '/teacher-dashboard', label: 'Mở tổng quan giáo viên', roleLabel: 'Giáo viên' },
   ADMIN: { to: '/admin/accounts', label: 'Quản lý tài khoản', roleLabel: 'Quản trị viên' },
 }
 
 const destinationRoles = new Map([
+  ['/teacher-dashboard', ['TEACHER']],
+  ['/student-dashboard', ['STUDENT']],
   ['/my-learning-path', ['STUDENT']],
   ['/classrooms', ['TEACHER', 'ADMIN']],
   ['/academic', ['TEACHER', 'ADMIN']],

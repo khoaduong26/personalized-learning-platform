@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import WorkspacePage from '../../../app/layouts/WorkspacePage'
-import SystemPage from '../../../app/layouts/SystemPage'
 import LessonCurriculumToc from '../components/LessonCurriculumToc'
 import LessonReading from '../components/LessonReading'
 import { getAcademicSession, getLesson } from '../services/academicApi'
@@ -10,7 +8,7 @@ import { getStepExercises } from '../../exercises/services/exerciseApi'
 import '../styles/academic-lesson.css'
 import '../styles/student-curriculum.css'
 
-export default function StudentLessonPage() {
+export default function StudentLessonPage({ WorkspacePage, SystemPage }) {
   const { lessonId } = useParams()
   const [searchParams] = useSearchParams()
   const stepId = searchParams.get('stepId')
@@ -21,11 +19,11 @@ export default function StudentLessonPage() {
     if (value && /^[1-9]\d*$/.test(value)) curriculumParams.set(name, value)
   }
   const curriculumQuery = curriculumParams.size ? `?${curriculumParams}` : ''
-  return <StudentLesson key={`${lessonId}:${requestedStepId ?? ''}`} lessonId={lessonId} requestedStepId={requestedStepId}
+  return <StudentLesson WorkspacePage={WorkspacePage} SystemPage={SystemPage} key={`${lessonId}:${requestedStepId ?? ''}`} lessonId={lessonId} requestedStepId={requestedStepId}
     curriculumQuery={curriculumQuery} />
 }
 
-function StudentLesson({ lessonId, requestedStepId, curriculumQuery }) {
+function StudentLesson({ lessonId, requestedStepId, curriculumQuery, WorkspacePage, SystemPage }) {
   const { pathname, search } = useLocation()
   const curriculumUrl = `/curriculum${curriculumQuery}`
   const backTo = requestedStepId ? '/my-learning-path' : curriculumUrl
@@ -87,7 +85,7 @@ function StudentLesson({ lessonId, requestedStepId, curriculumQuery }) {
     <article className="student-lesson-reader">
       <header className="student-lesson-heading">
         <nav className="student-lesson-breadcrumb" aria-label="Đường dẫn bài học">
-          <Link to={backTo}>{requestedStepId ? 'Lộ trình của em' : 'Chương trình học'}</Link><span aria-hidden="true">›</span><span>{lesson.topicName}</span>
+          <Link to={backTo} replace>{requestedStepId ? 'Lộ trình của em' : 'Chương trình học'}</Link><span aria-hidden="true">›</span><span>{lesson.topicName}</span>
         </nav>
         <h1>{lesson.name}</h1>
         {lesson.description && <p>{lesson.description}</p>}
@@ -99,14 +97,14 @@ function StudentLesson({ lessonId, requestedStepId, curriculumQuery }) {
           {pathSteps.length > 0 ? <ol className="academic-lesson-toc-topics">{pathSteps.map(step => <li key={step.id}>
             <Link className="academic-lesson-toc-lesson" to={`/curriculum/lessons/${step.lessonId}?stepId=${step.id}`}
               aria-current={String(step.id) === requestedStepId ? 'page' : undefined}>{step.lessonName}</Link>
-          </li>)}</ol> : <Link className="academic-lesson-toc-lesson" to={backTo}>Về lộ trình của em</Link>}
+          </li>)}</ol> : <Link className="academic-lesson-toc-lesson" to={backTo} replace>Về lộ trình của em</Link>}
         </nav> : <LessonCurriculumToc subjectId={lesson.subjectId} subjectName={lesson.subjectName} currentLessonId={lesson.id}
           lessonPathPrefix="/curriculum/lessons" lessonQuery={curriculumQuery} />}
         <div id="student-lesson-content" className="student-lesson-page" tabIndex={-1}>
           <LessonReading lesson={lesson} emptyTitle="Nội dung ôn tập đang được cập nhật"
             emptyDescription="Em có thể quay lại chương trình và chọn bài khác để ôn." />
           <footer className="student-lesson-actions">
-            <Link className="ui-button" to={backTo}>{requestedStepId ? 'Về lộ trình của em' : 'Xem các bài học'}</Link>
+            <Link className="ui-button" to={backTo} replace>{requestedStepId ? 'Về lộ trình của em' : 'Xem các bài học'}</Link>
             {practiceState === 'ready' && <Link className="ui-button ui-button--primary" to={`/exercises/steps/${exerciseStepId}`}>Làm bài luyện tập</Link>}
             {requestedStepId && practiceState === 'loading' && <p role="status">Đang xem bài luyện tập của bước này…</p>}
             {requestedStepId && practiceState === 'empty' && <p>Thầy cô chưa giao bài luyện tập cho bước này. Em có thể xem lại bài học.</p>}

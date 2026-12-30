@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { deleteLearningPath, generateLearningPath, getLearningPaths } from '../services/learningPathApi'
 import { createManualStepExercise, generateStepExercise, getStepExercises } from '../../exercises/services/exerciseApi'
 import ManualExerciseForm from './ManualExerciseForm'
+import StudentMasteryDetail from '../../mastery/components/StudentMasteryDetail'
+import '../styles/student-cards.css'
 import { groupStepsByTopic } from '../utils/groupStepsByTopic'
 import '../styles/learningpath.css'
 
@@ -26,10 +28,17 @@ export default function LearningPathPanel({ students, classroomId, classroomName
   const [retryingStepId, setRetryingStepId] = useState(null)
   const [deletingPathId, setDeletingPathId] = useState(null)
   const [revision, setRevision] = useState(0)
+  const [showMastery, setShowMastery] = useState(false)
 
   const selectedStudentId = students.some(student => String(student.id) === studentId)
     ? studentId
-    : String(students[0]?.id ?? '')
+    : ''
+
+  function selectStudent(id) {
+    setShowMastery(false)
+    setStudentId(id); setPaths([]); setGeneratedExercise(null); setGenerationError(''); setFailedStepId(null)
+    setManualStepId(null); setManualExerciseNotice(''); setManualExerciseError('')
+  }
 
   useEffect(() => {
     if (!selectedStudentId) return
@@ -142,7 +151,8 @@ export default function LearningPathPanel({ students, classroomId, classroomName
     <div className="learning-path-heading">
       <div><h3 id="learning-path-title">Lộ trình ôn tập</h3><p>Các bước của lớp {classroomName} được xếp theo những kiến thức học sinh cần ôn trước.</p></div>
       <div className="learning-path-student-tools">
-        <label>Chọn học sinh<select aria-label="Chọn học sinh xem lộ trình" value={selectedStudentId} onChange={event => { setStudentId(event.target.value); setPaths([]); setGeneratedExercise(null); setGenerationError(''); setFailedStepId(null); setManualStepId(null); setManualExerciseNotice(''); setManualExerciseError('') }}>
+        <label>Chọn học sinh<select aria-label="Chọn học sinh xem lộ trình" value={selectedStudentId} onChange={event => selectStudent(event.target.value)}>
+          <option value="">Danh sách học sinh</option>
           {students.map(student => <option key={student.id} value={student.id}>{student.fullName}</option>)}
         </select></label>
         {selectedStudentId && <Link className="learning-path-results-link"
@@ -156,7 +166,17 @@ export default function LearningPathPanel({ students, classroomId, classroomName
       : `/classrooms?classroomId=${classroomId}&studentId=${selectedStudentId}&tab=plan`}>
       {inClassroom ? 'Mở trang lộ trình của lớp này' : 'Về lộ trình trong lớp học này'}
     </Link>}
+    {selectedStudentId ? <button type="button" className="ui-button" onClick={() => selectStudent('')}>← Tất cả học sinh</button>
+      : students.length > 0 && <div className="learning-path-student-cards">{students.map(student =>
+        <button type="button" key={student.id} onClick={() => selectStudent(String(student.id))}>
+          <strong>{student.fullName}</strong><span>Mở hồ sơ và lộ trình →</span>
+        </button>)}</div>}
+    {selected && showMastery && <StudentMasteryDetail key={selected.id} student={selected}
+      classroomId={classroomId} canOpenLearningPath={false} />}
+    {selected && <button type="button" className="ui-button" onClick={() => setShowMastery(value => !value)} aria-expanded={showMastery}>
+      {showMastery ? 'Ẩn hồ sơ năng lực' : 'Xem hồ sơ năng lực'}</button>}
     {!students.length ? <p className="learning-path-empty">Thêm học sinh vào lớp để tạo lộ trình cá nhân.</p>
+      : !selectedStudentId ? <p className="learning-path-explanation">Chọn một học sinh để xem lộ trình ôn tập.</p>
       : isLoading ? <p className="learning-path-empty" role="status">Đang tải lộ trình của {selected?.fullName}…</p>
         : <>
           {message && <p className={state === 'error' ? 'learning-path-error' : 'learning-path-message'} role={state === 'error' ? 'alert' : 'status'}>{message}</p>}

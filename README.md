@@ -30,6 +30,8 @@ Repository chứa cả **frontend React** và **backend Spring Boot**. MySQL, Re
 
 Luồng học chính đi từ **đánh giá → xác định kiến thức cần củng cố → lập lộ trình → luyện tập → cập nhật tiến độ**. Backend chấm điểm theo đáp án và xếp lộ trình dựa trên mức độ ưu tiên của các khoảng trống kiến thức. Bài tập do AI sinh phải được giáo viên duyệt trước khi giao. Giáo viên cũng có thể tự soạn bài cho từng bước.
 
+Khi mở bài học từ lộ trình, frontend gọi `GET /api/lessons/{id}?stepId={stepId}`. Backend kiểm tra bước thuộc lộ trình của học sinh, học sinh còn thuộc lớp và bài học khớp với bước đó. Liên kết này không cấp quyền xem toàn bộ chương trình riêng của giáo viên.
+
 ## Công nghệ
 
 | Thành phần              | Công nghệ và vai trò                                                                                                                            |
@@ -64,6 +66,19 @@ Chạy SQL dưới đây trong MySQL. Tài khoản ứng dụng cần quyền đ
 CREATE DATABASE IF NOT EXISTS tlcn_db
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
+
+### Nâng cấp cơ sở dữ liệu đang có
+
+Trước khi chạy backend phiên bản có hồ sơ theo lớp, hãy sao lưu MySQL và áp dụng một lần
+[`V3__scope_learning_data_by_classroom.sql`](backend/src/main/resources/db/migration/V3__scope_learning_data_by_classroom.sql)
+trên cơ sở dữ liệu hiện có. Tệp này thêm lớp vào lượt làm bài, hồ sơ và khoảng trống kiến thức,
+đồng thời thay khóa duy nhất của hồ sơ. Cấu hình mặc định tắt Flyway, nên `ddl-auto=update` không thay thế bước này.
+Chỉ áp dụng cho cơ sở dữ liệu chưa có các cột của V3. Hồ sơ cũ có lịch sử không xác định được
+một lớp duy nhất được giữ lại và không hiển thị cho giáo viên. Có thể xem chúng bằng tài khoản học sinh hoặc quản trị viên.
+
+Kết quả bài kiểm tra hiển thị điểm sau khi nộp. Đáp án và lời giải hiển thị cho học sinh khi
+đã dùng hết số lượt được phép. Bài không giới hạn lượt giữ kín đáp án. Bài luyện tập theo lộ trình
+vẫn hiển thị đáp án sau khi nộp. Câu trả lời trong bài kiểm tra được lưu tạm khi học sinh thay đổi nội dung.
 
 ### 3. Cấu hình và chạy backend
 
@@ -175,6 +190,12 @@ Mở [EduLearn trên localhost](http://localhost:5173). Để chạy đồng th�
 
 Trên macOS/Linux, dùng `npm` và `bash ./mvnw`. Backend test dùng H2 trong bộ nhớ qua profile `test`.
 
+## Chỉnh sửa hoạt động tương tác trong Admin
+
+Trong **Admin → Chương trình học**, mở chương trình và chọn **Sửa hoạt động** trên thẻ bài học. Admin có thể sửa câu hỏi, đáp án, gợi ý, mức độ, thêm hoặc xóa hoạt động. Chọn **Lưu bài học** để cập nhật dữ liệu qua API. Giáo viên chỉnh sửa tương tự trên bản chương trình riêng của mình.
+
+Hoạt động đã lưu nằm trong từng bài học. Giáo viên lưu bản riêng của chương trình để nhận bản sao hoạt động. Bản riêng đã tạo trước đó không tự đồng bộ.
+
 ## CI
 
 [Workflow CI](.github/workflows/ci.yml) chạy khi push lên nhánh `main`. Workflow chạy test và đóng gói backend, chạy test/lint/build frontend, sau đó xác minh migration Flyway trên MySQL. CI lưu JAR backend và bản build frontend dưới dạng artifact. Kết quả lint được báo trong workflow và job frontend vẫn tiếp tục nếu bước lint lỗi.
@@ -225,3 +246,21 @@ EduLearn theo mô hình client–server. React gọi REST API để tải dữ l
 | Sinh bài AI báo dịch vụ tạm thời không khả dụng | Kiểm tra Redis và cấu hình nhà cung cấp AI ở backend.                                                                                          |
 | Refresh đường dẫn giao diện báo 404             | Kiểm tra quy tắc SPA fallback về `index.html`.                                                                                                 |
 | Đăng nhập Google chưa khả dụng                  | Kiểm tra Spring profile `google`, thông tin OAuth và URL callback của môi trường.                                                              |
+### Lấy hoạt động cho chương trình đã sao chép trước đây
+
+Trong **Chương trình học → Chương trình của tôi**, mở bài học và chọn **Thêm hoạt động**.
+Nếu bản sao còn giữ tên mặc định và có chương trình chung tương ứng, chọn
+**Lấy hoạt động từ chương trình chung** để đưa hoạt động vào biểu mẫu. Giáo viên
+kiểm tra nội dung rồi chọn **Lưu bài học**. Thao tác lấy không ghi đè hoạt động
+đã có. Chương trình sao chép mới đã bao gồm hoạt động tại thời điểm sao chép.
+
+### Rà soát giao diện bằng Chrome
+
+Khi frontend và backend đang chạy với tài khoản demo, chạy `node scripts/ui-audit.mjs`
+từ thư mục gốc. Script dùng hồ sơ Chrome tạm riêng và xuất báo cáo JSON ra stdout.
+Có thể đặt `CHROME_PATH`, `EDULEARN_URL` và `UI_WIDTHS` để đổi đường dẫn Chrome,
+địa chỉ hoặc độ rộng màn hình. Đặt `UI_STUDENT_LESSONS` thành danh sách ID bài học
+demo phân cách bằng dấu phẩy để kiểm tra thêm hoạt động đã lưu. `UI_SCREENSHOTS`
+chỉ định thư mục lưu ảnh nếu cần. Script kiểm tra điều hướng, tràn ngang, nút mở/đóng,
+phân quyền API và năm dạng hoạt động bằng dữ liệu thử riêng. Các thao tác ghi hoặc xóa
+dữ liệu thực không được tự động thực hiện.

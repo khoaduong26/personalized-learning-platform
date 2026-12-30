@@ -410,14 +410,22 @@ class MasteryFlowTests {
         step.getExercises().forEach(item -> assessment.getQuestions().add(item.getQuestion()));
         assessment.setPublished(true);
         em.persist(assessment);
+        // Reload the classroom membership through the owning side of the mapping.
+        em.flush();
+        em.clear();
         AssessmentAttempt attempt = attempts.start(assessment.getId(), actor);
         Question question = attempts.questionsForAttempt(attempt).getFirst();
         attempts.saveAnswer(attempt.getId(), new AnswerRequest(question.getId(), null, null, "yes"), actor);
         org.springframework.test.util.ReflectionTestUtils.setField(attempt, "startedAt",
                 java.time.Instant.now().minusSeconds(120));
+        em.flush();
+        em.clear();
         assertThrows(ResponseStatusException.class, () -> attempts.saveAnswer(attempt.getId(),
                 new AnswerRequest(question.getId(), null, null, "no"), actor));
-        assertEquals(1, attempts.submit(attempt.getId(), actor).totalScore());
+        attempts.submit(attempt.getId(), actor);
+        em.flush();
+        em.clear();
+        assertEquals(1, attempts.get(attempt.getId(), actor).totalScore());
     }
 
     @Test void multiLessonAssessmentPreservesRemediation() {
@@ -475,7 +483,8 @@ class MasteryFlowTests {
             assertEquals(java.util.Set.of(200, 409), java.util.Set.of(a.get(), b.get()));
         }
         assertEquals(1, mastery.history(record().getId()).size());
-        assertEquals(1, record().getEvidenceCount());
+        // An empty submission creates no verified answer evidence.
+        assertEquals(0, record().getEvidenceCount());
         assertEquals(0, record().getDistinctQuestionCount());
     }
     private UserSummary teacher() {

@@ -1,0 +1,34 @@
+.academic-catalog { display: grid; gap: 20px; min-width: 0; }
+.academic-catalog-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.academic-catalog-header h2, .academic-catalog-header h3 { margin: 0; color: #40344e; }
+.academic-catalog-header p { margin: 5px 0 0; color: #726879; font-size: .9rem; }
+.academic-catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 16px; }
+.academic-catalog-card {
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: white;
+  border: 1px solid var(--surface-edge); border-block-start: 3px solid #a88acb;
+  border-radius: 16px; box-shadow: var(--card-shadow);
+}
+.academic-catalog-lesson { border-block-start-color: #8fae7b; }
+.academic-catalog-card:focus-within, .academic-catalog-card:hover { border-color: #aa91c5; }
+.academic-catalog-card-main { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 9px; padding: 20px; width: 100%; border: 0; background: transparent; color: #40344e; text-align: left; text-decoration: none; cursor: pointer; }
+.academic-catalog-card-main:focus-visible { outline: 3px solid var(--action-primary); outline-offset: -4px; }
+.academic-catalog-card-main strong { font-size: 1.08rem; overflow-wrap: anywhere; }
+.academic-catalog-card-main small { color: #726879; line-height: 1.45; overflow-wrap: anywhere; }
+.academic-catalog-card-icon { display: grid; place-items: center; width: 38px; height: 38px; background: #eee5f8; color: #654884; border-radius: 11px; font-weight: 800; }
+.academic-catalog-lesson .academic-catalog-card-icon { background: #e5efdf; color: #476538; }
+.academic-catalog-open { margin-top: auto; padding-top: 8px; color: var(--action-primary); font-weight: 700; font-size: .88rem; }
+.academic-catalog-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.academic-catalog-card > .academic-catalog-actions { padding: 10px 14px; border-top: 1px solid #eee8f3; background: #faf7fd; }
+.academic-catalog-card > .academic-catalog-actions .ui-button { min-height: 38px; padding: 6px 10px; border-radius: 9px; }
+.academic-catalog-back { justify-self: start; border: 0; padding: 4px 0; background: transparent; color: #664487; cursor: pointer; font-weight: 700; }
+.academic-catalog-topic, .academic-catalog-assignment { display: grid; gap: 14px; padding: 18px; border: 1px solid #e5ddea; border-radius: 16px; background: #faf8fc; }
+.academic-catalog-add { justify-self: start; }
+.academic-catalog-topic > .academic-catalog-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+.academic-catalog-topic > .academic-catalog-header { padding: 2px 0 6px; }
+.academic-catalog-card > .academic-catalog-actions { gap: 8px; }
+.academic-catalog-card > .academic-catalog-actions .ui-button { white-space: normal; }
+@media (max-width: 600px) {
+  .academic-catalog-card > .academic-catalog-actions .ui-button { min-height: 44px; }
+}

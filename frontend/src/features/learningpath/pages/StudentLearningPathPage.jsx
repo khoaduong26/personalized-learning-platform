@@ -1,6 +1,6 @@
 import { masteryDefaults } from '../../../shared/utils/mastery'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Field from '../../../shared/components/ui/Field'
 import SystemState from '../../../shared/components/ui/SystemState'
 import { getLearningPaths, getMySession, getStudentClassrooms } from '../services/learningPathApi'
@@ -11,11 +11,12 @@ import '../styles/learningpath.css'
 const stepLabels = { COMPLETED: 'Đã học xong', IN_PROGRESS: 'Đang học', LOCKED: 'Chưa mở' }
 
 export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
+  const [params] = useSearchParams()
   const [student, setStudent] = useState(null)
   const [paths, setPaths] = useState([])
   const [classrooms, setClassrooms] = useState([])
   const [exercisesByStep, setExercisesByStep] = useState({})
-  const [selectedClassroomId, setSelectedClassroomId] = useState('')
+  const [selectedClassroomId, setSelectedClassroomId] = useState(params.get('classroomId') || '')
   const [state, setState] = useState('loading')
   const [revision, setRevision] = useState(0)
   const [exerciseRevision, setExerciseRevision] = useState(0)

@@ -2,6 +2,8 @@ package com.tlcn.backend.academic.controller;
 
 import com.tlcn.backend.academic.dto.LessonRequest;
 import com.tlcn.backend.academic.dto.LessonResponse;
+import com.tlcn.backend.academic.dto.ActivitySuggestionRequest;
+import com.tlcn.backend.academic.dto.LessonActivityRequest;
 import com.tlcn.backend.academic.service.LessonService;
 import com.tlcn.backend.user.dto.UserSummary;
 import jakarta.validation.Valid;
@@ -36,6 +38,12 @@ public class LessonController {
     public java.util.Map<String, String> uploadImage(@PathVariable Long id, @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal UserSummary actor) {
         return java.util.Map.of("url", service.uploadImage(id, file, actor));
+    }
+
+    @PostMapping("/{id}/activity-suggestion")
+    public LessonActivityRequest suggestActivity(@PathVariable Long id,
+            @Valid @RequestBody ActivitySuggestionRequest request, @AuthenticationPrincipal UserSummary actor) {
+        return service.suggestActivity(id, request, actor);
     }
 
     @PostMapping
