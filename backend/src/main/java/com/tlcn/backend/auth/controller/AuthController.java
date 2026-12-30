@@ -10,7 +10,7 @@ import com.tlcn.backend.user.dto.UserSummary;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import java.io.IOException;
+import java.net.URI;
 import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.CacheControl;
@@ -121,24 +121,31 @@ public class AuthController {
     }
 
     @GetMapping("/google-login")
-    public void googleLogin(@RequestParam(defaultValue = "false") boolean rememberMe,
-            HttpServletRequest request, HttpServletResponse response) throws IOException {
+    public ResponseEntity<Void> googleLogin(@RequestParam(defaultValue = "false") boolean rememberMe,
+            HttpServletRequest request) {
         requireGoogle();
         request.getSession().removeAttribute(GOOGLE_ROLE);
         request.getSession().setAttribute(GOOGLE_FLOW, "login");
         request.getSession().setAttribute(GOOGLE_REMEMBER, rememberMe);
-        response.sendRedirect("/oauth2/authorization/google");
+        return googleRedirect();
     }
 
     @GetMapping("/google")
-    public void google(@RequestParam Role role, HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
+    public ResponseEntity<Void> google(@RequestParam Role role, HttpServletRequest request) {
         service.requirePublicRole(role);
         requireGoogle();
         request.getSession().setAttribute(GOOGLE_FLOW, "register");
         request.getSession().removeAttribute(GOOGLE_REMEMBER);
         request.getSession().setAttribute(GOOGLE_ROLE, role);
-        response.sendRedirect("/oauth2/authorization/google");
+        return googleRedirect();
+    }
+
+    private ResponseEntity<Void> googleRedirect() {
+        // Keep the browser on the proxy origin so the callback receives the same session cookie.
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create("/oauth2/authorization/google"))
+                .cacheControl(CacheControl.noStore())
+                .build();
     }
 
     private void requireGoogle() {
