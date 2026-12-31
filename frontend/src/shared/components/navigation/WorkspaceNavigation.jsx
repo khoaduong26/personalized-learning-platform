@@ -38,7 +38,12 @@ export default function WorkspaceNavigation({ role }) {
       <ul className="site-nav-links">
         <li><Link to={home} aria-current={pathname === home ? 'page' : undefined}>Trang chủ</Link></li>
         {groups.map(group => <li key={group.label}><details key={pathname} className="workspace-nav-group">
-          <summary>{group.label} <span aria-hidden="true">⌄</span></summary>
+          <summary data-current={group.items.some(([to]) => Boolean(matchPath({ path: to, end: to === '/admin' }, pathname))) || undefined}>
+            {group.label}
+            <svg className="workspace-nav-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+              <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </summary>
           <div>{group.items.map(([to, label]) => <Link key={to} to={to}
             aria-current={matchPath({ path: to, end: to === '/admin' }, pathname) ? (pathname === to ? 'page' : 'location') : undefined}
             onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}>{label}</Link>)}</div>

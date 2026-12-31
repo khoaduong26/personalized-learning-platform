@@ -221,7 +221,27 @@
   .classrooms-student-actions { width: 100%; }
 }
 .classrooms-catalog { display: grid; gap: 16px; }
-.classrooms-catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 14px; padding: 0; list-style: none; }
-.classrooms-catalog-grid .classrooms-class-card { height: 100%; min-height: 110px; flex-wrap: wrap; }
+.classrooms-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 360px));
+  gap: 16px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.classrooms-catalog-grid > li { min-width: 0; }
+.classrooms-catalog-grid .classrooms-class-card {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 10px 14px;
+  align-content: start;
+  align-items: start;
+  height: 100%;
+  min-height: 120px;
+  padding: 16px;
+}
+.classrooms-catalog-grid .classrooms-class-icon { width: 42px; }
+.classrooms-catalog-grid .classrooms-class-copy { gap: 5px; align-self: center; }
+.classrooms-catalog-grid .classrooms-open-label { grid-column: 2; justify-self: start; font-size: var(--text-sm); }
 .classrooms-open-label, .classrooms-catalog-back { color: #664487; font-weight: 700; }
 .classrooms-catalog-back { justify-self: start; background: transparent; border: 0; cursor: pointer; padding: 6px 0; }

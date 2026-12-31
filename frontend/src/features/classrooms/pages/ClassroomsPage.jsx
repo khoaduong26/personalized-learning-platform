@@ -248,7 +248,7 @@ export default function ClassroomsPage({ SystemPage }) {
                     <span className="classrooms-class-icon"><Icon name="classroom" /></span>
                     <span className="classrooms-class-copy">
                       <strong>{item.name}</strong>
-                      <small>{item.schoolYear} · {item.studentCount ?? 0} học sinh</small>
+                      <small>{[item.schoolYear, `${item.studentCount ?? 0} học sinh`].filter(Boolean).join(' · ')}</small>
                     </span>
                     <span className="classrooms-open-label">Mở lớp →</span>
                   </button>

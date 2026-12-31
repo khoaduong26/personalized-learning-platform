@@ -21,11 +21,11 @@ public final class GeminiFallbackSupport {
         }
 
         int status = responseException.getStatusCode().value();
-        if (status == 400 || status == 401 || status == 404 || status == 429
+        if (status == 400 || status == 401 || status == 402 || status == 404 || status == 429
                 || (status >= 500 && status <= 599)) {
             return true;
         }
-        if (status != 402 && status != 403) {
+        if (status != 403) {
             return false;
         }
 
