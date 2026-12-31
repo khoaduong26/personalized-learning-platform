@@ -1,6 +1,7 @@
 package com.tlcn.backend.exercise.generation;
 
 import com.tlcn.backend.ai.DeepSeekChatClient;
+import com.tlcn.backend.ai.AiProviderException;
 import com.tlcn.backend.learningpath.entity.LearningStep;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -19,7 +20,11 @@ public class DeepSeekExerciseQuestionGenerator implements ExerciseQuestionGenera
 
     @Override
     public GeneratedExercise generate(LearningStep step) {
-        String output = deepSeek.completeJson(ExerciseGeneratorSupport.prompt(step));
-        return ExerciseGeneratorSupport.parse(output, step.getLesson().getId(), "deepseek", mapper);
+        try {
+            String output = deepSeek.completeJson(ExerciseGeneratorSupport.prompt(step));
+            return ExerciseGeneratorSupport.parse(output, step.getLesson().getId(), "deepseek", mapper);
+        } catch (RuntimeException exception) {
+            throw AiProviderException.from("DeepSeek", exception);
+        }
     }
 }

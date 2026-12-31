@@ -1,6 +1,7 @@
 package com.tlcn.backend.exercise.generation;
 
 import com.tlcn.backend.ai.DeepSeekChatClient;
+import com.tlcn.backend.ai.AiProviderException;
 import com.tlcn.backend.ai.GeminiFallbackSupport;
 import com.tlcn.backend.learningpath.entity.LearningStep;
 import java.util.Map;
@@ -54,14 +55,13 @@ public class GeminiExerciseQuestionGenerator implements ExerciseQuestionGenerato
             return ExerciseGeneratorSupport.parse(output, step.getLesson().getId(), "gemini", mapper);
         } catch (RuntimeException exception) {
             if (!canFallback(exception)) {
-                throw exception;
+                throw AiProviderException.from("Gemini", exception);
             }
             try {
                 String output = deepSeekClient.completeJson(prompt);
                 return ExerciseGeneratorSupport.parse(output, step.getLesson().getId(), "deepseek", mapper);
             } catch (RuntimeException fallbackException) {
-                fallbackException.addSuppressed(exception);
-                throw fallbackException;
+                throw AiProviderException.both(exception, fallbackException);
             }
         }
     }
