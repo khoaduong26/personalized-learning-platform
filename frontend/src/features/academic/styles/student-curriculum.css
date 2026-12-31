@@ -119,3 +119,13 @@
   .student-lesson-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .student-lesson-layout .academic-lesson-toc { position: static; max-height: 320px; }
 }
+.student-lesson-activity-empty {
+  margin-block: 16px;
+  padding: 16px 20px;
+  border: 1px dashed var(--color-border-control);
+  border-radius: 14px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+}
+.student-lesson-activity-empty h2 { margin: 0 0 6px; font-size: 1.125rem; color: var(--color-text); }
+.student-lesson-activity-empty p { margin: 0; line-height: 1.5; }

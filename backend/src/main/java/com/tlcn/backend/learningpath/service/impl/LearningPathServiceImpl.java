@@ -63,6 +63,8 @@ public class LearningPathServiceImpl implements LearningPathService {
         requireCanView(studentId, classroomId, actor);
         List<LearningPath> result = paths.findByStudentIdOrderByCreatedAtDesc(studentId).stream()
                 .filter(path -> path.getStatus() != LearningPathStatus.DELETED)
+                .filter(path -> actor.role() != Role.STUDENT || (path.getClassroom() != null
+                        && students.isMemberOfClassroom(studentId, path.getClassroom().getId())))
                 .filter(path -> actor.role() == Role.ADMIN || hasSafeLessons(path)).toList();
         if (classroomId != null) result = result.stream()
                 .filter(path -> path.getClassroom() != null && classroomId.equals(path.getClassroom().getId())).toList();
@@ -91,6 +93,10 @@ public class LearningPathServiceImpl implements LearningPathService {
         LearningPath path = paths.findByIdAndStudentId(pathId, studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lộ trình."));
         if (path.getStatus() == LearningPathStatus.DELETED) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lộ trình.");
+        }
+        if (actor.role() == Role.STUDENT && (path.getClassroom() == null
+                || !students.isMemberOfClassroom(studentId, path.getClassroom().getId()))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lộ trình.");
         }
         if (actor.role() != Role.ADMIN && !hasSafeLessons(path))

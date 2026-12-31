@@ -88,6 +88,7 @@ function StudentLesson({ lessonId, requestedStepId, curriculumQuery, WorkspacePa
           <Link to={backTo} replace>{requestedStepId ? 'Lộ trình của em' : 'Chương trình học'}</Link><span aria-hidden="true">›</span><span>{lesson.topicName}</span>
         </nav>
         <h1>{lesson.name}</h1>
+        {lesson.subjectName && <p className="student-lesson-source">Chương trình: {lesson.subjectName}</p>}
         {lesson.description && <p>{lesson.description}</p>}
         <a className="ui-button student-lesson-jump" href="#student-lesson-content">Đến nội dung bài học</a>
       </header>
@@ -103,6 +104,10 @@ function StudentLesson({ lessonId, requestedStepId, curriculumQuery, WorkspacePa
         <div id="student-lesson-content" className="student-lesson-page" tabIndex={-1}>
           <LessonReading lesson={lesson} emptyTitle="Nội dung ôn tập đang được cập nhật"
             emptyDescription="Em có thể quay lại chương trình và chọn bài khác để ôn." />
+          {!lesson.activities?.length && <section className="student-lesson-activity-empty" aria-label="Hoạt động tương tác">
+            <h2>Hoạt động tương tác</h2>
+            <p>Bài học này hiện chưa có hoạt động tương tác để em thử sức.</p>
+          </section>}
           <footer className="student-lesson-actions">
             <Link className="ui-button" to={backTo} replace>{requestedStepId ? 'Về lộ trình của em' : 'Xem các bài học'}</Link>
             {practiceState === 'ready' && <Link className="ui-button ui-button--primary" to={`/exercises/steps/${exerciseStepId}`}>Làm bài luyện tập</Link>}

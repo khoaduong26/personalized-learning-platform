@@ -211,3 +211,28 @@
 .learning-path-panel :is(a, button, select):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .learning-path-heading { align-items: flex-start; }
 .learning-path-heading h3 { color: var(--color-text); font-size: 1.25rem; }
+.learning-path-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block: 16px 20px;
+}
+.learning-path-context-actions:empty { display: none; }
+.learning-path-mastery-section {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-block: 16px 24px;
+}
+.learning-path-mastery-section > :not(button) { width: 100%; min-width: 0; }
+.learning-path-panel > .learning-path-toolbar { margin-block: 24px 8px; gap: 12px 16px; }
+.learning-path-toolbar p, .learning-path-panel > .learning-path-explanation { margin: 0; }
+.learning-path-panel > .learning-path-explanation { margin-block: 8px 16px; }
+.learning-path-panel > .learning-path-empty { margin-block: 12px 0; }
+.student-step-activities {
+  min-width: 0;
+  margin-block: 16px;
+  padding-block: 12px;
+  border-block: 1px solid var(--color-border);
+}

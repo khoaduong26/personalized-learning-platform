@@ -2,6 +2,7 @@ import PracticeFeedback from '../../mastery/components/PracticeFeedback'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { masteryDefaults } from '../../../shared/utils/mastery'
+import { scoreOnTen } from '../../../shared/utils/assessmentScore'
 import Tabs from '../../../shared/components/ui/Tabs'
 import { getAssessmentSession, getAttemptDraft, getAttemptQuestions, getAttemptHistory } from '../../assessments/services/assessmentApi'
 import { getClassrooms } from '../../classrooms/services/classroomApi'
@@ -366,7 +367,7 @@ function ExerciseWorkspace({ stepId, WorkspacePage, SystemPage }) {
 
     {result && <section className="exercise-list">
       <article className="exercise-card exercise-result">
-        <div className="exercise-result-score"><h2 ref={resultHeading} tabIndex={-1}>Kết quả của em</h2><strong>{result.attempt.totalScore} trên {result.attempt.maxScore} điểm</strong></div>
+        <div className="exercise-result-score"><h2 ref={resultHeading} tabIndex={-1}>Kết quả của em</h2><strong>{scoreOnTen(result.attempt.totalScore, result.attempt.maxScore)} / 10 điểm</strong></div>
         <PracticeFeedback feedback={result.attempt.practiceResult} />
         {result.answers.map((answer, index) => <div key={answer.questionId} className="exercise-result-item">
           <strong>Câu {index + 1} · {answer.correct ? 'Chính xác!' : 'Mình cùng ôn lại nhé.'}</strong>

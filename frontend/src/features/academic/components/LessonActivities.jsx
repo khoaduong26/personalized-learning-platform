@@ -23,7 +23,7 @@ function ActivityIcon({ type }) {
 
 export default function LessonActivities({ activities = [] }) {
   if (!activities.length) return null
-  return <section className="lesson-activities" aria-label="Hoạt động tương tác">
+  return <section id="lesson-activities" className="lesson-activities" aria-label="Hoạt động tương tác">
     <header className="lesson-activities-heading">
       <span className="lesson-activities-mark" aria-hidden="true">+ −</span>
       <div><h2>Cùng thử sức</h2><p>Chọn cách làm của em. Em có thể thử lại khi cần.</p></div>
