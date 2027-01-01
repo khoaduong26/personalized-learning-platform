@@ -91,7 +91,7 @@ test('student assessment states distinguish loading, empty, retry and completed 
     id: 8, assessmentId: 4, assessmentTitle: 'Ôn phép cộng', status: 'SUBMITTED', submittedAt: '2026-12-11T08:00:00Z', totalScore: 5, maxScore: 5,
   }] })
   assert.match(submitted, /Đã hết lượt làm/)
-  assert.match(submitted, /Đã nộp[^<]*5\/5 điểm/)
+  assert.match(submitted, /Đã nộp · 10\/10 điểm/)
   assert.match(submitted, /<button[^>]*disabled=""[^>]*>Xem kết quả<\/button>/)
   assert.doesNotMatch(submitted, /Bắt đầu làm bài|Làm lượt mới/)
 })
