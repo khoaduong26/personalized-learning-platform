@@ -1,4 +1,5 @@
 import PracticeFeedback from '../../mastery/components/PracticeFeedback'
+import { scoreOnTen } from '../../../shared/utils/assessmentScore'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../../../shared/components/ui/Icon'
@@ -523,7 +524,7 @@ export default function AssessmentsPage({ WorkspacePage, SystemPage }) {
               <summary><strong>{group.title}</strong><span>{group.attempts.length} lượt làm <i aria-hidden="true">⌄</i></span></summary>
               <div className="assessment-result-attempts">{group.attempts.map(item => <article className="assessment-test-item" key={item.id}>
                 <div><strong>{item.studentName} · {new Date(item.submittedAt || item.startedAt).toLocaleDateString('vi-VN')}</strong>
-                  <small>{item.status === 'SUBMITTED' ? `${item.totalScore}/${item.maxScore} điểm` : 'Đang làm'}</small></div>
+                  <small>{item.status === 'SUBMITTED' ? `${scoreOnTen(item.totalScore, item.maxScore)}/10 điểm` : 'Đang làm'}</small></div>
                 {item.status === 'SUBMITTED' && <button className="assessment-secondary" disabled={busy} onClick={() => openResult(item.id)}>Xem câu trả lời</button>}
               </article>)}</div>
             </details>)}</div>
@@ -583,7 +584,7 @@ function ResultCard({ result, isStudent, headingRef, onClose }) {
       <div><h2 tabIndex={-1} ref={headingRef}>{attempt.assessmentTitle || 'Bài luyện tập'}</h2>
         <p>{isStudent ? 'Điểm của em' : attempt.studentName}</p>
       </div>
-      <div className="assessment-score">{attempt.totalScore}<small>trên {attempt.maxScore} điểm</small></div>
+      <div className="assessment-score">{scoreOnTen(attempt.totalScore, attempt.maxScore)}<small>trên 10 điểm</small></div>
     </header>
     <PracticeFeedback feedback={attempt.practiceResult} />
     <div className="assessment-result-answers">

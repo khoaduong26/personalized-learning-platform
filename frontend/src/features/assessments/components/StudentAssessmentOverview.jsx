@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { scoreOnTen } from '../../../shared/utils/assessmentScore'
 import Icon from '../../../shared/components/ui/Icon'
 import SystemState from '../../../shared/components/ui/SystemState'
 import '../styles/student-assessment-overview.css'
@@ -63,7 +64,7 @@ export default function StudentAssessmentOverview({
                   <h3>{attempt.assessmentTitle || 'Bài luyện tập theo lộ trình'}</h3>
                   <p>{new Date(attempt.submittedAt || attempt.startedAt).toLocaleDateString('vi-VN')}</p>
                   <span className="ui-badge" data-tone={submitted ? 'success' : 'warning'}>
-                    {submitted ? `Đã nộp · ${attempt.totalScore}/${attempt.maxScore} điểm` : 'Đang làm'}
+                    {submitted ? `Đã nộp · ${scoreOnTen(attempt.totalScore, attempt.maxScore)}/10 điểm` : 'Đang làm'}
                   </span>
                 </div>
                 {submitted

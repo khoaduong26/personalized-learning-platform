@@ -161,20 +161,25 @@ export default function LearningPathPanel({ students, classroomId, classroomName
         </Link>}
       </div>
     </div>
+    <div className="learning-path-context-actions">
     {(!inClassroom || canOpenStandalone) && <Link className="learning-path-context-link" to={inClassroom
       ? `/learning-paths?classroomId=${classroomId}&studentId=${selectedStudentId}`
       : `/classrooms?classroomId=${classroomId}&studentId=${selectedStudentId}&tab=plan`}>
       {inClassroom ? 'Mở trang lộ trình của lớp này' : 'Về lộ trình trong lớp học này'}
     </Link>}
     {selectedStudentId ? <button type="button" className="ui-button" onClick={() => selectStudent('')}>← Tất cả học sinh</button>
-      : students.length > 0 && <div className="learning-path-student-cards">{students.map(student =>
+      : null}
+    </div>
+    {!selectedStudentId && students.length > 0 && <div className="learning-path-student-cards">{students.map(student =>
         <button type="button" key={student.id} onClick={() => selectStudent(String(student.id))}>
           <strong>{student.fullName}</strong><span>Mở hồ sơ và lộ trình →</span>
         </button>)}</div>}
-    {selected && showMastery && <StudentMasteryDetail key={selected.id} student={selected}
-      classroomId={classroomId} canOpenLearningPath={false} />}
-    {selected && <button type="button" className="ui-button" onClick={() => setShowMastery(value => !value)} aria-expanded={showMastery}>
-      {showMastery ? 'Ẩn hồ sơ năng lực' : 'Xem hồ sơ năng lực'}</button>}
+    {selected && <div className="learning-path-mastery-section">
+      {showMastery && <StudentMasteryDetail key={selected.id} student={selected}
+        classroomId={classroomId} canOpenLearningPath={false} />}
+      <button type="button" className="ui-button" onClick={() => setShowMastery(value => !value)} aria-expanded={showMastery}>
+        {showMastery ? 'Ẩn hồ sơ năng lực' : 'Xem hồ sơ năng lực'}</button>
+    </div>}
     {!students.length ? <p className="learning-path-empty">Thêm học sinh vào lớp để tạo lộ trình cá nhân.</p>
       : !selectedStudentId ? <p className="learning-path-explanation">Chọn một học sinh để xem lộ trình ôn tập.</p>
       : isLoading ? <p className="learning-path-empty" role="status">Đang tải lộ trình của {selected?.fullName}…</p>

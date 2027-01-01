@@ -11,6 +11,7 @@ import com.tlcn.backend.academic.repository.SubjectRepository;
 import com.tlcn.backend.assessment.repository.AssessmentRepository;
 import com.tlcn.backend.assessment.repository.AssessmentAttemptRepository;
 import com.tlcn.backend.learningpath.repository.LearningPathRepository;
+import com.tlcn.backend.learningpath.entity.LearningPathStatus;
 import com.tlcn.backend.mastery.repository.KnowledgeMasteryRepository;
 import com.tlcn.backend.mastery.repository.KnowledgeGapRepository;
 import com.tlcn.backend.user.dto.UserSummary;
@@ -22,6 +23,7 @@ import com.tlcn.backend.user.repository.StudentRepository;
 import com.tlcn.backend.user.repository.TeacherRepository;
 import java.util.List;
 import java.util.Locale;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -110,9 +112,15 @@ public class ClassroomServiceImpl implements ClassroomService {
         });
         assessments.saveAll(assignedAssessments);
 
-        // Preserve learning paths and exercises/results; only detach the deleted class.
+        // Preserve history, but stop active paths belonging to the deleted class.
         var classPaths = learningPaths.findByClassroomId(id);
-        classPaths.forEach(path -> path.setClassroom(null));
+        classPaths.forEach(path -> {
+            if (path.getStatus() == LearningPathStatus.ACTIVE) {
+                path.setStatus(LearningPathStatus.ARCHIVED);
+                path.setUpdatedAt(Instant.now());
+            }
+            path.setClassroom(null);
+        });
         learningPaths.saveAll(classPaths);
 
         // Keep historical results while removing references to the deleted class.

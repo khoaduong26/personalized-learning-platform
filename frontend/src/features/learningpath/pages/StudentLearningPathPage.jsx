@@ -5,6 +5,8 @@ import Field from '../../../shared/components/ui/Field'
 import SystemState from '../../../shared/components/ui/SystemState'
 import { getLearningPaths, getMySession, getStudentClassrooms } from '../services/learningPathApi'
 import { getStepExercises } from '../../exercises/services/exerciseApi'
+import { getLesson } from '../../academic/services/academicApi'
+import LessonActivities from '../../academic/components/LessonActivities'
 import { groupStepsByTopic } from '../utils/groupStepsByTopic'
 import '../styles/learningpath.css'
 
@@ -121,6 +123,7 @@ export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
                 <Link className="ui-button" to={`/curriculum/lessons/${step.lessonId}?stepId=${step.id}`}>Mở bài học</Link>
               </div>}
               {step.status === 'IN_PROGRESS' && <>
+                {step.lessonId && <StepActivities key={step.id} lessonId={step.lessonId} stepId={step.id} />}
                 {step.targetScore != null && <p>Mục tiêu của bài này là đạt {step.targetScore}%.</p>}
                 <p>Để xác nhận, em cần ít nhất {step.minValidAttempts ?? masteryDefaults.minValidAttempts} lượt đánh giá và trả lời {step.minDistinctQuestions ?? masteryDefaults.minDistinctQuestions} câu khác nhau trong bài học này.</p>
                 {exercisesByStep[step.id]?.items?.length === 0 && <p>Thầy cô chưa giao bài luyện tập cho bước này. Em có thể xem lại bài học.</p>}
@@ -149,4 +152,21 @@ export default function StudentLearningPathPage({ WorkspacePage, SystemPage }) {
         actions={<Link className="ui-button ui-button--primary" to="/assessments">Xem bài kiểm tra</Link>} />
     </div>}
   </WorkspacePage>
+}
+
+function StepActivities({ lessonId, stepId }) {
+  const [state, setState] = useState({ status: 'loading', activities: [] })
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    let active = true
+    getLesson(lessonId, stepId).then(lesson => {
+      if (active) setState({ status: 'ready', activities: lesson.activities || [] })
+    }).catch(() => { if (active) setState({ status: 'error', activities: [] }) })
+    return () => { active = false }
+  }, [lessonId, stepId, revision])
+  if (state.status === 'loading') return <p role="status">Đang tải hoạt động tương tác…</p>
+  if (state.status === 'error') return <div><p role="alert">Chưa tải được hoạt động tương tác.</p>
+    <button type="button" className="ui-button" onClick={() => { setState({ status: 'loading', activities: [] }); setRevision(value => value + 1) }}>Thử lại</button></div>
+  if (!state.activities.length) return <p>Bài học này chưa có hoạt động tương tác.</p>
+  return <div className="student-step-activities"><LessonActivities activities={state.activities} /></div>
 }
